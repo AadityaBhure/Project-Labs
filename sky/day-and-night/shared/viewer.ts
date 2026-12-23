@@ -12,7 +12,7 @@ import { phone, stop } from '../../../fluid-dynamics/sea/shared/viewer.ts'
 import type { View } from '../../../fluid-dynamics/sea/shared/water.ts'
 import { lookFrom } from '../../../fluid-dynamics/sea/shared/water.ts'
 import { createWholeSea } from '../../../fluid-dynamics/sea/shared/whole-sea.ts'
-import type { Heavens } from './heavens.ts'
+import type { Heavens, Place } from './heavens.ts'
 import { heavens, shipHours } from './heavens.ts'
 import { find, galaxy, midnight, MOMENTS, PLACES } from './moments.ts'
 import { createStars } from './night.ts'
@@ -41,11 +41,19 @@ export interface Tools {
   turnSea(next: Settings, seconds: number): void
   /** Writes the address again, for changes no control made. */
   save(): void
+  /** Where the viewer looks and how closely. `most` is the closest the wheel goes. */
+  gaze: { yaw: number; pitch: number; closer: number; most: number }
+  /** The moment and place being shown, and a way to go to another moment. */
+  clock: { readonly time: number; readonly place: Place; go(time: number): void }
 }
 
 /** Something more in the sky than sun, moon and stars. */
 export interface Extension {
   controls(tools: Tools): void
+  /** Called before the view of a frame is settled, to turn the viewer's eyes. */
+  look?(now: Heavens, dt: number): void
+  /** It draws the stars itself. */
+  ownStars?: boolean
   /** Work before each frame. `moved` is how many seconds went by in the sky. */
   frame(moved: number, dt: number, state: Settings, view: View): void
   /** See-through things to draw over sea and sky. */
@@ -95,8 +103,8 @@ export function show(title: string, build: (context: Context) => Sky & { extensi
   context.light = sky.light
   const timer = createTimer(gl)
   const sea = createWholeSea(context, timer, phone)
-  const stars = createStars(context, sky.starlight ?? sky.light)
   const { extension } = sky
+  const stars = extension?.ownStars ? null : createStars(context, sky.starlight ?? sky.light)
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
   const link = new URLSearchParams(location.hash.slice(1))
@@ -117,6 +125,15 @@ export function show(title: string, build: (context: Context) => Sky & { extensi
   let yaw = 0
   let pitch = 0.1
   let closer = 1
+  const gaze = {
+    get yaw() { return yaw },
+    set yaw(to) { yaw = to },
+    get pitch() { return pitch },
+    set pitch(to) { pitch = to },
+    get closer() { return closer },
+    set closer(to) { closer = to },
+    most: 25,
+  }
   let surface = createOcean(context, state, { resolution: phone ? 128 : 256 })
   let now: Heavens = heavens(time, place)
 
@@ -191,7 +208,17 @@ export function show(title: string, build: (context: Context) => Sky & { extensi
   }
 
   extension?.controls({
-    form, link, choice, slider, fold, save,
+    form, link, choice, slider, fold, save, gaze,
+    clock: {
+      get time() { return time },
+      get place() { return place },
+      go(to) {
+        time = to
+        own()
+        write()
+        save()
+      },
+    },
     turnSea(next, seconds) {
       // A change still under way has to finish first, so it is not given long.
       surface.hurry?.(5)
@@ -276,7 +303,7 @@ export function show(title: string, build: (context: Context) => Sky & { extensi
   form.addEventListener('submit', (event) => event.preventDefault())
   if (Number.isFinite(linked)) own()
   else moment.selectedIndex = MOMENTS.findIndex((m) => m.name === start)
-  face(now.sunHeight > -8 || now.moonHeight < 0 ? 'sun' : 'moon')
+  face(start === 'Milky Way' && now.sunHeight < -12 ? 'galaxy' : now.sunHeight > -8 || now.moonHeight < 0 ? 'sun' : 'moon')
   write()
 
   let ratio = Math.min(window.devicePixelRatio, phone ? 1.5 : 2)
@@ -296,7 +323,7 @@ export function show(title: string, build: (context: Context) => Sky & { extensi
   for (const end of ['pointerup', 'pointercancel'] as const) canvas.addEventListener(end, () => (finger = null))
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault()
-    closer = Math.min(25, Math.max(1, closer * Math.exp(-e.deltaY * 0.0014)))
+    closer = Math.min(gaze.most, Math.max(1, closer * Math.exp(-e.deltaY * 0.0014)))
   }, { passive: false })
 
   let t = 20
@@ -307,6 +334,7 @@ export function show(title: string, build: (context: Context) => Sky & { extensi
     const h = Math.round(canvas.clientHeight * ratio)
     if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h })
     now = heavens(time, place)
+    extension?.look?.(now, dt)
     const water = surface.height(0, 0, t)
     level += (water - level) * Math.min(1, dt * 3)
     view = lookFrom([0, Math.max(level, water - 0.5) + EYE, 0], yaw, pitch, w, h, closer)
@@ -315,7 +343,7 @@ export function show(title: string, build: (context: Context) => Sky & { extensi
     timer.measure('sea', () => surface.step(t, dt))
     sea.draw(surface, state, view, t, dt, {
       after() {
-        stars.draw(view, now, sky.candelas, still ? 0 : t, ratio, closer)
+        stars?.draw(view, now, sky.candelas, still ? 0 : t, ratio, closer)
         extension?.draw?.(view, t, dt)
       },
     })

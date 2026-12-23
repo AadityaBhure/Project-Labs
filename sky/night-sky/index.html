@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Night sky, Vogelkop27 Labs</title>
+    <meta name="description" content="Can you find real stars and planets from the deck, without knowing any? A clear night over the sea with the real Milky Way, and a telescope." />
+    <meta name="theme-color" content="#101c21" />
+    <link rel="canonical" href="https://labs.vogelkop27.com/sky/night-sky/" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      if (localStorage.getItem('theme') === 'light') document.documentElement.dataset.theme = 'light'
+    </script>
+    <link rel="stylesheet" href="/src/labs.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="bar">
+        <nav class="path" aria-label="Where you are"><a href="/">Labs</a><a href="/sky/">Sky</a></nav>
+        <button class="theme" type="button" hidden>Light theme</button>
+      </div>
+      <div class="opening">
+        <div>
+          <h1>Night sky</h1>
+          <p>Can you find real stars and planets from the deck, without knowing any? A clear night over the sea, with 61,320 real stars, the real Milky Way and a telescope.</p>
+          <p class="answer">It looks that way. When Saturn is up, it is two presses away, and the planets sit within a tenth of a degree of their true places.</p>
+          <p><a class="button" href="./telescope/">Look through the telescope</a></p>
+        </div>
+        <a href="./telescope/" tabindex="-1" aria-hidden="true"><img src="./pictures/milky-way.jpg" width="1280" height="720" alt="" /></a>
+      </div>
+    </header>
+    <main class="body">
+      <nav class="contents" aria-label="On this page">
+        <a href="#tests">The tests</a>
+        <a href="#answer">How it works</a>
+        <a href="#controls">What you can change</a>
+        <a href="#pictures">In pictures</a>
+        <a href="#cost">What it costs</a>
+        <a href="#truth">How true it is</a>
+        <a href="#limits">Not yet</a>
+        <a href="#sources">Sources</a>
+      </nav>
+      <div>
+        <section id="tests">
+          <h2>The tests</h2>
+        <div class="tests">
+          <a href="./names/">
+            <img src="./pictures/names.jpg" width="1280" height="720" loading="lazy" alt="" />
+            <strong>Names in the sky</strong>
+            <span>Is it easier when every star tells you its name?</span>
+          </a>
+          <a href="./telescope/">
+            <img src="./pictures/saturn.jpg" width="1280" height="720" loading="lazy" alt="" />
+            <strong>Through the telescope</strong>
+            <span>Is it calmer to leave the sky alone until you look through a telescope?</span>
+          </a>
+        </div>
+        <p>Both have the same sky, the same finder and the same facts. The first writes names and constellation lines over the sky. The second shows nothing until you ask, and then a round picture like that of a real telescope.</p>
+        </section>
+        <section id="answer">
+          <h2>How it works</h2>
+        <dl class="terms">
+          <dt>Stars</dt><dd>61,320 real ones, down to about six times fainter than eyes can see, each at its measured place, brightness and colour. The Earth’s slowly circling axis is counted in.</dd>
+          <dt>Milky Way</dt><dd>NASA’s map of the glow of a billion and more stars, measured by the Gaia spacecraft, with its dark lanes of dust. Before, ours was invented.</dd>
+          <dt>Planets</dt><dd>Mercury, Venus, Mars, Jupiter and Saturn, worked out from the paths published by NASA’s Jet Propulsion Laboratory. Phases, the tilt of Saturn’s rings and Jupiter’s four large moons are right for the moment.</dd>
+          <dt>Finder</dt><dd>Type a name, or pick from what is up now. An arrow leads the way, or the telescope turns there by itself. If something is below the horizon, it says when it rises and can skip to then.</dd>
+          <dt>Card</dt><dd>Whatever is in the middle, or whatever you click, tells its name, kind, distance and brightness, and when it sets. For many stars it also says in which year the light you see set out.</dd>
+          <dt>Telescope</dt><dd>It magnifies 20 to 1,000 times and follows the turning sky, as one with a motor does. The closer you look, the fainter the stars that appear.</dd>
+          <dt>Eyes or camera</dt><dd>Eyes see faint things grey. A long photograph shows the colours. You can switch between the two.</dd>
+        </dl>
+        </section>
+        <section id="controls">
+          <h2>What you can change</h2>
+        <dl class="terms">
+          <dt>Find something</dt><dd>A planet, star or constellation by name, or one of six things worth a look right now.</dd>
+          <dt>Magnification</dt><dd>In the telescope. In the other test, scroll to look closer.</dd>
+          <dt>Names and lines</dt><dd>Shown or hidden, in the first test.</dd>
+          <dt>The sky as</dt><dd>Eyes see it, or a long photograph.</dd>
+          <dt>Everything from Day and night</dt><dd>Moment, hour, date, speed of time, place and sea. “Right now” shows tonight’s real sky.</dd>
+        </dl>
+        </section>
+        <section id="pictures">
+          <h2>In pictures</h2>
+        <div class="pair">
+          <figure>
+            <img src="./pictures/milky-way.jpg" width="1280" height="720" loading="lazy" alt="The Milky Way over a dark sea, in warm colours with dark lanes of dust." />
+            <figcaption>The Milky Way as a long photograph shows it.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/eyes.jpg" width="1280" height="720" loading="lazy" alt="The same Milky Way, pale blue-grey." />
+            <figcaption>The same, as eyes see it.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/moon.jpg" width="1280" height="720" loading="lazy" alt="A half-lit moon in the round picture of a telescope, with dark plains." />
+            <figcaption>The half moon, 70 times larger.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/jupiter.jpg" width="1280" height="720" loading="lazy" alt="Jupiter with stripes, and three small dots with the names Europa, Io and Ganymede." />
+            <figcaption>Jupiter and three of its large moons.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/orion.jpg" width="1280" height="720" loading="lazy" alt="A cloud of gas in pink, orange and blue around a few bright stars." />
+            <figcaption>The Orion Nebula. Photograph: ESO/G. Beccari.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/lagoon.jpg" width="1280" height="720" loading="lazy" alt="A pink cloud of gas crossed by dark lanes, among many stars." />
+            <figcaption>The Lagoon Nebula. Photograph: ESO.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/omega.jpg" width="1280" height="720" loading="lazy" alt="A dense ball of countless stars." />
+            <figcaption>Omega Centauri. Photograph: ESO/INAF-VST/OmegaCAM. Acknowledgement: A. Grado, L. Limatola/INAF-Capodimonte Observatory.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/pleiades.jpg" width="1280" height="720" loading="lazy" alt="A loose group of bright white stars." />
+            <figcaption>The Pleiades, from the star list alone.</figcaption>
+          </figure>
+        </div>
+        </section>
+        <section id="cost">
+          <h2>What it costs</h2>
+        <p>Milliseconds per frame at 1920 by 1080 on the small graphics chip built into an AMD desktop processor, which stands in for a basic laptop. Drawing the sea and everything above it. Measured on 24 December 2026.</p>
+        <div class="wide">
+          <table>
+            <thead>
+              <tr><th scope="col">View</th><th scope="col">Drawing</th><th scope="col">Frames a second</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">Whole sky with names</th><td>11 to 13</td><td>54 to 59</td></tr>
+              <tr><th scope="row">Telescope in the thick of the Milky Way</th><td>5.2</td><td>69</td></tr>
+              <tr><th scope="row">The old night, at the same moment</th><td>15.4</td><td>48</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>The real sky is cheaper than the invented one: looking up a map costs less than making clouds of stars from noise. An RTX 4060 Ti stayed at 200 frames a second in all of them.</p>
+        <p>Stars, maps and pictures are 2.2 MB together, and only these pages load them.</p>
+        </section>
+        <section id="truth">
+          <h2>How true it is</h2>
+        <div class="wide">
+          <table>
+            <thead>
+              <tr><th scope="col">Compared with NASA’s tables</th><th scope="col">Ours is off by at most</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">Mercury, Venus and Mars, 2024 to 2029</th><td>0.02°</td></tr>
+              <tr><th scope="row">Jupiter and Saturn</th><td>0.08°</td></tr>
+              <tr><th scope="row">Jupiter’s four large moons</th><td>0.15 of Jupiter’s radius</td></tr>
+              <tr><th scope="row">Height above the horizon at sea, for planets</th><td>0.08°</td></tr>
+              <tr><th scope="row">Height above the horizon at sea, for the moon</th><td>0.26°</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <ul>
+          <li>The full moon is 0.5° wide, so a planet is never out by more than about a sixth of that. The moon itself can be out by half its width.</li>
+          <li>The nebulae were laid over the star list by their published places. Their stars and ours fall on the same spots.</li>
+          <li>Stars fainter than magnitude 8.5 are made up. There are roughly as many as in the real sky, but none has a name. They show only in the telescope.</li>
+          <li>Magnifying 800 times is more than the air over a sea allows. Planets would shimmer and blur; ours stay sharp, so that there is something to see.</li>
+          <li>Distances of stars come from the Hipparcos satellite. Beyond about 1,000 light years they get too uncertain, and the card says so.</li>
+          <li>How strong the Milky Way looks was chosen by eye.</li>
+        </ul>
+        </section>
+        <section id="limits">
+          <h2>What it cannot do yet</h2>
+        <ul>
+          <li>No newcomer has tried it. Finding Saturn when it is up takes two presses and about three seconds of turning, but whether that is fun is for people to say.</li>
+          <li>There is no boat, so a button stands in for the telescope on deck.</li>
+          <li>The clouds and weather are not in this sky yet.</li>
+          <li>Mars has the right colour and size, but its dark marks are invented. Andromeda is a drawn glow, not a photograph.</li>
+          <li>The moon has its real face, but no shadows inside its craters, and it does not rock slightly as the real one does.</li>
+          <li>No Uranus, Neptune, comets, meteors or satellites.</li>
+          <li>It has not been measured on a real laptop or phone.</li>
+        </ul>
+        </section>
+        <section id="sources">
+          <h2>Sources</h2>
+        <ul>
+          <li><a href="https://heasarc.gsfc.nasa.gov/w3browse/all/hipparcos.html">Hipparcos catalogue, from NASA HEASARC</a> Places, brightness, colours and distances of the stars.</li>
+          <li><a href="https://science.nasa.gov/svs/deep-star-maps-2020">Deep Star Maps 2020, NASA’s Scientific Visualization Studio</a> The Milky Way. Gaia DR2: ESA/Gaia/DPAC.</li>
+          <li><a href="https://science.nasa.gov/svs/cgi-moon-kit/">CGI Moon Kit, NASA’s Scientific Visualization Studio</a> The face of the moon.</li>
+          <li><a href="https://images.nasa.gov/details/PIA07782">Map of Jupiter from Cassini, NASA/JPL/Space Science Institute</a> Its clouds.</li>
+          <li><a href="https://www.eso.org/public/images/eso1723a/">Orion Nebula</a>, <a href="https://www.eso.org/public/images/eso0936a/">Lagoon Nebula</a> and <a href="https://www.eso.org/public/images/eso1119b/">Omega Centauri</a>, from the European Southern Observatory, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Made smaller, with soft edges and a darker background.</li>
+          <li><a href="https://github.com/ofrohn/d3-celestial">d3-celestial by Olaf Frohn</a> Names of stars, and constellation lines and borders.</li>
+          <li><a href="https://ssd.jpl.nasa.gov/planets/approx_pos.html">Approximate positions of the planets</a> and <a href="https://ssd.jpl.nasa.gov/horizons/">Horizons</a>, Jet Propulsion Laboratory. The first moves our planets, the second checked them.</li>
+          <li>Jean Meeus, Astronomical Algorithms. Jupiter’s moons and the circling of the Earth’s axis.</li>
+        </ul>
+        </section>
+      </div>
+    </main>
+    <footer>
+      <p>© 2026 Aaditya Bhure</p>
+      <a href="https://github.com/AadityaBhure/Project-Labs">Source on GitHub</a>
+    </footer>
+    <script type="module" src="/src/contents.ts"></script>
+    <script type="module" src="/src/theme.ts"></script>
+  </body>
+</html>

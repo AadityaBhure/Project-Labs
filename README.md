@@ -10,6 +10,7 @@ Where Vogelkop27 prototypes are built and tested, for [labs.vogelkop27.com](http
   - **Day and night** (`/sky/day-and-night/`): two ways of making a sky, with the real sun, moon and stars for any date and place, and the findings on the page.
   - **Clouds** (`/sky/clouds/`): flat and volumetric clouds with sunrays in that sky, the visitor's choice, with nine ready-made skies and four levels of detail.
   - **Weather** (`/sky/weather/`): ten kinds of weather, with rain, fog, rainbows and lightning, that turn into one another everywhere at once or as a front from upwind.
+  - **Night sky** (`/sky/night-sky/`): the real Milky Way, 61,320 real stars and five planets in their true places, with a telescope and a finder that tells about them.
 
 ## Run it
 
