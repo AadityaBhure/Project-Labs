@@ -1,0 +1,36 @@
+{
+  "name": "project-labs",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Labs by Vogelkop27. Prototypes and experiments in the browser.",
+  "author": "Aaditya Bhure",
+  "license": "MIT",
+  "homepage": "https://labs.vogelkop27.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AadityaBhure/Project-Labs.git"
+  },
+  "type": "module",
+  "engines": {
+    "node": "^20.19.0 || ^22.13.0 || >=24"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -b",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "@fontsource-variable/archivo": "^5.3.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^24.19.5",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.77.0",
+    "vite": "^8.4.5"
+  }
+}

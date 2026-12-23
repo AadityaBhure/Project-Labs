@@ -1,0 +1,158 @@
+@import '@fontsource-variable/archivo/wdth.css';
+
+:root {
+  --bench: #dfe5e4;
+  --ink: #16262c;
+  --quiet: #4d5f64;
+  --stream: #8b9da0;
+  --dye: #c0134c;
+  --edge: max(clamp(1.25rem, 5vw, 5rem), env(safe-area-inset-left));
+
+  color-scheme: light;
+  background: var(--bench);
+  color: var(--ink);
+  font-family: 'Archivo Variable', system-ui, sans-serif;
+  font-size: 1.125rem;
+  line-height: 1.5;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  margin: 0;
+}
+
+main {
+  flex: 1;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+
+a:hover {
+  color: var(--dye);
+}
+
+a:focus-visible {
+  outline: 3px solid var(--dye);
+  outline-offset: 4px;
+}
+
+h1,
+.section__name {
+  font-stretch: 62%;
+  font-weight: 750;
+  line-height: 0.95;
+  text-wrap: balance;
+}
+
+.intro {
+  padding: clamp(2rem, 7vh, 5rem) var(--edge) clamp(2rem, 6vh, 4rem);
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(3.75rem, 13vw, 10rem);
+  letter-spacing: -0.015em;
+}
+
+.intro p {
+  max-width: 34rem;
+  margin: 1.5rem 0 0;
+}
+
+nav {
+  margin-bottom: 1.5rem;
+}
+
+nav a,
+footer a {
+  display: inline-block;
+  padding: 0.6rem 0;
+}
+
+.section {
+  display: block;
+  text-decoration: none;
+}
+
+.section:focus-visible {
+  outline-offset: -3px;
+}
+
+.section__text {
+  display: grid;
+  gap: 0.6rem;
+  padding: 1.5rem var(--edge) 0;
+}
+
+.section__name {
+  font-size: clamp(2.25rem, 5vw, 3.75rem);
+  text-decoration: underline;
+  text-decoration-thickness: 0.05em;
+  text-underline-offset: 0.12em;
+}
+
+.section__name + span {
+  color: var(--quiet);
+}
+
+.flow {
+  display: block;
+  width: 100%;
+  height: clamp(11rem, 32vh, 20rem);
+}
+
+.flow path {
+  fill: none;
+  stroke: var(--stream);
+  stroke-width: 1.25;
+  vector-effect: non-scaling-stroke;
+}
+
+.flow .dyed {
+  stroke: var(--dye);
+  stroke-width: 3;
+}
+
+.flow circle {
+  fill: var(--ink);
+}
+
+.prototypes {
+  padding: 0 var(--edge);
+}
+
+.prototypes h2 {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 650;
+}
+
+.prototypes p,
+.prototypes li {
+  max-width: 38rem;
+}
+
+.prototypes p {
+  margin: 0.5rem 0 0;
+  color: var(--quiet);
+}
+
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0 2rem;
+  padding: clamp(2.5rem, 8vh, 5rem) var(--edge) max(1.25rem, env(safe-area-inset-bottom));
+  color: var(--quiet);
+  font-size: 1rem;
+}
+
+footer p {
+  margin: 0;
+}
