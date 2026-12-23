@@ -2,7 +2,8 @@
 
 import type { Drawing, Stage } from './drawing.ts'
 import { follow, handle, mount } from './drawing.ts'
-import { hold, pitched, remember, remembered, sound, strike } from './sound.ts'
+import { player, TUNES } from './music.ts'
+import { clock, hold, pitched, remember, remembered, sound, strike } from './sound.ts'
 
 interface Toy extends Drawing {
   /** What the button beside the toy says now, and does. */
@@ -10,6 +11,7 @@ interface Toy extends Drawing {
   act(): void
   /** Lets the visitor hear the sound just chosen. */
   greet(): void
+  music?: ReturnType<typeof player>
 }
 
 /** The voice the visitor has chosen for a toy, by its name in sound.ts. */
@@ -23,6 +25,8 @@ const FIVE = [0, 2, 4, 7, 9]
  */
 function strings(stage: Stage, voice: Voice): Toy {
   const TUNING = [0, 2, 4, 4, 7, 9, 9]
+  /** A music box has few tones to a note, so it needs a little more to be heard as well as the others. */
+  const strength = () => (voice() === 'box' ? 0.16 : 0.11)
   const SHAPES = 10
   const PULL = 17
   interface Line { x: number; pitch: number; now: Float64Array; quarter: Float64Array; held: { by: number; at: number } | null }
@@ -31,10 +35,31 @@ function strings(stage: Stage, voice: Voice): Toy {
   /** Where a strum has got to, or null when there is none. */
   let strum: number | null = 0
 
+  const pan = (line: Line) => (2 * line.x) / width - 1
+
+  /** The string for each note above C, as on a harp, where a sharp is played on its natural's string. */
+  const LETTER = [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6]
+  let due: { line: Line; by: number; when: number }[] = []
+  const music = player(stage.signal, (midi, loud, when) => {
+    const above = midi - 72 - music.tune!.key
+    let i = 7 * Math.floor(above / 12) + LETTER[((above % 12) + 12) % 12] + Math.floor(lines.length / 2)
+    // A narrow page has fewer strings, so the rest borrow one an octave away.
+    while (i < 0) i += 7
+    while (i >= lines.length) i -= 7
+    const line = lines[i]
+    strike(voice(), 440 * 2 ** ((midi - 69) / 12), loud * strength(), pan(line), when)
+    due.push({ line, by: PULL * loud * (i % 2 ? 1 : -1), when })
+  })
+
   function letGo(line: Line, by: number, at: number) {
     line.held = null
-    const i = lines.indexOf(line)
-    strike(voice(), pitched(i - Math.floor(lines.length / 2), TUNING), (0.11 * Math.abs(by)) / PULL, (2 * line.x) / width - 1)
+    const i = lines.indexOf(line) - Math.floor(lines.length / 2)
+    // While music plays, the strings are tuned to its key, so playing along sounds right.
+    const pitch = pitched(i, TUNING) * 2 ** ((music.tune?.key ?? 0) / 12)
+    strike(voice(), pitch, (strength() * Math.abs(by)) / PULL, pan(line))
+    swing(line, by, at)
+  }
+  function swing(line: Line, by: number, at: number) {
     for (let n = 1; n <= SHAPES; n++) {
       line.now[n - 1] = (2 * by * Math.sin(n * Math.PI * at)) / (n * n * Math.PI * Math.PI * at * (1 - at))
       line.quarter[n - 1] = 0
@@ -56,7 +81,10 @@ function strings(stage: Stage, voice: Voice): Toy {
     settles: true,
     action: () => 'Strum',
     act: () => (strum = 0),
-    greet: () => (strum = 0),
+    greet: () => {
+      if (!music.tune) strum = 0
+    },
+    music,
     resize(w, h) {
       ;[width, height] = [w, h]
       const count = Math.min(40, Math.max(10, Math.round(w / 34)))
@@ -66,6 +94,11 @@ function strings(stage: Stage, voice: Voice): Toy {
       }))
     },
     step(seconds) {
+      const now = clock()
+      if (now !== null && due.length) {
+        for (const { line, by, when } of due) if (when <= now && !line.held) swing(line, by, 0.38)
+        due = due.filter(({ when }) => when > now)
+      }
       if (strum !== null) {
         const to = strum + seconds * Math.max(700, width * 0.9)
         cross(to, height * (0.3 + 0.35 * (to / width)), strum)
@@ -83,7 +116,7 @@ function strings(stage: Stage, voice: Voice): Toy {
     },
     draw(pen, { ink, dye }) {
       const dyed = Math.round(lines.length * 0.64)
-      lines.forEach(({ x, now, held }, i) => {
+      lines.forEach(({ x, now, quarter, held }, i) => {
         pen.beginPath()
         for (let k = 0; k <= 40; k++) {
           const s = k / 40
@@ -93,7 +126,8 @@ function strings(stage: Stage, voice: Voice): Toy {
           pen.lineTo(x + off, s * height)
         }
         pen.strokeStyle = i === dyed ? dye : ink
-        pen.globalAlpha = i === dyed ? 1 : 0.6
+        // A ringing string is brighter.
+        pen.globalAlpha = i === dyed ? 1 : Math.min(1, 0.55 + Math.hypot(now[0], quarter[0]) / 16)
         // Low strings are thicker, as on a harp.
         pen.lineWidth = i === dyed ? 3 : 2.4 - (1.6 * i) / lines.length
         pen.stroke()
@@ -433,6 +467,8 @@ const list = part('.toy__list')
 const mute = part<HTMLButtonElement>('.toy__mute')
 const picker = part<HTMLLabelElement>('.toy__voice')
 const select = picker.querySelector('select')!
+const musicButton = part<HTMLButtonElement>('.toy__music')
+const tuneSelect = part<HTMLSelectElement>('.toy__tune')
 let leave = () => {}
 let current = TOYS[0]
 let toy: Toy | null = null
@@ -446,6 +482,8 @@ function voiceOf({ id, voices }: (typeof TOYS)[number]): string {
 function showSound() {
   mute.textContent = sound.on ? 'Mute' : 'Unmute'
   picker.hidden = !sound.on || !current.voices.length
+  musicButton.hidden = tuneSelect.hidden = !toy?.music
+  musicButton.textContent = toy?.music?.tune ? 'Stop music' : 'Play music'
 }
 
 function play(index: number) {
@@ -480,6 +518,24 @@ mute.addEventListener('click', () => {
   showSound()
   // The sound needs a moment to start.
   if (sound.on) setTimeout(() => toy?.greet(), 120)
+})
+
+function playMusic() {
+  toy?.music?.play(tuneSelect.selectedIndex)
+  // Asking for music is asking to hear it.
+  if (!sound.on) sound.set(true)
+  showSound()
+}
+tuneSelect.append(...TUNES.map(({ name }) => new Option(name)))
+tuneSelect.selectedIndex = Math.max(0, TUNES.findIndex(({ name }) => name === remembered('tune')))
+tuneSelect.addEventListener('change', () => {
+  remember('tune', tuneSelect.value)
+  playMusic()
+})
+musicButton.addEventListener('click', () => {
+  if (!toy?.music?.tune) return playMusic()
+  toy.music.stop()
+  showSound()
 })
 new IntersectionObserver(([entry]) => sound.rest(!entry.isIntersecting)).observe(tank)
 

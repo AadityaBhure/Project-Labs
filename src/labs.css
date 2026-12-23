@@ -242,12 +242,15 @@ h2 {
   flex-basis: 100%;
 }
 
-.toy__voice[hidden] {
+.toy__sound [hidden] {
   display: none;
 }
 
 .toy__voice select {
   margin-left: 0.3rem;
+}
+
+.toy__sound select {
   padding: 0.2rem 0.3rem;
   border: 1px solid var(--stream);
   border-radius: 2px;

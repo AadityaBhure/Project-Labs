@@ -36,7 +36,7 @@ const HELD: Record<string, Steady> = {
   water: { tones: [[1, 1], [1.5, 0.2]], waver: [0.03, 2.6] },
 }
 
-const MOST = 36
+const MOST = 72
 let context: AudioContext | null = null
 /** Everything passes here on the way out. */
 let out: GainNode
@@ -154,8 +154,11 @@ function note(voice: string, octave: number): AudioBuffer {
   return buffer
 }
 
-/** Strikes one note. `pan` runs from -1, left, to 1, right. */
-export function strike(voice: string, pitch: number, loud: number, pan: number) {
+/** The time notes are due by, or null while there is no sound. */
+export const clock = () => (wanted && context?.state === 'running' ? context.currentTime : null)
+
+/** Strikes one note, now or when it is due. `pan` runs from -1, left, to 1, right. */
+export function strike(voice: string, pitch: number, loud: number, pan: number, when = 0) {
   if (!wanted || context?.state !== 'running' || ringing >= MOST) return
   const { currentTime } = context
   if (burst.at !== currentTime) burst = { at: currentTime, count: 0 }
@@ -170,7 +173,7 @@ export function strike(voice: string, pitch: number, loud: number, pan: number) 
     ringing--
     side.disconnect()
   }
-  source.start()
+  source.start(when)
 }
 
 /** A tone or a rustle that can be kept going, or sounded for as long as something moves. */
