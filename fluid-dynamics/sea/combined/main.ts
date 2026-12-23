@@ -1,0 +1,69 @@
+/* The final technique: every winner from the other tests, working together. */
+
+import { createBoat } from '../shared/boat.ts'
+import { createOcean } from '../shared/ocean.ts'
+import { REFERENCE } from '../shared/spectrum.ts'
+import { createSpray } from '../shared/spray.ts'
+import { phone, show } from '../shared/viewer.ts'
+import { createWake } from '../shared/wake.ts'
+
+/** Best first. A device that cannot hold 60 frames a second moves down the list. */
+const LEVELS = [
+  { name: 'full', sea: 256, wake: 512 },
+  { name: 'lighter wake', sea: 256, wake: 256 },
+  { name: 'light', sea: 128, wake: 256 },
+]
+
+show('The combined sea', (context) => {
+  let state = REFERENCE
+  let level = phone ? 2 : 0
+  let surface = createOcean(context, state, { resolution: LEVELS[level].sea })
+  let wake = createWake(context, 'real', LEVELS[level].wake, 128)
+  const spray = createSpray(context, phone ? 3000 : 16000)
+  const boat = createBoat(context, { speed: 5.5, keys: true })
+  boat.heading = 0.5
+  let lift = 0
+
+  function setLevel(next: number) {
+    const from = LEVELS[level]
+    const to = LEVELS[next]
+    level = next
+    if (to.sea !== from.sea) {
+      surface.dispose()
+      surface = createOcean(context, state, { resolution: to.sea })
+    }
+    if (to.wake !== from.wake) {
+      wake.dispose()
+      wake = createWake(context, 'real', to.wake, 128)
+    }
+  }
+
+  return {
+    boat,
+    get surface() {
+      return surface
+    },
+    tilt: -0.2,
+    setState(next) {
+      state = next
+      surface.setState(next)
+    },
+    lighten() {
+      if (level === LEVELS.length - 1) return false
+      setLevel(level + 1)
+      return true
+    },
+    simulate(t, dt) {
+      boat.update(surface, t, dt)
+      spray.emit(boat, t, dt, (x, z) => surface.height(x, z, t))
+      lift += (boat.y - lift) * (1 - Math.exp(-dt * 1.5))
+      const { hull } = boat
+      return wake.step(dt, hull, [hull.x - hull.dx * 25, hull.z - hull.dz * 25])
+    },
+    follow: () => ({ at: [boat.hull.x, lift + 1.6, boat.hull.z], distance: 19, yaw: boat.heading + 0.7 }),
+    draw: (view) => boat.draw(view),
+    after: (view, t) => spray.draw(view, t, [Math.cos(state.windAngle) * state.wind * 0.6, Math.sin(state.windAngle) * state.wind * 0.6]),
+    tap: (x, z) => wake.tap(x, z),
+    notes: () => [`Detail: ${LEVELS[level].name}`, 'Steer with the arrow keys or WASD, drag to look around, scroll to zoom, click the water for a ripple.'],
+  }
+})

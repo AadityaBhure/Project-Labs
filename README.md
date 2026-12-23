@@ -4,11 +4,12 @@ Where Vogelkop27 prototypes are built and tested, for [labs.vogelkop27.com](http
 
 ## Sections
 
-- **Fluid Dynamics** (`/fluid-dynamics/`): water, waves and air. No prototypes yet.
+- **Fluid Dynamics** (`/fluid-dynamics/`): water, waves and air.
+  - **Sea** (`/fluid-dynamics/sea/`): six tests of ways to simulate the open sea, with the findings on the page.
 
 ## Run it
 
-Needs [Node.js](https://nodejs.org) 22.13 or later and npm.
+Needs [Node.js](https://nodejs.org) 26, the version the site is built with, and npm.
 
 ```sh
 npm install
@@ -23,11 +24,12 @@ Then open <http://localhost:5174>.
 | `npm run build` | Type-check, then build to `dist/` |
 | `npm run preview` | Serve the build |
 | `npm run lint` | ESLint |
+| `npm run ship-check` | Fresh install, lint and build, the way the host does it. Run before every push |
 
 ## Add a prototype
 
 1. Make a folder such as `fluid-dynamics/first-test/` with an `index.html` in it. It becomes a page at `/fluid-dynamics/first-test/` with no configuration.
-2. Keep its code in the same folder, so it can be deleted without affecting anything else.
+2. Keep its code in the same folder, so it can be deleted without affecting anything else. Tests in one section that must be compared fairly may share code in that section's `shared/` folder, as the sea tests do.
 3. List it in `fluid-dynamics/index.html` with the question it tries to answer.
 
 ## Licence

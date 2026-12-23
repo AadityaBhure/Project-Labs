@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sea benchmark, Vogelkop27 Labs</title>
+    <meta name="description" content="Times every sea technique on the device you are using." />
+    <meta name="theme-color" content="#dfe5e4" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="stylesheet" href="/src/labs.css" />
+  </head>
+  <body>
+    <header class="intro">
+      <nav><a href="/fluid-dynamics/sea/">Sea</a></nav>
+      <h1>Sea benchmark</h1>
+      <p>Times every technique on the device you are using, drawing at 1920 by 1080. It takes about ten seconds. Close other tabs first for a fair result.</p>
+      <p><button type="button" id="start">Start the benchmark</button></p>
+      <p id="status" role="status"></p>
+    </header>
+    <main class="prototypes">
+      <div class="wide">
+        <table hidden>
+          <thead>
+            <tr><th scope="col">Technique</th><th scope="col">Simulate</th><th scope="col">Draw</th><th scope="col">Slope captured</th><th scope="col">Memory</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p>Times are milliseconds per frame; a 60 frames a second page has 16.7 to spend. Slope captured compares the waves each technique really simulates with the slope measured on the open sea at the same wind.</p>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

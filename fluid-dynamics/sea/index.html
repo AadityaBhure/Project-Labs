@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Sea, Vogelkop27 Labs</title>
+    <meta name="description" content="Which way of simulating the sea looks real and still runs fast in a browser? Six tests and the answer." />
+    <meta name="theme-color" content="#dfe5e4" />
+    <link rel="canonical" href="https://labs.vogelkop27.com/fluid-dynamics/sea/" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="stylesheet" href="/src/labs.css" />
+  </head>
+  <body>
+    <header class="intro">
+      <nav><a href="/fluid-dynamics/">Fluid Dynamics</a></nav>
+      <h1>Sea</h1>
+      <p>Which way of simulating the sea looks real and still runs fast in a browser? Every test shows the same sea, wind and light, so only the technique differs.</p>
+    </header>
+    <main class="prototypes">
+      <a class="picture" href="./combined/">
+        <img src="./pictures/combined.jpg" width="1280" height="720" alt="A small boat climbing a wave, spray bursting from its bow and a foaming wake behind it." />
+        <span>Open the combined sea and steer the boat</span>
+      </a>
+
+      <h2>The answer</h2>
+      <p>No single technique wins. The best sea uses four, each doing what it is best at:</p>
+      <ul>
+        <li><strong>Open water:</strong> a spectral sea. A Fourier transform adds up tens of thousands of waves each frame, in the proportions measured on real oceans.</li>
+        <li><strong>Wakes and ripples:</strong> a second, smaller simulation that travels with the boat and moves each wave length at its true speed.</li>
+        <li><strong>Floating things:</strong> the long waves worked out again on the processor, so a boat knows the water height without waiting for the graphics card.</li>
+        <li><strong>Splashes:</strong> spray thrown up when the bow meets the water hard.</li>
+      </ul>
+      <p>WebGL2 is enough for all of it. WebGPU is faster on large grids and worth adding later, but it is not in every browser yet.</p>
+
+      <h2>The tests</h2>
+      <ul>
+        <li><a href="./summed-waves/">Summed waves</a> How good is the cheap way?</li>
+        <li><a href="./spectrum/">Spectral sea</a> What does the whole wave spectrum look like, and cost?</li>
+        <li><a href="./spectrum-webgpu/">Spectral sea on WebGPU</a> Is the newer graphics system worth it?</li>
+        <li><a href="./wake/">Wakes and ripples</a> What does it take for the water to answer back?</li>
+        <li><a href="./combined/">The combined sea</a> Do the winners work together?</li>
+        <li><a href="./benchmark/">Benchmark</a> How fast is each one on the device you are using?</li>
+      </ul>
+
+      <h2>What it looks like</h2>
+      <div class="pair">
+        <figure>
+          <img src="./pictures/summed.jpg" width="1280" height="720" loading="lazy" alt="Sea with a regular, woven pattern in the sun's reflection." />
+          <figcaption>32 summed waves. The pattern repeats like cloth, most clearly in the sunlight.</figcaption>
+        </figure>
+        <figure>
+          <img src="./pictures/spectral.jpg" width="1280" height="720" loading="lazy" alt="Sea with irregular waves, broken sunlight and scattered whitecaps." />
+          <figcaption>The spectral sea, with the same wave height and light.</figcaption>
+        </figure>
+        <figure>
+          <img src="./pictures/wake-simple.jpg" width="1280" height="720" loading="lazy" alt="Boat seen from above pushing two wide curved ridges." />
+          <figcaption>The ordinary wave equation. Every wave moves at one speed, so the boat makes a shock wave.</figcaption>
+        </figure>
+        <figure>
+          <img src="./pictures/wake-real.jpg" width="1280" height="720" loading="lazy" alt="Boat seen from above with a narrow, feathered wake." />
+          <figcaption>True deep-water speeds. The narrow, feathered wake appears without being drawn.</figcaption>
+        </figure>
+      </div>
+
+      <h2>What it costs</h2>
+      <p>Milliseconds per frame at 1920 by 1080. A page running at 60 frames a second has 16.7 to spend. Measured on 23 December 2026 on an RTX 4060 Ti, and on the small graphics chip built into an AMD desktop processor, which stands in for a basic laptop.</p>
+      <div class="wide">
+        <table>
+          <thead>
+            <tr><th scope="col">Technique</th><th scope="col">RTX 4060 Ti</th><th scope="col">Built-in AMD</th><th scope="col">Slope captured</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">Summed waves, 32</th><td>0.55</td><td>17.8</td><td>49%</td></tr>
+            <tr><th scope="row">Summed waves, 128</th><td>1.60</td><td>55.9</td><td>49%</td></tr>
+            <tr><th scope="row">Spectral, 128 grid x 4</th><td>0.40</td><td>10.4</td><td>62%</td></tr>
+            <tr><th scope="row">Spectral, 256 grid x 4 (chosen)</th><td>0.62</td><td>16.7</td><td>68%</td></tr>
+            <tr><th scope="row">Spectral, 512 grid x 4</th><td>3.07</td><td>36.4</td><td>73%</td></tr>
+            <tr><th scope="row">Wake, wave equation, 512 grid</th><td>0.03</td><td>0.5</td><td></td></tr>
+            <tr><th scope="row">Wake, true physics, 256 grid</th><td>0.11</td><td>1.1</td><td></td></tr>
+            <tr><th scope="row">Wake, true physics, 512 grid (chosen)</th><td>0.33</td><td>5.4</td><td></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>The seas include drawing; the wakes are simulation only. Slope captured is how much of the roughness measured on the open sea the waves themselves carry. The shading supplies the rest, which comes from ripples a few centimetres long. On WebGPU, simulating the sea took 0.24 instead of 0.31 at grid 256, and 1.1 instead of 2.7 at grid 512.</p>
+      <p>The combined sea starts at full detail and steps down by itself if a device cannot keep up.</p>
+
+      <h2>How true it is</h2>
+      <ul>
+        <li>Wave heights match an exact sum of the same waves to within 2 mm.</li>
+        <li>Waves following the boat are 5.7, 10.3 and 16.1 m long at 3, 4 and 5 m/s. Theory gives 5.8, 10.3 and 16.0.</li>
+        <li>97% of the wake stays within 21.5° of the boat's track; theory puts the edge at 19.5°. With the ordinary wave equation, at least 90% falls outside.</li>
+        <li>A boat's idea of the water height is within 2 cm of the exact answer for waves over 6 m long.</li>
+        <li>Foam covers 8.6% of the sea at 16 m/s of wind, against 7.7% measured on real seas. In light wind there is too much: 1.1% against 0.5% at 9 m/s.</li>
+      </ul>
+
+      <h2>What it cannot do yet</h2>
+      <ul>
+        <li>Waves cannot curl over and break. The surface is a sheet that folds; it has no inside.</li>
+        <li>Waves do not yet change near a shore, or bounce off a harbour wall.</li>
+        <li>Particle fluids, which can pour and fill, were ruled out for open sea from published figures of 30,000 to 100,000 particles in real time. They were not tested here.</li>
+        <li>It has not been measured on a real laptop or phone.</li>
+      </ul>
+
+      <h2>Sources</h2>
+      <ul>
+        <li><a href="https://cdn.shopify.com/s/files/1/0134/1131/9867/files/EmpiricalDirectionalWaveSpectra_DigiPro2015_Jun20_2015_Optimized.pdf">Horvath, Empirical directional wave spectra, 2015</a> The mix of waves in a real sea.</li>
+        <li><a href="https://oceanopticsbook.info/view/surfaces/cox-munk-sea-surface-slope-statistics">Cox and Munk, sea surface slopes</a> Measured roughness.</li>
+        <li><a href="https://oceanopticsbook.info/view/atmospheric-correction/level-2/whitecaps">Stramska and Petelski, whitecaps</a> Measured foam.</li>
+        <li><a href="https://jtessen.people.clemson.edu/students/goswami_thesis.pdf">Goswami, interactive water after Tessendorf's eWave</a> True-speed ripples and wakes.</li>
+        <li><a href="https://history.siggraph.org/wp-content/uploads/2022/09/2018-Talks-Ang_The-Technical-Art-of-Sea-of-Thieves.pdf">The technical art of Sea of Thieves, 2018</a> The same base technique in a finished game.</li>
+        <li><a href="https://arxiv.org/abs/2511.02852v1">Hybrid spectral sea with local waves, 2025</a> Recent support for combining the two.</li>
+        <li><a href="https://tympanus.net/codrops/2025/02/26/webgpu-fluid-simulations-high-performance-real-time-rendering/">Particle fluids on WebGPU, 2025</a> The particle counts quoted above.</li>
+      </ul>
+    </main>
+    <footer>
+      <p>© 2026 Aaditya Bhure</p>
+      <a href="https://github.com/AadityaBhure/Project-Labs">Source on GitHub</a>
+    </footer>
+  </body>
+</html>
