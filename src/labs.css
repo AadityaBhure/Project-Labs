@@ -247,11 +247,11 @@ h2 {
   flex-basis: 100%;
 }
 
-.toy__sound [hidden] {
+.toy__bar [hidden] {
   display: none;
 }
 
-.toy__voice select {
+.toy__sound label select {
   margin-left: 0.3rem;
 }
 

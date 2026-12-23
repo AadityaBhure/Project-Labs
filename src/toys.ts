@@ -2,6 +2,7 @@
 
 import type { Drawing, Stage } from './drawing.ts'
 import { follow, handle, mount } from './drawing.ts'
+import { introLists, intros } from './intros.ts'
 import { player, TUNES } from './music.ts'
 import { clock, hold, pitched, remember, remembered, sound, strike } from './sound.ts'
 
@@ -11,6 +12,8 @@ interface Toy extends Drawing {
   act(): void
   /** Lets the visitor hear the sound just chosen. */
   greet(): void
+  /** Plays the visitor's chosen intro. */
+  welcome?(): void
   music?: ReturnType<typeof player>
 }
 
@@ -34,29 +37,31 @@ function strings(stage: Stage, voice: Voice): Toy {
   let [width, height] = [1, 1]
   /** Where a strum has got to, or null when there is none. */
   let strum: number | null = 0
+  /** The first strum on a page that has just opened is only for the eyes. */
+  let quiet = !sound.on
 
   const pan = (line: Line) => (2 * line.x) / width - 1
 
   /** The string for each note above C, as on a harp, where a sharp is played on its natural's string. */
   const LETTER = [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6]
   let due: { line: Line; by: number; when: number }[] = []
-  const music = player(stage.signal, (midi, loud, when) => {
+  const music = player(stage.signal, (midi, loud, when, other) => {
     const above = midi - 72 - music.tune!.key
     let i = 7 * Math.floor(above / 12) + LETTER[((above % 12) + 12) % 12] + Math.floor(lines.length / 2)
     // A narrow page has fewer strings, so the rest borrow one an octave away.
     while (i < 0) i += 7
     while (i >= lines.length) i -= 7
     const line = lines[i]
-    strike(voice(), 440 * 2 ** ((midi - 69) / 12), loud * strength(), pan(line), when)
+    strike(other ?? voice(), 440 * 2 ** ((midi - 69) / 12), loud * strength(), pan(line), when)
     due.push({ line, by: PULL * loud * (i % 2 ? 1 : -1), when })
   })
 
-  function letGo(line: Line, by: number, at: number) {
+  function letGo(line: Line, by: number, at: number, silent = false) {
     line.held = null
     const i = lines.indexOf(line) - Math.floor(lines.length / 2)
     // While music plays, the strings are tuned to its key, so playing along sounds right.
     const pitch = pitched(i, TUNING) * 2 ** ((music.tune?.key ?? 0) / 12)
-    strike(voice(), pitch, (strength() * Math.abs(by)) / PULL, pan(line))
+    if (!silent) strike(voice(), pitch, (strength() * Math.abs(by)) / PULL, pan(line))
     swing(line, by, at)
   }
   function swing(line: Line, by: number, at: number) {
@@ -65,12 +70,12 @@ function strings(stage: Stage, voice: Voice): Toy {
       line.quarter[n - 1] = 0
     }
   }
-  function cross(x: number, y: number, from: number) {
+  function cross(x: number, y: number, from: number, silent = false) {
     const at = Math.min(0.92, Math.max(0.08, y / height))
     for (const line of lines) {
       const by = x - line.x
       if (!line.held && (from - line.x) * by > 0) continue
-      if (Math.abs(by) > PULL) letGo(line, Math.sign(by) * PULL, at)
+      if (Math.abs(by) > PULL) letGo(line, Math.sign(by) * PULL, at, silent)
       else line.held = { by, at }
     }
   }
@@ -80,9 +85,20 @@ function strings(stage: Stage, voice: Voice): Toy {
   return {
     settles: true,
     action: () => 'Strum',
-    act: () => (strum = 0),
+    act: () => {
+      strum = 0
+      quiet = false
+    },
     greet: () => {
-      if (!music.tune) strum = 0
+      if (music.tune) return
+      strum = 0
+      quiet = false
+    },
+    welcome() {
+      if (!intros.chosen) return
+      strum = null
+      music.play(intros.chosen)
+      intros.done()
     },
     music,
     resize(w, h) {
@@ -101,7 +117,7 @@ function strings(stage: Stage, voice: Voice): Toy {
       }
       if (strum !== null) {
         const to = strum + seconds * Math.max(700, width * 0.9)
-        cross(to, height * (0.3 + 0.35 * (to / width)), strum)
+        cross(to, height * (0.3 + 0.35 * (to / width)), strum, quiet)
         strum = to > width + 40 ? null : to
       }
       for (const { pitch, now, quarter } of lines) {
@@ -469,9 +485,14 @@ const picker = part<HTMLLabelElement>('.toy__voice')
 const select = picker.querySelector('select')!
 const musicButton = part<HTMLButtonElement>('.toy__music')
 const tuneSelect = part<HTMLSelectElement>('.toy__tune')
+const introRow = part('.toy__intro')
+const often = part<HTMLLabelElement>('.toy__often')
+const hearButton = part<HTMLButtonElement>('.toy__hear')
 let leave = () => {}
 let current = TOYS[0]
 let toy: Toy | null = null
+/** What to play when the sound comes on because the visitor asked for it. */
+let asked: (() => void) | null = null
 
 /** The chosen voice, or the first one if none was chosen or it no longer exists. */
 function voiceOf({ id, voices }: (typeof TOYS)[number]): string {
@@ -479,11 +500,16 @@ function voiceOf({ id, voices }: (typeof TOYS)[number]): string {
   return voices.some(([, v]) => v === chosen) ? chosen! : (voices[0]?.[1] ?? '')
 }
 
+/** Whether music is playing; an intro does not count. */
+const playing = () => !!toy?.music?.tune && !toy.music.tune.once
+
 function showSound() {
   mute.textContent = sound.on ? 'Mute' : 'Unmute'
   picker.hidden = !sound.on || !current.voices.length
   musicButton.hidden = tuneSelect.hidden = !toy?.music
-  musicButton.textContent = toy?.music?.tune ? 'Stop music' : 'Play music'
+  introRow.hidden = !toy?.welcome
+  often.hidden = hearButton.hidden = !intros.chosen
+  musicButton.textContent = playing() ? 'Stop music' : 'Play music'
 }
 
 function play(index: number) {
@@ -514,14 +540,17 @@ function play(index: number) {
   showSound()
 }
 mute.addEventListener('click', () => {
+  asked = sound.on ? null : () => (toy?.welcome && intros.due ? toy.welcome() : toy?.greet())
   sound.set(!sound.on)
   showSound()
-  // The sound needs a moment to start.
-  if (sound.on) setTimeout(() => toy?.greet(), 120)
 })
+// Any other press may start a sound that the browser held up. These decide for themselves.
+for (const press of ['pointerdown', 'pointerup', 'keydown']) {
+  for (const own of [mute, introRow]) own.addEventListener(press, (e) => e.stopPropagation())
+}
 
 function playMusic() {
-  toy?.music?.play(tuneSelect.selectedIndex)
+  toy?.music?.play(TUNES[tuneSelect.selectedIndex])
   // Asking for music is asking to hear it.
   if (!sound.on) sound.set(true)
   showSound()
@@ -533,8 +562,8 @@ tuneSelect.addEventListener('change', () => {
   playMusic()
 })
 musicButton.addEventListener('click', () => {
-  if (!toy?.music?.tune) return playMusic()
-  toy.music.stop()
+  if (!playing()) return playMusic()
+  toy?.music?.stop()
   showSound()
 })
 new IntersectionObserver(([entry]) => sound.rest(!entry.isIntersecting)).observe(tank)
@@ -546,4 +575,25 @@ TOYS.forEach(({ name }, i) => {
   button.addEventListener('click', () => play(i))
   list.append(button)
 })
-play(Math.floor(Math.random() * TOYS.length))
+play(0)
+/** Plays the chosen intro now, or ends the last one if there is to be none. */
+function hear() {
+  if (!intros.chosen) {
+    if (!playing()) toy?.music?.stop()
+  } else if (sound.on) toy?.welcome?.()
+  else {
+    asked = () => toy?.welcome?.()
+    sound.set(true)
+  }
+  showSound()
+}
+introLists(part('.toy__which'), often.querySelector('select')!, hear)
+hearButton.addEventListener('click', hear)
+sound.start(() => {
+  const answer = asked
+  asked = null
+  if (answer) answer()
+  else if (intros.due && !playing()) toy?.welcome?.()
+  showSound()
+})
+showSound()

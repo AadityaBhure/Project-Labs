@@ -5,17 +5,21 @@
 
 import { clock } from './sound.ts'
 
-/** When it sounds, in beats from the start of its part; which note, as a MIDI number; how loud, up to 1. */
-type Note = [at: number, midi: number, loud: number]
+/** When it sounds, in beats from the start of its part; which note, as a MIDI number; how loud, up to 1; the voice, if it brings its own. */
+export type Note = [at: number, midi: number, loud: number, voice?: string]
 interface Part { notes: Note[]; beats: number }
 
-interface Tune {
+export interface Tune {
   name: string
+  /** The voice for its notes, if not the one chosen for the strings. */
+  voice?: string
   /** Seconds to a beat. */
   beat: number
   /** The major key whose notes sound well over it, in semitones above C. */
   key: number
   parts(): Iterable<Part>
+  /** Ends after its last part instead of starting again. */
+  once?: boolean
 }
 
 const STEPS: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }
@@ -26,7 +30,7 @@ function midi(name: string): number {
 }
 
 /** Reads notes such as "C5 D5:2 -", each one step long unless it says otherwise; "-" is silence. */
-function line(text: string, step: number, loud: number, start = 0, up = 0): Note[] {
+export function line(text: string, step: number, loud: number, start = 0, up = 0): Note[] {
   let at = start
   const notes: Note[] = []
   for (const word of text.trim().split(/\s+/)) {
@@ -162,7 +166,7 @@ export const TUNES: Tune[] = [
  * due, so the timing does not depend on how busy the page is. The clock stops with the sound, and the
  * music waits with it.
  */
-export function player(signal: AbortSignal, pluck: (midi: number, loud: number, when: number) => void) {
+export function player(signal: AbortSignal, pluck: (midi: number, loud: number, when: number, voice?: string) => void) {
   const AHEAD = 0.15
   let tune: Tune | null = null
   let parts: Iterator<Part> | null = null
@@ -182,15 +186,16 @@ export function player(signal: AbortSignal, pluck: (midi: number, loud: number, 
     if (notes.length && began + notes[0][0] * tune.beat < now - 0.5) began = now - notes[0][0] * tune.beat
     for (;;) {
       while (notes.length && began + notes[0][0] * tune.beat < now + AHEAD) {
-        const [at, note, loud] = notes.shift()!
+        const [at, note, loud, voice = tune.voice] = notes.shift()!
         // Hands are never quite even.
         const when = began + at * tune.beat + Math.random() * 0.012
-        pluck(note, loud * (0.88 + Math.random() * 0.24), Math.max(now, when))
+        pluck(note, loud * (0.88 + Math.random() * 0.24), Math.max(now, when), voice)
       }
       if (notes.length || began + lasts > now + AHEAD) return
       began += lasts
       const { done, value } = parts!.next()
       if (done) {
+        if (tune.once) return stop()
         parts = tune.parts()[Symbol.iterator]()
         lasts = 1.5
         continue
@@ -206,9 +211,9 @@ export function player(signal: AbortSignal, pluck: (midi: number, loud: number, 
   signal.addEventListener('abort', stop)
   return {
     stop,
-    play(index: number) {
+    play(next: Tune) {
       stop()
-      tune = TUNES[index]
+      tune = next
       timer = window.setInterval(() => {
         const now = clock()
         if (now !== null) read(now)

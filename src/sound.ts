@@ -5,7 +5,7 @@
  */
 
 /** Each tone inside a note: its pitch against the lowest, its loudness, and seconds to fade. */
-type Tones = [ratio: number, loud: number, fade: number][]
+export type Tones = [ratio: number, loud: number, fade: number][]
 
 const harmonics = (count: number, softer: number, fade: number, shorter: number): Tones =>
   Array.from({ length: count }, (_, i) => [i + 1, (i + 1) ** -softer, fade * (i + 1) ** -shorter])
@@ -19,6 +19,9 @@ const STRUCK: Record<string, Tones> = {
   glass: [[1, 1, 0.5], [2.32, 0.4, 0.32], [4.25, 0.2, 0.16], [6.63, 0.1, 0.08]],
   tick: [[1, 1, 0.006], [2.7, 0.7, 0.003]],
 }
+
+/** Adds voices for struck notes, by name. */
+export const addVoices = (more: Record<string, Tones>) => void Object.assign(STRUCK, more)
 
 interface Steady {
   shape?: OscillatorType
@@ -42,6 +45,9 @@ let context: AudioContext | null = null
 let out: GainNode
 let wanted = read('sound') === 'on'
 let away = false
+/** True until the sound asked for has really started, which the browser may hold up. */
+let due = wanted
+let begun = () => {}
 let ringing = 0
 let burst = { at: -1, count: 0 }
 const drawn = new Map<string, AudioBuffer>()
@@ -99,20 +105,33 @@ function settle() {
   const { currentTime } = open()
   out.gain.cancelScheduledValues(currentTime)
   out.gain.setTargetAtTime(play ? 0.8 : 0, currentTime, 0.04)
-  if (play) void context!.resume()
+  if (play) {
+    // Settles only once the browser allows it, which may be at a later press.
+    context!.resume().then(() => {
+      if (!due || !wanted || context!.state !== 'running') return
+      due = false
+      begun()
+    }, () => {})
+  }
   // Rests once it has faded, so silence costs nothing.
   else setTimeout(() => (!wanted || away || document.hidden) && void context!.suspend(), 250)
 }
 document.addEventListener('visibilitychange', settle)
-// A browser lets a page make sound only after the visitor has pressed something on it.
-for (const press of ['pointerup', 'keydown']) window.addEventListener(press, () => wanted && context?.state !== 'running' && settle())
+// Most browsers let a page make sound only after the visitor has pressed something on it.
+for (const press of ['pointerdown', 'pointerup', 'keydown']) window.addEventListener(press, () => wanted && context?.state !== 'running' && settle())
 
 export const sound = {
+  /** Whether it can be heard: asked for, and allowed by the browser. */
   get on() {
-    return wanted
+    return wanted && !due
+  },
+  /** Tries at once if the visitor left the sound on, and calls back each time it has started. */
+  start(then: () => void) {
+    begun = then
+    settle()
   },
   set(on: boolean) {
-    wanted = on
+    wanted = due = on
     remember('sound', on ? 'on' : 'off')
     settle()
   },
@@ -120,7 +139,7 @@ export const sound = {
   rest(gone: boolean) {
     if (away === gone) return
     away = gone
-    if (context) settle()
+    settle()
   },
 }
 
