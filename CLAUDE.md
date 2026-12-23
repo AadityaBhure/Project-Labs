@@ -14,14 +14,22 @@ Persistent context for Claude Code sessions in this repository.
 
 - Static pages with Vite and strict TypeScript, no framework. `vite.config.ts` turns every folder with an `index.html` into a page at the same address.
 - Each prototype keeps all its code in its own folder, such as `fluid-dynamics/first-test/`, and never imports from another prototype. The exception is a set of tests that must be compared fairly: they share `<section>/shared/`, as in `fluid-dynamics/sea/shared/`. It brings its own dependencies if it needs them.
-- List each prototype in its section's `index.html` with the question it tries to answer.
+- Three levels: Home, a main concept such as Fluid Dynamics, and its projects such as Sea. The pages follow the layouts below.
+- List each project in its concept's `index.html`: a picture, its name, the question it tries to answer, and how far it has come. The homepage lists only the names of the main concepts, never projects.
 - `src/` holds only what the Labs pages share. A new section folder must be added to `include` in `tsconfig.app.json`.
 - TypeScript is held at 6.0 because `typescript-eslint` does not yet support 7.
 
 ## Look
 
-- A workshop, plainer than REALMS: pale bench grey, dark ink, one dye colour. Tokens are in `src/labs.css`.
+- A workshop, plainer than REALMS: one background, one ink, one dye colour. Dark by default, with a light theme behind the button at the top right; the choice is remembered. Tokens for both are in `src/labs.css`, so never write a colour into a page. Every new Labs page needs the short theme script in its head, the button and `src/theme.ts`.
 - Archivo throughout; headings condensed and heavy.
+- **Home:** the title, one sentence, the names of the main concepts, then the toys (`src/toys.ts`): one at a time, picked at random, each with a few words and one button. They are only for fun, so they need no explanation or findings, and new ones can come from any subject.
+- **Sound:** always off until the visitor presses Unmute, then remembered. It is made in `src/sound.ts`, never from audio files, comes from what the toy is really doing, and stops when the tab or the toy is out of sight. Offer a choice of voices only where it changes something.
+- Sizes stay calm: body text about 16 px, page titles at most 4rem, content no wider than 72rem. Only the moving drawings run the full width.
+- **Concept page:** the way back, the title, one moving drawing of the concept's own subject, then its projects. Fluid Dynamics has water passing a stone. Drawings share thin lines, ink marks and one dyed line (`src/flow.ts`, built on `src/drawing.ts`), rest when out of view and hold still for reduced motion.
+- **Project page:** the first screen holds the question, the answer so far, one button to try it and a picture. Below it a menu that stays in view, starting with the tests, each with a picture and its question; then how it works, results, limits and sources.
+- **Running test:** full screen. Top left, the way back, the test's name and its question; bottom left, the previous and next tests; right, the controls, with measurements folded away. The sea tests take their list from `shared/tests.ts`.
+- The dye colour marks one thing at a time: the dyed line, the answer, the place in the menu, our own results.
 - Prototypes may look however they need to.
 
 ## Deployment (global rule)

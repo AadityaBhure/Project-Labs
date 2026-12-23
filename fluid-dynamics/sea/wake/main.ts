@@ -23,7 +23,7 @@ show('Wakes and ripples', (context, first) => {
     surface,
     tilt: -0.55,
     toggles: [{ label: 'True wave speeds', on: true, change(on) { kind = on ? 'real' : 'simple'; rebuild() } }],
-    sliders: [{ label: 'Wake grid (256, 512, 1024)', min: 8, max: 10, step: 1, value: 9, change(p) { N = 2 ** p; rebuild() } }],
+    sliders: [{ label: 'Wake grid', min: 8, max: 10, step: 1, value: 9, show: (p) => `${2 ** p} x ${2 ** p}`, change(p) { N = 2 ** p; rebuild() } }],
     setState(next) {
       state = next
       surface.setState(next)
@@ -37,6 +37,7 @@ show('Wakes and ripples', (context, first) => {
     ahead: (s) => [boat.hull.x + boat.hull.dx * boat.hull.speed * s, boat.hull.z + boat.hull.dz * boat.hull.speed * s],
     draw: (view) => boat.draw(view),
     tap: (x, z) => wake.tap(x, z),
-    notes: () => [`Wake ${N} x ${N}, ${wake.passes} passes, ${(wake.memory / 1e6).toFixed(1)} MB`, 'Steer with the arrow keys or WASD. Click the water for a ripple.'],
+    notes: () => [`Wake ${N} x ${N}, ${wake.passes} passes, ${(wake.memory / 1e6).toFixed(1)} MB`],
+    help: 'Steer with the arrow keys or WASD. Drag to look around, scroll to zoom, click the water for a ripple.',
   }
 }, { wind: 3, fetch: 8000, swellHeight: 0.15 })

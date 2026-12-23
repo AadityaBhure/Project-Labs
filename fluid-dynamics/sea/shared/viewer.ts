@@ -11,6 +11,7 @@ import type { Option, Settings } from './options.ts'
 import { DEFAULTS, fromLink, GROUPS, position, PRESETS, toLink, valueAt } from './options.ts'
 import type { SeaState } from './spectrum.ts'
 import type { Surface } from './surface.ts'
+import { signs } from './tests.ts'
 import type { Patch, View } from './water.ts'
 import { createWater, foamCover, lookFrom } from './water.ts'
 import './viewer.css'
@@ -22,6 +23,8 @@ export interface Slider {
   step: number
   value: number
   unit?: string
+  /** How the value reads, where the number alone would not say it. */
+  show?(value: number): string
   change(value: number): void
 }
 
@@ -47,8 +50,20 @@ export interface Scene {
   /** What the camera circles, with its distance and the direction it faces at rest. */
   follow?(t: number, dt: number): { at: [number, number, number]; distance: number; yaw: number }
   tap?(x: number, z: number): void
+  /** How to move about, in one or two sentences. */
+  help?: string
+  /** Extra lines for the measurements. */
   notes?(): string[]
   setState?(state: SeaState): void
+}
+
+/** Replaces the controls with the reason that nothing moves. */
+export function stop(reason: string) {
+  const note = document.createElement('p')
+  note.className = 'panel'
+  note.setAttribute('role', 'alert')
+  note.textContent = reason
+  document.querySelector('.panel')!.replaceWith(note)
 }
 
 export const phone = window.matchMedia('(pointer: coarse)').matches
@@ -56,18 +71,20 @@ export const phone = window.matchMedia('(pointer: coarse)').matches
 export function show(title: string, build: (context: Context, state: Settings) => Scene, start: Partial<Settings> = {}): void {
   document.body.innerHTML = `
     <canvas aria-label="${title}: a moving sea. Drag to look around."></canvas>
-    <nav><a href="/fluid-dynamics/sea/">Sea tests</a></nav>
-    <details class="panel" ${phone ? '' : 'open'}><summary>${title}</summary><form></form><p class="reading" role="status"></p></details>`
+    ${signs(title)}
+    <details class="panel" ${phone ? '' : 'open'}><summary>Controls</summary><form></form>
+      <details class="reading"><summary>Measuring speed</summary><div></div></details></details>`
   const canvas = document.querySelector('canvas')!
   const context = createContext(canvas)
   if (!context) {
     canvas.remove()
-    document.querySelector('.panel')!.innerHTML = '<p>This test needs WebGL2 with floating-point textures, which this browser does not offer.</p>'
+    stop('This test needs WebGL2 with floating-point textures, which this browser does not offer.')
     return
   }
   const { gl } = context
   const form = document.querySelector('form')!
-  const reading = document.querySelector('.reading')!
+  const reading = document.querySelector('.reading div')!
+  const rate = document.querySelector('.reading summary')!
   const begin: Settings = { ...DEFAULTS, ...start }
   let state = fromLink(location.hash.slice(1), begin)
   const scene = build(context, state)
@@ -93,9 +110,9 @@ export function show(title: string, build: (context: Context, state: Settings) =
   }
 
   function addSlider(s: Slider) {
-    const { value, input } = slider(form, s.label, s.min, s.max, s.step)
+    const { value, input } = slider(special, s.label, s.min, s.max, s.step)
     input.value = String(s.value)
-    const write = () => (value.textContent = `${input.value}${s.unit ? ` ${s.unit}` : ''}`)
+    const write = () => (value.textContent = s.show?.(Number(input.value)) ?? `${input.value}${s.unit ? ` ${s.unit}` : ''}`)
     write()
     input.addEventListener('input', write)
     // Rebuilding a simulation takes a moment, so wait until the slider is let go.
@@ -117,7 +134,7 @@ export function show(title: string, build: (context: Context, state: Settings) =
   }
 
   const picker = document.createElement('label')
-  picker.innerHTML = '<span>Ready-made sea</span><select></select>'
+  picker.innerHTML = '<span>Sea</span><select></select>'
   const select = picker.querySelector('select')!
   const own = start.wind === undefined ? [] : [{ name: 'This test', sea: start }]
   for (const preset of [...own, ...PRESETS]) select.add(new window.Option(preset.name))
@@ -125,6 +142,12 @@ export function show(title: string, build: (context: Context, state: Settings) =
   custom.hidden = true
   select.add(custom)
   form.append(picker)
+  const buttons = document.createElement('div')
+  buttons.className = 'buttons'
+  form.append(buttons)
+  /** What belongs to this test alone, above the controls that every sea shares. */
+  const special = document.createElement('div')
+  form.append(special)
   const controls: { option: Option; write(): void }[] = []
   select.addEventListener('change', () => {
     const preset = [...own, ...PRESETS][select.selectedIndex]
@@ -159,18 +182,18 @@ export function show(title: string, build: (context: Context, state: Settings) =
   }
   if (toLink(state, begin)) custom.selected = true
 
-  const buttons = document.createElement('div')
-  buttons.className = 'buttons'
   const button = (name: string, act: (b: HTMLButtonElement) => void) => {
     const b = document.createElement('button')
     b.type = 'button'
     b.textContent = name
     b.addEventListener('click', () => act(b))
     buttons.append(b)
+    return b
   }
   let bigWave = 0
+  let sender: HTMLButtonElement | null = null
   if (scene.surface.send) {
-    button('Send a big wave', () => {
+    sender = button('Send a big wave', () => {
       // Gathers where the camera or boat will be, twice as high as an ordinary crest.
       const place = scene.ahead?.(12) ?? [view.eye[0] - Math.sin(yaw) * 30, view.eye[2] - Math.cos(yaw) * 30]
       bigWave = t + 12
@@ -195,9 +218,12 @@ export function show(title: string, build: (context: Context, state: Settings) =
     const input = label.querySelector('input')!
     input.checked = t.on
     input.addEventListener('change', () => t.change(input.checked))
-    form.append(label)
+    special.append(label)
   })
-  form.append(buttons)
+  const help = document.createElement('p')
+  help.className = 'help'
+  help.textContent = scene.help ?? 'Drag to look around.'
+  buttons.after(help)
   form.addEventListener('submit', (event) => event.preventDefault())
 
   let finger: { id: number; x: number; y: number; moved: number } | null = null
@@ -327,12 +353,12 @@ export function show(title: string, build: (context: Context, state: Settings) =
   function report(fps: number) {
     const ms = timer.collect()
     const part = (name: string, label: string) => (ms.has(label) ? [`${name} ${ms.get(label)!.toFixed(2)} ms`] : [])
+    rate.textContent = `${fps.toFixed(0)} frames a second`
+    if (sender) sender.textContent = t < bigWave ? `Big wave in ${Math.ceil(bigWave - t)} s` : 'Send a big wave'
     reading.innerHTML = ''
     for (const line of [
-      `${fps.toFixed(0)} frames a second`,
       timer.available ? ['Graphics time:', part('sea', 'sea'), part('foam', 'foam'), part('breaking', 'breaking'), part('extra', 'extra'), part('drawing', 'drawing')].flat().join(' ') : 'This browser hides graphics timings.',
       `Waves ${scene.surface.waveHeight.toFixed(1)} m high, ${scene.surface.detail}, ${(scene.surface.memory / 1e6).toFixed(1)} MB`,
-      ...(t < bigWave ? [`Big wave in ${Math.ceil(bigWave - t)} s`] : []),
       ...(scene.notes?.() ?? []),
     ]) {
       const row = document.createElement('span')
@@ -346,7 +372,7 @@ export function show(title: string, build: (context: Context, state: Settings) =
   let held = false
   canvas.addEventListener('webglcontextlost', () => {
     lost = true
-    reading.textContent = 'The graphics device stopped. Reload the page to start again.'
+    stop('The graphics device stopped. Reload the page to start again.')
   })
 
   function frame(now: number) {

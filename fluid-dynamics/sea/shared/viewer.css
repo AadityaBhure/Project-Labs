@@ -23,28 +23,89 @@ canvas {
   cursor: grab;
 }
 
-nav,
+/* Where you are and what this test asks, top left; the other tests, bottom left; controls, right. */
+
+header,
+.others,
 .panel {
   position: fixed;
-  top: max(0.75rem, env(safe-area-inset-top));
   background: rgb(16 28 33 / 82%);
   border-radius: 3px;
 }
 
-nav {
+header,
+.panel {
+  top: max(0.75rem, env(safe-area-inset-top));
+}
+
+header,
+.others {
   left: max(0.75rem, env(safe-area-inset-left));
 }
 
+header {
+  max-width: 19rem;
+  padding: 0.4rem 1rem 0.9rem;
+}
+
+header nav {
+  display: flex;
+  gap: 0.5rem;
+  font-size: 0.9375rem;
+}
+
+header nav a + a::before {
+  content: '/';
+  display: inline-block;
+  margin-right: 0.5rem;
+  color: #8b9da0;
+}
+
+h1 {
+  margin: 0.4rem 0 0;
+  font-size: 2rem;
+  font-stretch: 62%;
+  font-weight: 750;
+  line-height: 1;
+}
+
+header p {
+  margin: 0.4rem 0 0;
+}
+
 nav a {
-  display: block;
-  padding: 0.7rem 0.9rem;
+  padding: 0.4rem 0;
   color: inherit;
   text-underline-offset: 0.2em;
 }
 
+nav a:hover {
+  color: #f08cac;
+}
+
+.others {
+  bottom: max(0.75rem, env(safe-area-inset-bottom));
+  display: flex;
+  gap: 1.5rem;
+  padding: 0.3rem 1rem;
+  font-size: 0.9375rem;
+}
+
+.others a {
+  text-decoration: none;
+}
+
+.others a:hover {
+  text-decoration: underline;
+}
+
+.others span {
+  display: block;
+  color: #c3d0d2;
+}
+
 .panel {
   right: max(0.75rem, env(safe-area-inset-right));
-  width: min(19rem, calc(100vw - 10rem));
   max-height: calc(100% - 1.5rem);
   overflow-y: auto;
 }
@@ -53,23 +114,20 @@ nav a {
   width: min(19rem, calc(100vw - 1.5rem));
 }
 
-@media (max-width: 34rem) {
-  .panel[open] {
-    top: auto;
-    bottom: max(0.75rem, env(safe-area-inset-bottom));
-    max-height: 60%;
-  }
-}
-
 summary {
   padding: 0.7rem 0.9rem;
   font-weight: 650;
   cursor: pointer;
 }
 
+p.panel {
+  max-width: 19rem;
+  margin: 0;
+  padding: 0.9rem;
+}
+
 form,
-.reading,
-.panel > p {
+p.reading {
   margin: 0;
   padding: 0 0.9rem 0.9rem;
 }
@@ -102,10 +160,35 @@ form .toggle {
   accent-color: #e8638c;
 }
 
+.help {
+  margin: 0.75rem 0;
+  font-size: 0.9375rem;
+  color: #c3d0d2;
+}
+
+.reading {
+  font-size: 0.9375rem;
+  color: #c3d0d2;
+  font-variant-numeric: tabular-nums;
+}
+
+details.reading {
+  margin: 0 0.9rem;
+  border-top: 1px solid rgb(255 255 255 / 16%);
+}
+
+.reading summary {
+  padding: 0.6rem 0;
+  font-weight: 400;
+}
+
+.reading div {
+  padding-bottom: 0.9rem;
+}
+
 .reading span {
   display: block;
-  font-size: 0.875rem;
-  color: #c3d0d2;
+  margin-bottom: 0.3rem;
 }
 
 a:focus-visible,
@@ -147,7 +230,6 @@ form select {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-  margin-top: 0.75rem;
 }
 
 .buttons button {
@@ -161,10 +243,67 @@ form select {
   font-size: 0.9375rem;
   font-weight: 650;
   cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+
+.buttons button:hover {
+  background: #f08cac;
 }
 
 .buttons button:focus-visible,
 select:focus-visible {
   outline: 2px solid #fff;
   outline-offset: 2px;
+}
+
+/* Laptops: the controls fit without scrolling. */
+@media (max-height: 52rem) {
+  form input[type='range'] {
+    height: 1.4rem;
+  }
+
+  form details summary,
+  .reading summary {
+    padding: 0.4rem 0;
+  }
+
+  .help {
+    margin: 0.5rem 0;
+  }
+}
+
+/* Small screens: the controls open from the bottom, over the links to the other tests. */
+@media (max-width: 44rem), (max-height: 30rem) {
+  header {
+    max-width: min(16rem, calc(100vw - 3.5rem));
+  }
+
+  h1 {
+    font-size: 1.5rem;
+  }
+
+  header p,
+  .others span {
+    display: none;
+  }
+
+  .others {
+    max-width: calc(100vw - 11rem);
+    gap: 1rem;
+  }
+
+  .others a:first-child:not(:last-child) {
+    display: none;
+  }
+
+  body:has(.panel[open]) .others {
+    display: none;
+  }
+
+  .panel {
+    top: auto;
+    bottom: max(0.75rem, env(safe-area-inset-bottom));
+    max-height: 60%;
+    z-index: 1;
+  }
 }

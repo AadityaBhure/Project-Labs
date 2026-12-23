@@ -2,16 +2,17 @@
 
 import { REFERENCE } from '../shared/spectrum.ts'
 import { lookFrom } from '../shared/water.ts'
+import { signs } from '../shared/tests.ts'
 import '../shared/viewer.css'
 import { createDrawing } from './draw.ts'
 import { createGpuOcean } from './gpu-ocean.ts'
 
 document.body.innerHTML = `
   <canvas aria-label="A moving sea drawn with WebGPU. Drag to look around."></canvas>
-  <nav><a href="/fluid-dynamics/sea/">Sea tests</a></nav>
-  <details class="panel" open><summary>Spectral sea on WebGPU</summary>
+  ${signs('Spectral sea on WebGPU')}
+  <details class="panel" open><summary>Controls</summary>
     <form><label><span>Wind</span><output>9 m/s</output><input type="range" min="3" max="20" value="9"></label></form>
-    <p class="reading" role="status">Starting</p></details>`
+    <p class="reading">Starting</p></details>`
 const canvas = document.querySelector('canvas')!
 const reading = document.querySelector('.reading')!
 

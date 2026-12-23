@@ -5,29 +5,45 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Vogelkop27 Labs</title>
     <meta name="description" content="Prototypes and experiments by Vogelkop27. Unfinished on purpose." />
-    <meta name="theme-color" content="#dfe5e4" />
+    <meta name="theme-color" content="#101c21" />
     <link rel="canonical" href="https://labs.vogelkop27.com/" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      if (localStorage.getItem('theme') === 'light') document.documentElement.dataset.theme = 'light'
+    </script>
     <link rel="stylesheet" href="/src/labs.css" />
   </head>
   <body>
-    <header class="intro">
-      <h1>Vogelkop27 Labs</h1>
-      <p>Prototypes get built, tested and broken here before they become anything else. Expect rough edges.</p>
+    <header class="top">
+      <div class="bar">
+        <button class="theme" type="button" hidden>Light theme</button>
+      </div>
+      <div class="top__row">
+        <h1>Vogelkop27 Labs</h1>
+        <p>Prototypes get built, tested and broken here before they become anything else. Expect rough edges.</p>
+      </div>
     </header>
     <main>
-      <a class="section" href="/fluid-dynamics/">
-        <svg class="flow" aria-hidden="true"></svg>
-        <span class="section__text">
-          <span class="section__name">Fluid Dynamics</span>
-          <span>Water, waves and air. Now testing the sea.</span>
-        </span>
-      </a>
+      <nav class="concepts" aria-label="Main concepts">
+        <a href="/fluid-dynamics/">Fluid Dynamics</a>
+      </nav>
+      <section class="toy" aria-label="Something to play with">
+        <div class="flow"></div>
+        <div class="toy__bar">
+          <div><span class="toy__note"></span><button class="toy__action" type="button"></button></div>
+          <div class="toy__list"></div>
+          <div class="toy__sound">
+            <button class="toy__mute" type="button">Unmute</button>
+            <label class="toy__voice" hidden>Sounds like <select></select></label>
+          </div>
+        </div>
+      </section>
     </main>
     <footer>
       <p>© 2026 Aaditya Bhure</p>
       <a href="https://github.com/AadityaBhure/Project-Labs">Source on GitHub</a>
     </footer>
-    <script type="module" src="/src/flow.ts"></script>
+    <script type="module" src="/src/toys.ts"></script>
+    <script type="module" src="/src/theme.ts"></script>
   </body>
 </html>

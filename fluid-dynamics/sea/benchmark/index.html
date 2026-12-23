@@ -2,22 +2,28 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Sea benchmark, Vogelkop27 Labs</title>
     <meta name="description" content="Times every sea technique on the device you are using." />
-    <meta name="theme-color" content="#dfe5e4" />
+    <meta name="theme-color" content="#101c21" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      if (localStorage.getItem('theme') === 'light') document.documentElement.dataset.theme = 'light'
+    </script>
     <link rel="stylesheet" href="/src/labs.css" />
   </head>
   <body>
-    <header class="intro">
-      <nav><a href="/fluid-dynamics/sea/">Sea</a></nav>
+    <header class="top">
+      <div class="bar">
+        <nav class="path" aria-label="Where you are"><a href="/">Labs</a><a href="/fluid-dynamics/">Fluid Dynamics</a><a href="/fluid-dynamics/sea/">Sea</a></nav>
+        <button class="theme" type="button" hidden>Light theme</button>
+      </div>
       <h1>Sea benchmark</h1>
       <p>Times every technique on the device you are using, drawing at 1920 by 1080. It takes about ten seconds. Close other tabs first for a fair result.</p>
       <p><button type="button" id="start">Start the benchmark</button></p>
       <p id="status" role="status"></p>
     </header>
-    <main class="prototypes">
+    <main class="plain">
       <div class="wide">
         <table hidden>
           <thead>
@@ -28,6 +34,11 @@
       </div>
       <p>Times are milliseconds per frame; a 60 frames a second page has 16.7 to spend. Slope captured compares the waves each technique really simulates with the slope measured on the open sea at the same wind.</p>
     </main>
+    <footer>
+      <p>© 2026 Aaditya Bhure</p>
+      <a href="https://github.com/AadityaBhure/Project-Labs">Source on GitHub</a>
+    </footer>
     <script type="module" src="./main.ts"></script>
+    <script type="module" src="/src/theme.ts"></script>
   </body>
 </html>

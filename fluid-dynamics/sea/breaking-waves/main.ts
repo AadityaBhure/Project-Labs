@@ -8,6 +8,6 @@ show('Breaking waves', (context, state) => {
   return {
     surface,
     tilt: -0.1,
-    notes: () => ['Crests, foam and time holds the controls for curl and spray. A big wave shows both best.'],
+    help: 'Drag to look around. A big wave shows breaking best; curl and spray are under Crests, foam and time.',
   }
 }, { wind: 16, fetch: 250_000, swellHeight: 2.5 })

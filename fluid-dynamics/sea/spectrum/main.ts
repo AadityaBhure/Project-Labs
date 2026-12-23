@@ -10,7 +10,7 @@ show('Spectral sea', (context, first) => {
     surface: createOcean(context, state, { resolution: 256 }),
     sliders: [
       {
-        label: 'Grid size (128, 256, 512)', min: 7, max: 9, step: 1, value: 8,
+        label: 'Grid size', min: 7, max: 9, step: 1, value: 8, show: (power: number) => `${2 ** power} x ${2 ** power}`,
         change(power: number) {
           scene.surface.dispose()
           scene.surface = createOcean(context, state, { resolution: 2 ** power })

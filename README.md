@@ -30,7 +30,7 @@ Then open <http://localhost:5174>.
 
 1. Make a folder such as `fluid-dynamics/first-test/` with an `index.html` in it. It becomes a page at `/fluid-dynamics/first-test/` with no configuration.
 2. Keep its code in the same folder, so it can be deleted without affecting anything else. Tests in one section that must be compared fairly may share code in that section's `shared/` folder, as the sea tests do.
-3. List it in `fluid-dynamics/index.html` with the question it tries to answer.
+3. List it in `fluid-dynamics/index.html` with a picture and the question it tries to answer. `CLAUDE.md` describes the layout of each kind of page.
 
 ## Licence
 

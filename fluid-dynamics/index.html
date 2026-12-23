@@ -5,26 +5,44 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Fluid Dynamics, Vogelkop27 Labs</title>
     <meta name="description" content="Fluid dynamics prototypes by Vogelkop27 Labs." />
-    <meta name="theme-color" content="#dfe5e4" />
+    <meta name="theme-color" content="#101c21" />
     <link rel="canonical" href="https://labs.vogelkop27.com/fluid-dynamics/" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      if (localStorage.getItem('theme') === 'light') document.documentElement.dataset.theme = 'light'
+    </script>
     <link rel="stylesheet" href="/src/labs.css" />
   </head>
   <body>
-    <header class="intro">
-      <nav><a href="/">Labs</a></nav>
-      <h1>Fluid Dynamics</h1>
-      <p>Water, waves and air.</p>
+    <header class="top">
+      <div class="bar">
+        <nav class="path" aria-label="Where you are"><a href="/">Labs</a></nav>
+        <button class="theme" type="button" hidden>Light theme</button>
+      </div>
+      <div class="top__row">
+        <h1>Fluid Dynamics</h1>
+        <p>Water, waves and air. Each project here starts with one question and tests its way to an answer.</p>
+      </div>
     </header>
-    <main class="prototypes">
-      <h2>Prototypes</h2>
-      <ul>
-        <li><a href="/fluid-dynamics/sea/">Sea</a> Which way of simulating the sea looks real and still runs fast in a browser?</li>
-      </ul>
+    <main>
+      <div class="flow" data-flow="stone"></div>
+      <p class="flow-note">Water passing a stone. Drag the stone to move it.</p>
+      <div class="projects">
+        <a class="project" href="/fluid-dynamics/sea/">
+          <img src="/fluid-dynamics/sea/pictures/combined.jpg" width="1280" height="720" alt="A small boat in steep waves, water curling off its bow." />
+          <span>
+            <h2 class="name">Sea</h2>
+            <span>Which way of simulating the sea looks real and still runs fast in a browser?</span>
+            <span class="project__state">Answered in December 2026. Seven tests to try.</span>
+          </span>
+        </a>
+      </div>
     </main>
     <footer>
       <p>© 2026 Aaditya Bhure</p>
       <a href="https://github.com/AadityaBhure/Project-Labs">Source on GitHub</a>
     </footer>
+    <script type="module" src="/src/flow.ts"></script>
+    <script type="module" src="/src/theme.ts"></script>
   </body>
 </html>

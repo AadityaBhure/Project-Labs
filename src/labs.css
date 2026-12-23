@@ -1,19 +1,40 @@
 @import '@fontsource-variable/archivo/wdth.css';
 
 :root {
+  --bench: #101c21;
+  --shade: #1b2b31;
+  --ink: #e3eae8;
+  --quiet: #a0b1b4;
+  --stream: #617a81;
+  --dye: #ee6590;
+  /* Room at the sides: the content never grows wider than 72rem, whatever the screen. */
+  --edge: max(clamp(1.25rem, 5vw, 5rem), (100vw - 72rem) / 2, env(safe-area-inset-left));
+
+  color-scheme: dark;
+  background: var(--bench);
+  color: var(--ink);
+  font-family: 'Archivo Variable', system-ui, sans-serif;
+  /* Everything is measured in rem, so the whole page grows a little on large monitors. */
+  font-size: clamp(1rem, 0.7rem + 0.3vw, 1.25rem);
+  line-height: 1.5;
+  scroll-behavior: smooth;
+}
+
+:root[data-theme='light'] {
   --bench: #dfe5e4;
+  --shade: #d0d9d8;
   --ink: #16262c;
   --quiet: #4d5f64;
   --stream: #8b9da0;
   --dye: #c0134c;
-  --edge: max(clamp(1.25rem, 5vw, 5rem), env(safe-area-inset-left));
 
   color-scheme: light;
-  background: var(--bench);
-  color: var(--ink);
-  font-family: 'Archivo Variable', system-ui, sans-serif;
-  font-size: 1.125rem;
-  line-height: 1.5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    scroll-behavior: auto;
+  }
 }
 
 body {
@@ -36,149 +57,453 @@ a:hover {
   color: var(--dye);
 }
 
-a:focus-visible {
+:is(a, button, select):focus-visible {
   outline: 3px solid var(--dye);
   outline-offset: 4px;
 }
 
+img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
 h1,
-.section__name {
+h2,
+.name {
+  margin: 0;
   font-stretch: 62%;
   font-weight: 750;
   line-height: 0.95;
   text-wrap: balance;
 }
 
-.intro {
-  padding: clamp(2rem, 7vh, 5rem) var(--edge) clamp(2rem, 6vh, 4rem);
-}
-
 h1 {
-  margin: 0;
-  font-size: clamp(3.75rem, 13vw, 10rem);
-  letter-spacing: -0.015em;
+  font-size: clamp(2.75rem, 5vw, 4rem);
+  letter-spacing: -0.01em;
 }
 
-.intro p {
-  max-width: 34rem;
-  margin: 1.5rem 0 0;
+h2 {
+  font-size: 1.75rem;
 }
 
-nav {
-  margin-bottom: 1.5rem;
+/* The top of a page: where you are, its name, and what it is. */
+
+.top {
+  padding: clamp(1.25rem, 4vh, 2.5rem) var(--edge) clamp(1.5rem, 4vh, 2.5rem);
 }
 
-nav a,
-footer a {
+.bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1.5rem;
+  margin-bottom: clamp(0.75rem, 3vh, 1.75rem);
+  font-size: 0.9375rem;
+}
+
+.path {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.6rem;
+}
+
+.path a {
+  padding: 0.5rem 0;
+}
+
+.path a + a::before {
+  content: '/';
   display: inline-block;
-  padding: 0.6rem 0;
+  margin-right: 0.6rem;
+  color: var(--quiet);
 }
 
-.section {
+.top__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 1.25rem 3rem;
+}
+
+.top__row h1 {
+  flex: none;
+  max-width: 100%;
+}
+
+.top__row p {
+  flex: 0 1 24rem;
+  margin: 0;
+}
+
+/* A moving drawing: thin lines, with one thing in it dyed. */
+
+.flow {
+  position: relative;
+  height: clamp(11rem, 28vh, 17rem);
+  overflow: hidden;
+}
+
+.flow canvas {
   display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.flow:is([data-flow='stone'], [data-flow='strings'], [data-flow='light']) canvas {
+  mask-image: linear-gradient(transparent, #000 2.5rem calc(100% - 2.5rem), transparent);
+}
+
+.flow[data-flow='wave'] canvas {
+  mask-image: linear-gradient(#000 calc(100% - 5rem), transparent);
+}
+
+.handle {
+  position: absolute;
+  min-height: 0;
+  padding: 0;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: var(--ink);
+  cursor: grab;
+  touch-action: none;
+}
+
+.handle:active {
+  cursor: grabbing;
+}
+
+.handle.handle--magnet,
+.handle.handle--magnet:hover {
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--ink) 50%, var(--dye) 50%);
+}
+
+.handle.handle--clear,
+.handle.handle--clear:hover {
+  border: 2px solid var(--ink);
+  background: none;
+}
+
+.flow-note {
+  margin: 0;
+  padding: 0.75rem var(--edge) 0;
+  color: var(--quiet);
+  font-size: 0.9375rem;
+}
+
+/* The homepage: the names of the main concepts, then something to play with. */
+
+.concepts {
+  display: grid;
+  gap: 0.75rem;
+  padding: clamp(0.5rem, 3vh, 2rem) var(--edge) clamp(2rem, 7vh, 4rem);
+}
+
+.concepts a {
+  justify-self: start;
+  font-size: clamp(2rem, 3.6vw, 2.75rem);
+  font-stretch: 62%;
+  font-weight: 750;
+  line-height: 1.1;
+  text-decoration-thickness: 0.04em;
+  text-underline-offset: 0.12em;
+}
+
+.toy .flow {
+  height: clamp(15rem, 40vh, 25rem);
+}
+
+.toy__bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 3rem;
+  padding: 0.6rem var(--edge) 0;
+  color: var(--quiet);
+  font-size: 0.9375rem;
+}
+
+.toy__bar > * {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1.1rem;
+}
+
+.toy__bar button[aria-pressed='true'] {
+  color: var(--ink);
+  font-weight: 650;
+  text-decoration-color: var(--dye);
+  text-decoration-thickness: 3px;
+}
+
+.toy__sound {
+  flex-basis: 100%;
+}
+
+.toy__voice[hidden] {
+  display: none;
+}
+
+.toy__voice select {
+  margin-left: 0.3rem;
+  padding: 0.2rem 0.3rem;
+  border: 1px solid var(--stream);
+  border-radius: 2px;
+  background: var(--bench);
+  color: var(--ink);
+  font: inherit;
+}
+
+/* The projects inside a concept. */
+
+.projects {
+  padding: clamp(2rem, 6vh, 4rem) var(--edge) 0;
+}
+
+.project {
+  display: grid;
+  grid-template-columns: minmax(0, 26rem) minmax(0, 26rem);
+  gap: 1.25rem 2.5rem;
+  align-items: center;
   text-decoration: none;
 }
 
-.section:focus-visible {
-  outline-offset: -3px;
+.project + .project {
+  margin-top: 2.5rem;
 }
 
-.section__text {
-  display: grid;
-  gap: 0.6rem;
-  padding: 1.5rem var(--edge) 0;
-}
-
-.section__name {
-  font-size: clamp(2.25rem, 5vw, 3.75rem);
+.project .name {
+  margin-bottom: 0.6rem;
+  font-size: 2.25rem;
   text-decoration: underline;
   text-decoration-thickness: 0.05em;
   text-underline-offset: 0.12em;
 }
 
-.section__name + span {
+.project__state {
+  display: block;
+  margin-top: 0.75rem;
   color: var(--quiet);
 }
 
-.flow {
-  display: block;
-  width: 100%;
-  height: clamp(11rem, 32vh, 20rem);
+.project:hover .project__state {
+  color: inherit;
 }
 
-.flow path {
-  fill: none;
-  stroke: var(--stream);
-  stroke-width: 1.25;
-  vector-effect: non-scaling-stroke;
+/* The first screen of a project: its question and answer beside a picture of it. */
+
+.opening {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 2rem 3.5rem;
+  align-items: center;
 }
 
-.flow .dyed {
-  stroke: var(--dye);
-  stroke-width: 3;
+.opening p {
+  max-width: 30rem;
+  margin: 1rem 0 0;
 }
 
-.flow circle {
-  fill: var(--ink);
-}
-
-.prototypes {
-  padding: 0 var(--edge);
-}
-
-.prototypes h2 {
-  margin: 0;
-  font-size: 1.5rem;
+.opening .answer {
+  padding-top: 1rem;
+  border-top: 3px solid var(--dye);
   font-weight: 650;
 }
 
-.prototypes p,
-.prototypes li {
-  max-width: 38rem;
+.button,
+button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 2px;
+  background: var(--ink);
+  color: var(--bench);
+  font: inherit;
+  font-weight: 650;
+  text-decoration: none;
+  cursor: pointer;
 }
 
-.prototypes p {
-  margin: 0.5rem 0 0;
+:is(.button, button):hover {
+  background: var(--dye);
+  color: var(--bench);
+}
+
+.handle:hover {
+  background: var(--ink);
+}
+
+.theme {
+  margin-left: auto;
+}
+
+/* Buttons that only change what is on the page look like links. */
+
+:is(.theme, .toy__bar button) {
+  min-height: 0;
+  padding: 0.5rem 0;
+  line-height: inherit;
+  background: none;
+  color: inherit;
+  font-weight: 400;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  white-space: nowrap;
+}
+
+.theme[hidden] {
+  display: none;
+}
+
+.theme:hover,
+.toy__bar button:hover {
+  background: none;
+  color: var(--dye);
+}
+
+button:disabled {
+  background: var(--quiet);
+  cursor: default;
+}
+
+/* A page of plain text or figures. */
+
+.plain {
+  padding: 0 var(--edge);
+}
+
+/* Everything below the opening, with a menu that stays in view. */
+
+.body {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr);
+  gap: 0 3rem;
+  padding: clamp(2rem, 6vh, 4rem) var(--edge) 0;
+}
+
+.contents {
+  position: sticky;
+  top: 1.5rem;
+  align-self: start;
+  display: grid;
+  font-size: 0.9375rem;
+}
+
+.contents a {
+  padding: 0.4rem 0 0.4rem 0.9rem;
+  border-left: 3px solid var(--stream);
   color: var(--quiet);
+  text-decoration: none;
 }
 
-.prototypes h2:not(:first-child) {
-  margin-top: 3rem;
+.contents a:hover {
+  color: var(--dye);
 }
 
-.prototypes ul {
-  margin: 0.75rem 0 0;
+.contents a[aria-current] {
+  border-color: var(--dye);
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.body section {
+  scroll-margin-top: 1.5rem;
+}
+
+.body section + section {
+  margin-top: clamp(2.5rem, 8vh, 4rem);
+}
+
+:is(.body, .plain) p,
+.top > p,
+.body li {
+  max-width: 40rem;
+}
+
+:is(.body, .plain) p {
+  margin: 1rem 0 0;
+}
+
+.body ul {
+  margin: 1.25rem 0 0;
   padding-left: 1.1em;
 }
 
-.prototypes li + li {
-  margin-top: 0.5rem;
+.body li + li {
+  margin-top: 0.6rem;
 }
 
-.prototypes img {
+.body li::marker {
+  color: var(--stream);
+}
+
+.tests {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  gap: 1.75rem 1.25rem;
+  margin-top: 1.5rem;
+}
+
+.tests a {
+  display: block;
+  text-decoration: none;
+}
+
+.tests img,
+.tests svg {
   display: block;
   width: 100%;
-  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: var(--shade);
 }
 
-.picture {
+.tests strong {
   display: block;
-  max-width: 64rem;
-}
-
-.picture span {
-  display: block;
-  padding: 0.75rem 0;
+  margin-top: 0.7rem;
   font-weight: 650;
   text-decoration: underline;
 }
 
+.tests span {
+  color: var(--quiet);
+  font-size: 0.9375rem;
+}
+
+.tests a:hover span {
+  color: inherit;
+}
+
+.terms {
+  display: grid;
+  grid-template-columns: 10rem minmax(0, 40rem);
+  margin: 1.5rem 0 0;
+}
+
+.terms :is(dt, dd) {
+  margin: 0;
+  padding: 0.8rem 0;
+  border-top: 1px solid var(--stream);
+}
+
+.terms dt {
+  padding-right: 1.5rem;
+  font-weight: 650;
+}
+
+.body figure .flow {
+  margin-top: 1.5rem;
+}
+
 .pair {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
-  gap: 1.5rem;
-  max-width: 64rem;
-  margin-top: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 2rem 1.5rem;
+  margin-top: 1.5rem;
 }
 
 figure {
@@ -186,31 +511,33 @@ figure {
 }
 
 figcaption {
-  margin-top: 0.5rem;
+  max-width: 34rem;
+  margin-top: 0.6rem;
   color: var(--quiet);
-  font-size: 1rem;
+  font-size: 0.9375rem;
 }
 
 .wide {
-  max-width: 64rem;
   overflow-x: auto;
 }
 
 table {
-  margin: 1rem 0;
+  width: 100%;
+  margin: 1.5rem 0;
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;
 }
 
 th,
 td {
-  padding: 0.45rem 1.5rem 0.45rem 0;
+  padding: 0.5rem 0 0.5rem 1.5rem;
   border-bottom: 1px solid var(--stream);
   text-align: right;
   white-space: nowrap;
 }
 
 th:first-child {
+  padding-left: 0;
   text-align: left;
 }
 
@@ -218,26 +545,14 @@ tbody th {
   font-weight: 400;
 }
 
-button {
-  min-height: 3rem;
-  padding: 0 1.25rem;
-  border: 0;
-  border-radius: 2px;
-  background: var(--ink);
-  color: var(--bench);
-  font: inherit;
+thead th {
+  color: var(--quiet);
+  font-weight: 400;
+}
+
+.ours {
+  color: var(--dye);
   font-weight: 650;
-  cursor: pointer;
-}
-
-button:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
-button:focus-visible {
-  outline: 3px solid var(--dye);
-  outline-offset: 4px;
 }
 
 footer {
@@ -248,9 +563,63 @@ footer {
   gap: 0 2rem;
   padding: clamp(2.5rem, 8vh, 5rem) var(--edge) max(1.25rem, env(safe-area-inset-bottom));
   color: var(--quiet);
-  font-size: 1rem;
+  font-size: 0.9375rem;
 }
 
 footer p {
   margin: 0;
+}
+
+footer a {
+  padding: 0.6rem 0;
+}
+
+@media (max-width: 72rem) {
+  .top__row {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 62rem) {
+  .project,
+  .opening,
+  .body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .contents {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.25rem;
+    margin-bottom: 2.5rem;
+  }
+
+  .contents a,
+  .contents a[aria-current] {
+    padding: 0.5rem 0;
+    border: 0;
+    color: inherit;
+    font-weight: 400;
+    text-decoration: underline;
+  }
+}
+
+@media (max-width: 38rem) {
+  .terms {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .terms dd {
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .terms dt {
+    padding-bottom: 0.2rem;
+  }
+
+  th {
+    white-space: normal;
+  }
 }

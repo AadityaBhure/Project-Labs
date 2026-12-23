@@ -72,6 +72,7 @@ show('The combined sea', (context, first) => {
     ahead: (s) => [boat.hull.x + boat.hull.dx * boat.hull.speed * s, boat.hull.z + boat.hull.dz * boat.hull.speed * s],
     sliders: [{ label: 'Boat speed', min: 0, max: 7.5, step: 0.5, value: 4, unit: 'm/s', change: (v) => { boat.cruise = v; boat.auto = true } }],
     tap: (x, z) => wake.tap(x, z),
-    notes: () => [`Detail: ${LEVELS[level].name}`, 'Steer with the arrow keys or WASD, drag to look around, scroll to zoom, click the water for a ripple.'],
+    help: 'Steer with the arrow keys or WASD. Drag to look around, scroll to zoom, click the water for a ripple.',
+    notes: () => [`Detail: ${LEVELS[level].name}`],
   }
 })
