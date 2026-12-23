@@ -181,7 +181,7 @@ export function createOcean(context: Context, state: SeaState, options: OceanOpt
   let gathering: Gathering | null = null
   let starts: WebGLTexture[] = []
   let shown = -1
-  let sea = { slope: 0, height: 0 }
+  let [seaWas, sea] = [{ slope: 0, height: 0 }, { slope: 0, height: 0 }]
   let now = 0
   function upload() {
     if (!starts.length) starts = [0, 1].map(() => createTexture(gl, N * count, N, gl.RGBA32F))
@@ -190,6 +190,7 @@ export function createOcean(context: Context, state: SeaState, options: OceanOpt
       arrays.forEach((a, band) => gl.texSubImage2D(gl.TEXTURE_2D, 0, band * N, 0, N, N, gl.RGBA, gl.FLOAT, a))
     })
     shown = waves.version
+    seaWas = moments(waves.previous, 0.002, bandList[count - 1].to)
     sea = moments(waves.spectrum, 0.002, bandList[count - 1].to)
   }
   upload()
@@ -221,16 +222,20 @@ export function createOcean(context: Context, state: SeaState, options: OceanOpt
     glsl: glsl(count),
     bands: bandList,
     get resolvedSlope() {
-      return sea.slope
+      // Waves keep their places while they grow, so it is their heights that change evenly, not their energy.
+      const f = mixAt(waves, now)
+      return (Math.sqrt(seaWas.slope) * (1 - f) + Math.sqrt(sea.slope) * f) ** 2
     },
     get waveHeight() {
-      return sea.height
+      const f = mixAt(waves, now)
+      return seaWas.height * (1 - f) + sea.height * f
     },
     foams: true,
-    setState(next) {
+    setState(next, seconds = 0.7) {
       current = next
-      waves.change(next, now, 0.7, gathering)
+      waves.change(next, now, seconds, gathering)
     },
+    hurry: (seconds) => waves.hurry(now, seconds),
     send(x, z, t, height) {
       gathering = { x, z, t, height }
       waves.change(current, now, 2.5, gathering)

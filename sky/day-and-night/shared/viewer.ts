@@ -37,6 +37,10 @@ export interface Tools {
   slider(label: string, max: number, step: number, change: (value: number) => void, text: () => string): (at: number) => void
   /** Controls made inside go into a part that folds. */
   fold(name: string, open: boolean, fill: () => void): void
+  /** Turns the sea into another one over this many seconds. */
+  turnSea(next: Settings, seconds: number): void
+  /** Writes the address again, for changes no control made. */
+  save(): void
 }
 
 /** Something more in the sky than sun, moon and stars. */
@@ -44,6 +48,12 @@ export interface Extension {
   controls(tools: Tools): void
   /** Work before each frame. `moved` is how many seconds went by in the sky. */
   frame(moved: number, dt: number, state: Settings, view: View): void
+  /** See-through things to draw over sea and sky. */
+  draw?(view: View, t: number, dt: number): void
+  /** More places to look, each with a button. */
+  faces?: { name: string; towards(): [number, number, number] }[]
+  /** A line under the choice of moment. */
+  describe?(): string
   /** What to remember in the address. */
   link(): Record<string, string>
   /** Makes itself cheaper on a slow device; false if it cannot. `last` once nothing else is left to try. */
@@ -59,11 +69,15 @@ export interface Page {
   /** Which moment to start from. */
   start: string
   sea: number
+  /** Which speed of time it starts with. */
+  pace?: number
+  /** The page changes the sea by itself, so it is not offered as a choice. */
+  ownSea?: boolean
 }
 
 const PAGE: Page = { tests: TESTS, path: PATH, start: 'Sunset', sea: 1 }
 
-export function show(title: string, build: (context: Context) => Sky & { extension?: Extension }, { tests, path, start, sea: usualSea }: Page = PAGE): void {
+export function show(title: string, build: (context: Context) => Sky & { extension?: Extension }, { tests, path, start, sea: usualSea, pace: usualPace = 3, ownSea = false }: Page = PAGE): void {
   document.body.innerHTML = `
     <canvas aria-label="${title}: the sea under a changing sky. Drag to look around."></canvas>
     ${signs(title, tests, path)}
@@ -91,10 +105,12 @@ export function show(title: string, build: (context: Context) => Sky & { extensi
     return Number.isFinite(n) ? Math.min(most, Math.max(0, n)) : usual
   }
   let place = PLACES.find((p) => p.slug === link.get('place')) ?? PLACES[0]
-  let pace = Math.round(chosen('pace', PACES.length - 1, still ? 0 : 3))
+  let pace = Math.round(chosen('pace', PACES.length - 1, still ? 0 : usualPace))
   let night = chosen('night', 1, 0.5)
   let weather = Math.round(chosen('sea', PRESETS.length - 1, usualSea))
   let state: Settings = { ...DEFAULTS, ...PRESETS[weather].sea }
+  /** The sea that a slow change is heading for. */
+  let coming: Settings | null = null
   const linked = Date.parse(link.get('time') ?? '')
   /** The moment being shown, in milliseconds as computers count them. */
   let time = Number.isFinite(linked) ? linked : find(MOMENTS.find((m) => m.name === start)!, Date.now(), place)
@@ -114,7 +130,7 @@ export function show(title: string, build: (context: Context) => Sky & { extensi
     clearTimeout(saving)
     saving = window.setTimeout(() => {
       const parts = new URLSearchParams({
-        time: new Date(time).toISOString().slice(0, 16) + 'Z', place: place.slug, pace: String(pace), night: String(night), sea: String(weather), ...extension?.link(),
+        time: new Date(time).toISOString().slice(0, 16) + 'Z', place: place.slug, pace: String(pace), night: String(night), ...(ownSea ? {} : { sea: String(weather) }), ...extension?.link(),
       })
       history.replaceState(null, '', `#${parts}`)
     }, 200)
@@ -174,7 +190,14 @@ export function show(title: string, build: (context: Context) => Sky & { extensi
     into = form
   }
 
-  extension?.controls({ form, link, choice, slider, fold })
+  extension?.controls({
+    form, link, choice, slider, fold, save,
+    turnSea(next, seconds) {
+      // A change still under way has to finish first, so it is not given long.
+      surface.hurry?.(5)
+      surface.setState((coming = next), seconds)
+    },
+  })
   const moment = choice('Moment', [...MOMENTS.map((m) => m.name), 'Right now', 'Your own'], (i) => {
     if (i === MOMENTS.length) {
       time = Date.now()
@@ -196,7 +219,7 @@ export function show(title: string, build: (context: Context) => Sky & { extensi
   /** The date on board, where the sun's noon is 12 o'clock. */
   const aboard = () => new Date(time + (place.longitude / 15) * HOUR)
   const dayOfYear = () => Math.floor((aboard().getTime() - Date.UTC(aboard().getUTCFullYear(), 0, 1)) / DAY)
-  if (extension) fold('Date, place and sea', false, () => void 0)
+  if (extension) fold(ownSea ? 'Date and place' : 'Date, place and sea', false, () => void 0)
   if (extension) into = form.lastElementChild as HTMLElement
   const writeDay = slider('Date', 364, 1, (day) => {
     time += (day - dayOfYear()) * DAY
@@ -210,13 +233,13 @@ export function show(title: string, build: (context: Context) => Sky & { extensi
     own()
   })
   places.selectedIndex = PLACES.indexOf(place)
-  const seas = choice('Sea', PRESETS.map((p) => p.name), (i) => {
+  const seas = ownSea ? null : choice('Sea', PRESETS.map((p) => p.name), (i) => {
     weather = i
     state = { ...DEFAULTS, ...PRESETS[i].sea }
     surface.setState(state)
     sea.unsettle()
   })
-  seas.selectedIndex = weather
+  if (seas) seas.selectedIndex = weather
   const writeNight = slider('Eyes in the dark', 1, 0.05, (v) => (night = v), () => (night < 0.2 ? 'hardly adjust' : night < 0.45 ? 'adjust a little' : night < 0.65 ? 'adjust' : night < 0.85 ? 'adjust well' : 'like a cat'))
   into = form
   function write() {
@@ -238,6 +261,7 @@ export function show(title: string, build: (context: Context) => Sky & { extensi
   }
   button('Face the sun', () => face('sun'))
   button('Face the moon', () => face('moon'))
+  for (const { name, towards } of extension?.faces ?? []) button(name, () => turnTo(towards(), 0))
   button('Copy link', (b) => {
     navigator.clipboard.writeText(location.href).then(
       () => (b.textContent = 'Copied'),
@@ -290,7 +314,10 @@ export function show(title: string, build: (context: Context) => Sky & { extensi
     if (extension) timer.measure('clouds', () => extension.frame(dt * PACES[pace][0], dt, state, view))
     timer.measure('sea', () => surface.step(t, dt))
     sea.draw(surface, state, view, t, dt, {
-      after: () => stars.draw(view, now, sky.candelas, still ? 0 : t, ratio, closer),
+      after() {
+        stars.draw(view, now, sky.candelas, still ? 0 : t, ratio, closer)
+        extension?.draw?.(view, t, dt)
+      },
     })
   }
 
@@ -298,7 +325,7 @@ export function show(title: string, build: (context: Context) => Sky & { extensi
     const up = (height: number) => (height > -0.3 ? `${Math.max(0, height).toFixed(0)}° up` : `${(-height).toFixed(0)}° below the horizon`)
     const lux = sky.lux
     const light = lux >= 100 ? Number(lux.toPrecision(2)).toLocaleString('en') : lux >= 1 ? lux.toFixed(0) : lux >= 0.01 ? lux.toFixed(2) : lux.toFixed(3)
-    about.textContent = `Sun ${up(now.sunHeight)} in the ${POINTS[Math.round(now.sunBearing / 45) % 8]}. Moon ${Math.round(now.lit * 100)}% lit, ${up(now.moonHeight)}. Light: ${light} lux.`
+    about.textContent = `Sun ${up(now.sunHeight)} in the ${POINTS[Math.round(now.sunBearing / 45) % 8]}. Moon ${Math.round(now.lit * 100)}% lit, ${up(now.moonHeight)}. Light: ${light} lux.${extension?.describe ? ` ${extension.describe()}` : ''}`
   }
 
   function report(fps: number) {
@@ -366,6 +393,7 @@ export function show(title: string, build: (context: Context) => Sky & { extensi
             small = true
             surface.dispose()
             surface = createOcean(context!, state, { resolution: 128 })
+            if (coming) surface.setState(coming, 5)
           } else if (ratio > 0.75) ratio = Math.max(0.75, ratio - 0.25)
           else extension?.lighten(true)
         }

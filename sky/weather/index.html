@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Weather, Vogelkop27 Labs</title>
+    <meta name="description" content="Can clouds, rain, fog and wind change together, without jumps? Two ways for the weather to change over the same sea, and the answer." />
+    <meta name="theme-color" content="#101c21" />
+    <link rel="canonical" href="https://labs.vogelkop27.com/sky/weather/" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      if (localStorage.getItem('theme') === 'light') document.documentElement.dataset.theme = 'light'
+    </script>
+    <link rel="stylesheet" href="/src/labs.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="bar">
+        <nav class="path" aria-label="Where you are"><a href="/">Labs</a><a href="/sky/">Sky</a></nav>
+        <button class="theme" type="button" hidden>Light theme</button>
+      </div>
+      <div class="opening">
+        <div>
+          <h1>Weather</h1>
+          <p>Can clouds, rain, fog and wind change together, without jumps? Ten kinds of weather over the same sea, and two ways for one to turn into the next.</p>
+          <p class="answer">Yes. No jump was left in any change we measured. Weather that arrives from upwind is the more real of the two, because you see it coming.</p>
+          <p><a class="button" href="./fronts/">Watch the weather change</a></p>
+        </div>
+        <a href="./fronts/" tabindex="-1" aria-hidden="true"><img src="./pictures/front-near.jpg" width="1280" height="720" alt="" /></a>
+      </div>
+    </header>
+    <main class="body">
+      <nav class="contents" aria-label="On this page">
+        <a href="#tests">The tests</a>
+        <a href="#answer">How it works</a>
+        <a href="#controls">What you can change</a>
+        <a href="#pictures">In pictures</a>
+        <a href="#cost">What it costs</a>
+        <a href="#truth">How true it is</a>
+        <a href="#limits">Not yet</a>
+        <a href="#sources">Sources</a>
+      </nav>
+      <div>
+        <section id="tests">
+          <h2>The tests</h2>
+        <div class="tests">
+          <a href="./everywhere/">
+            <img src="./pictures/showers.jpg" width="1280" height="720" loading="lazy" alt="" />
+            <strong>Everywhere at once</strong>
+            <span>Can the whole sky turn from one weather into another without a jump?</span>
+          </a>
+          <a href="./fronts/">
+            <img src="./pictures/front-far.jpg" width="1280" height="720" loading="lazy" alt="" />
+            <strong>Weather that arrives</strong>
+            <span>Is it better to see the weather coming?</span>
+          </a>
+        </div>
+        <p>Both have the same weathers and controls. Only the way one turns into the next differs.</p>
+        </section>
+        <section id="answer">
+          <h2>How it works</h2>
+          <p>A weather is a short list of numbers: clouds, rain, fog, wind, swell and lightning. While it changes, both the old and the new list are kept, and every place in the sky has its own share of the new one. That share is all that moves, so nothing can jump.</p>
+        <dl class="terms">
+          <dt>Everywhere at once</dt><dd>The share grows evenly over the whole sky. Clouds swell, join up or thin out where they are.</dd>
+          <dt>Weather that arrives</dt><dd>The share follows a line that comes in from upwind, 26 kilometres off at first. Ahead of it you still have the old weather, and you see the new one as a wall of cloud with rain below. The wind and the waves change when it reaches you.</dd>
+          <dt>Order</dt><dd>New rain waits until there are clouds for it, and old rain stops before its clouds go. Fog thickens by ratio, so that it closes in evenly.</dd>
+          <dt>Rain far away</dt><dd>It falls from the very clouds that are drawn, so showers hang under them, lean with the wind and drift along. Heavier rain hides more, by a formula measured for light sent through air.</dd>
+          <dt>Rain close by</dt><dd>Up to 18,000 drops, each falling at the measured speed for its size: 2 metres a second for half a millimetre, 9 for five. On the water they leave rings and small splashes.</dd>
+          <dt>Fog</dt><dd>It has a top and drifts in patches. Low sunlight comes through as a glow and a path on the water.</dd>
+          <dt>One small picture</dt><dd>How much rain and fog hide, and how much they glow, is worked out once a frame for a picture of 512 by 257. The sky, the sea, the spray and the drops all look it up there, which keeps it cheap.</dd>
+          <dt>Rainbows</dt><dd>They appear where the sun really reaches rain, 42° from the point opposite the sun, with a fainter second one at 51°. No one switches them on.</dd>
+          <dt>Lightning</dt><dd>One to three strokes, some with a bolt. The flash is kept soft, and becomes a slow glow if your system asks for less motion.</dd>
+          <dt>Sea</dt><dd>Waves grow and calm down over the length of the change. Each wave keeps its place while its height changes.</dd>
+        </dl>
+        </section>
+        <section id="controls">
+          <h2>What you can change</h2>
+        <dl class="terms">
+          <dt>Weather</dt><dd>Ten kinds: clear, fair, fresh breeze, grey, drizzle, showers, steady rain, thunderstorm, gale and sea fog. You can pick another while one is still changing.</dd>
+          <dt>Changes</dt><dd>When you choose, or by itself. By itself, one weather leads to another that could follow it.</dd>
+          <dt>A change takes</dt><dd>From 20 seconds to 45 minutes. At 45 minutes a front comes in at about 60 kilometres an hour.</dd>
+          <dt>Make your own</dt><dd>Rain, fog, wind, low cloud and lightning.</dd>
+          <dt>Everything from Clouds and Day and night</dt><dd>Flat or volumetric clouds and their detail, moment, hour, date, speed of time and place.</dd>
+        </dl>
+        </section>
+        <section id="pictures">
+          <h2>In pictures</h2>
+        <div class="pair">
+          <figure>
+            <img src="./pictures/front-far.jpg" width="1280" height="720" loading="lazy" alt="A wall of tall white cloud over the horizon with pale rain and the foot of a rainbow below it." />
+            <figcaption>A thunderstorm comes in from upwind.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/front-near.jpg" width="1280" height="720" loading="lazy" alt="Dark cloud overhead, rain ahead and two rainbows, one fainter than the other." />
+            <figcaption>The same storm a little later, with the sun still behind you.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/storm.jpg" width="1280" height="720" loading="lazy" alt="Dark grey sky with streaks of rain over a dark sea." />
+            <figcaption>And when it is here.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/lightning.jpg" width="1280" height="720" loading="lazy" alt="A bolt of lightning between glowing cloud and the sea at night." />
+            <figcaption>A bolt five kilometres away, at night.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/steady-rain.jpg" width="1280" height="720" loading="lazy" alt="An even grey sky with rain over grey-green waves." />
+            <figcaption>Steady rain.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/gale.jpg" width="1280" height="720" loading="lazy" alt="Torn low cloud and slanting rain over steep waves with foam." />
+            <figcaption>A gale, with sun through a gap.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/grey.jpg" width="1280" height="720" loading="lazy" alt="A grey sheet of cloud with small gaps lit gold at sunset." />
+            <figcaption>A grey day at sunset. Light comes only through the gaps.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/sea-fog.jpg" width="1280" height="720" loading="lazy" alt="An orange path of light on a calm sea that fades into fog." />
+            <figcaption>Sea fog at sunrise.</figcaption>
+          </figure>
+        </div>
+        </section>
+        <section id="cost">
+          <h2>What it costs</h2>
+        <p>Milliseconds per frame at 1920 by 1080 on the small graphics chip built into an AMD desktop processor, which stands in for a basic laptop. Clouds, rain and fog together, without the sea. Measured on 24 December 2026.</p>
+        <div class="wide">
+          <table>
+            <thead>
+              <tr><th scope="col">Weather</th><th scope="col">Flat, low</th><th scope="col">Volumetric, low</th><th scope="col">Volumetric, medium</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">Fair</th><td>1.8</td><td>5.9</td><td>15</td></tr>
+              <tr><th scope="row">Showers</th><td>4.0</td><td>11</td><td>26</td></tr>
+              <tr><th scope="row">Thunderstorm</th><td>3.9</td><td>8.6</td><td>18</td></tr>
+              <tr><th scope="row">Sea fog</th><td>3.8</td><td>3.7</td><td>5.3</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Rain and fog themselves are about 2.5 of those milliseconds. The rest is cloud: low clouds are nearer and fill more of the picture.</p>
+        <p>An RTX 4060 Ti stayed at 200 frames a second in showers and in a thunderstorm, also at very high detail. Left on Automatic, the built-in chip settled on low detail with a simpler sea and fewer pixels: flat clouds at 55 frames a second in showers, volumetric ones at 48 in a thunderstorm.</p>
+        </section>
+        <section id="truth">
+          <h2>How true it is</h2>
+        <div class="wide">
+          <table>
+            <thead>
+              <tr><th scope="col">What was compared</th><th scope="col">Ours</th><th scope="col">Expected</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">Largest step in brightness from frame to frame, of 255, in fair weather</th><td>0.3</td><td>Close to 0</td></tr>
+              <tr><th scope="row">The same while a storm grows everywhere in 40 seconds</th><td>1.6</td><td>No spikes</td></tr>
+              <tr><th scope="row">The same while a storm front arrives in 40 seconds</th><td>3.0</td><td>No spikes</td></tr>
+              <tr><th scope="row">How far you can see in sea fog</th><td>240 to 330 metres</td><td>250 metres</td></tr>
+              <tr><th scope="row">Light at midday in a thunderstorm</th><td>About 3,700 lux</td><td>Under 2,000 lux</td></tr>
+              <tr><th scope="row">Rainbow</th><td>42° and 51°</td><td>42° and 50 to 53°</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <ul>
+          <li>Six changes were measured frame by frame. In all of them the largest step was close to the ones around it, so no jump was left. One was found this way, in the shape of clouds between 6 and 9 kilometres tall, and mended.</li>
+          <li>By default a front crosses 44 kilometres in a minute and a half. That is far faster than real ones. At 45 minutes it comes closer to how weather really arrives.</li>
+          <li>How much of the lost light in rain the eye notices, how dark rain looks and how strong rainbows are were chosen by eye.</li>
+          <li>Our thunderstorm lets through more light than a typical dull day, which has 1,000 to 2,000 lux.</li>
+          <li>Which weather follows which is a simple list, not a forecast.</li>
+          <li>Real lightning is far brighter. A whole screen flashing white would be unpleasant, and unsafe for some people.</li>
+        </ul>
+        </section>
+        <section id="limits">
+          <h2>What it cannot do yet</h2>
+        <ul>
+          <li>No sound. Rain, wind and thunder belong to Sound, a later project.</li>
+          <li>The wind changes strength but not direction, and has no gusts.</li>
+          <li>No snow or hail, no waterspouts and no swirling storms.</li>
+          <li>When a front races by in 20 seconds, clouds at its edge look soft or a little blocky.</li>
+          <li>In heavy rain the sky can be an even grey, as it often is outside.</li>
+          <li>Rain falls on the open sea only. There is no boat yet for it to land on.</li>
+          <li>It has not been measured on a real laptop or phone.</li>
+        </ul>
+        </section>
+        <section id="sources">
+          <h2>Sources</h2>
+        <ul>
+          <li><a href="https://en.wikipedia.org/wiki/Rain">Rain</a> Light, moderate and heavy rain, and how fast drops fall.</li>
+          <li><a href="https://arxiv.org/pdf/1707.05225">Disdrometer derived coefficients</a> Speed of drops by size, after Atlas and others and the measurements of Gunn and Kinzer.</li>
+          <li><a href="https://arxiv.org/pdf/1506.04836">Free space optical communication: challenges and mitigation techniques</a> How much light rain takes away in a kilometre.</li>
+          <li><a href="https://en.wikipedia.org/wiki/Visibility">Visibility</a> and <a href="https://en.wikipedia.org/wiki/Fog">fog</a> How far one can see through haze, mist and fog.</li>
+          <li><a href="https://en.wikipedia.org/wiki/Rainbow">Rainbow</a> Angles of the first and second bow.</li>
+          <li><a href="https://en.wikipedia.org/wiki/Beaufort_scale">Beaufort scale</a> Names of winds.</li>
+          <li><a href="https://en.wikipedia.org/wiki/Lightning">Lightning</a> Strokes in a flash.</li>
+          <li><a href="https://en.wikipedia.org/wiki/Daylight">Daylight</a> Measured light on dull days.</li>
+        </ul>
+        </section>
+      </div>
+    </main>
+    <footer>
+      <p>© 2026 Aaditya Bhure</p>
+      <a href="https://github.com/AadityaBhure/Project-Labs">Source on GitHub</a>
+    </footer>
+    <script type="module" src="/src/contents.ts"></script>
+    <script type="module" src="/src/theme.ts"></script>
+  </body>
+</html>

@@ -18,7 +18,8 @@ import type { Sky } from '../../day-and-night/shared/skies.ts'
 import { createRealSky } from '../../day-and-night/shared/skies.ts'
 import { createField, MAP } from './field.ts'
 import { AIM, createFront } from './front.ts'
-import type { CloudSettings, Detail, Way } from './kinds.ts'
+import type { CloudSettings, Detail, Turning, Way } from './kinds.ts'
+import { scalesOf } from './kinds.ts'
 import { createSplitter, HAND } from './packed.ts'
 import { createRays, RAYS } from './rays.ts'
 import { CLOUDS, paint, SHADE } from './shape.ts'
@@ -77,6 +78,7 @@ vec3 follow(sampler2D far, vec3 d, vec2 carried, vec2 up, vec2 size) {
 `
 
 type Start = ReturnType<typeof startProgram>
+type Four = [number, number, number, number]
 
 interface Picture {
   colour: WebGLTexture
@@ -98,8 +100,45 @@ interface Picture {
   high: number
 }
 
-export function createCloudySky(context: Context, start: { clouds: CloudSettings; way: Way; detail: Detail }) {
+/** What the air under the clouds is told in every frame. */
+export interface Lighting {
+  /** The shadows of the clouds, by where they fall on the sea, and the side of that picture in kilometres. */
+  shade: WebGLTexture
+  shaded: number
+  /** Towards the sun or moon, its light, and light from all round under the clouds, as shown. */
+  lamp: number[]
+  beam: Colour
+  around: Colour
+  /** How bright white cloud is about now. */
+  glow: number
+  dt: number
+  /** Tells a program all about the clouds. */
+  bindClouds(program: Program): void
+}
+
+/** Something in the air between the clouds and the sea, such as rain and fog. */
+export interface Between {
+  /**
+   * GLSL defining:
+   *   vec3 aired(vec3 c, vec3 d)           what is left of a colour in the sky, seen from the sea
+   *   vec3 flashed(vec4 c, vec3 d)         light that lightning adds to cloud
+   *   float sunny()                        share of the sun's light that gets through to the viewer
+   *   vec3 lightened                       skylight that lightning adds
+   *   float hidden(vec3 d)                 how much of a star there is hidden, 0 to 1
+   */
+  glsl: string
+  /** May use texture units 3 and 4. */
+  bind(program: Program): void
+  step(lighting: Lighting): void
+}
+
+/**
+ * `between` puts something under the clouds. Clouds can then also turn from one sky into another without a
+ * new start, by calling `turnTo` in every frame.
+ */
+export function createCloudySky(context: Context, start: { clouds: CloudSettings; way: Way; detail: Detail; turning?: Turning }, between?: Between) {
   const { gl } = context
+  const first = between ? '#define CHANGING' : ''
   const real = createRealSky(context)
   const field = createField(context)
 
@@ -158,28 +197,33 @@ vec3 rayed(vec3 c, vec3 d) {
   float was = dot(c, bright);
   return max(r, 0.0) + c * was / (was + 0.7 * dot(max(-r, 0.0), bright) + 1e-9);
 }
+${between ? between.glsl : /* glsl */ `
+#define aired(c, d) (c)
+#define flashed(c, d) (c).rgb
+#define sunny() 1.0
+#define lightened vec3(0.0)`}
 vec3 sky(vec3 d) {
   vec4 c = clouded(d, uFade.w);
-  return rayed(clearSky(d) * (1.0 - c.a) + c.rgb, d);
+  return aired(rayed(clearSky(d) * (1.0 - c.a) + flashed(c, d), d), d);
 }
 vec3 beyond(vec3 d) {
   vec4 c = seen(d);
-  return rayed(clearBeyond(d) * (1.0 - c.a) + c.rgb, d);
+  return aired(rayed(clearBeyond(d) * (1.0 - c.a) + flashed(c, d), d), d);
 }
 float reaching(vec3 off) {
   vec2 p = off.xz * 0.001 / ${SHADED}.0 + 0.5;
   vec2 rim = min(p, 1.0 - p);
-  return mix(uEyes.y, textureLod(uShade, p, 0.0).r, smoothstep(0.0, 0.05, min(rim.x, rim.y)));
+  return mix(uEyes.y, textureLod(uShade, p, 0.0).r, smoothstep(0.0, 0.05, min(rim.x, rim.y))) * sunny();
 }
 vec3 finish(vec3 c) { return clearFinish(c * uEyes.x); }
-#define SKYLIGHT uUnder
+#define SKYLIGHT (uUnder + lightened)
 `
 
-  let { clouds, way, detail } = start
+  let { clouds, way, detail, turning } = start
   let pictures: Picture[] = []
   const splitter = createSplitter(gl)
   const handed = splitter.target(WHOLE.wide, WHOLE.high)
-  const front = createFront(gl, clear, splitter)
+  const front = createFront(gl, clear, splitter, first)
   let painter: Program | null = null
   let shader: Program | null = null
   let painted = way
@@ -246,7 +290,7 @@ vec3 finish(vec3 c) { return clearFinish(c * uEyes.x); }
   /** Programs for another way of drawing, while they are being made. */
   let coming: { way: Way; painter: Start; shader: Start } | null = null
   function rebuild(way: Way) {
-    const flat = way === 'flat' ? '#define FLAT' : ''
+    const flat = `${way === 'flat' ? '#define FLAT' : ''}\n${first}`
     const painter = startProgram(gl, FULLSCREEN, /* glsl */ `
 uniform vec2 uPicture;
 uniform float uMurk;   // light in the air under the clouds
@@ -299,26 +343,39 @@ void main() { colour = vec4(shadeAt((gl_FragCoord.xy / ${SHADOWS}.0 - 0.5) * ${S
 
   /** The height at which most of the cloud drifts past. */
   const height = () => (clouds.cover > 0.03 ? clouds.base + 0.35 * clouds.tall : clouds.highBase)
-  /** Heaps are about as far apart as they are tall, and carved from billows to match. */
-  function scales(): [number, number] {
-    const { tall, lumpy } = clouds
-    return [1 + lumpy * (2.5 * tall ** -0.85 - 1), 1 + lumpy * (Math.min(3, Math.max(0.6, 2.4 * tall ** -0.6)) - 1)]
-  }
+  const scales = () => (turning ? turning.scales[turning.here < 0.5 ? 0 : 1] : scalesOf(clouds))
+  // Heaps are carved to a little less than their place on the map. This makes up for it.
+  const filled = ({ cover, lumpy }: CloudSettings) => cover + 0.25 * lumpy * cover * (1 - cover)
+  const lowOf = (c: CloudSettings): Four => [filled(c), c.base, c.tall, c.lumpy]
+  const riseOf = (c: CloudSettings): [number, number] => [c.spread, Math.min(0.45 * c.tall, 0.6 * c.spread)]
+  const highOf = (c: CloudSettings): Four => [c.high, c.highBase, c.kind, c.ragged]
 
   function bindClouds(p: Program, m = moment!, drift = pictures[wet].drift, old = age) {
-    const [near, fine] = scales()
-    gl.uniform2f(p.at('uScale'), near, fine)
     bindTexture(gl, 10, field.map, gl.TEXTURE_2D_ARRAY)
     bindTexture(gl, 11, field.billows, gl.TEXTURE_3D)
     bindTexture(gl, 12, real.through)
     gl.uniform1i(p.at('uMap'), 10)
     gl.uniform1i(p.at('uBillows'), 11)
     gl.uniform1i(p.at('uThrough'), 12)
-    // Heaps are carved to a little less than their place on the map. This makes up for it.
-    const cover = clouds.cover + 0.25 * clouds.lumpy * clouds.cover * (1 - clouds.cover)
-    gl.uniform4f(p.at('uLow'), cover, clouds.base, clouds.tall, clouds.lumpy)
-    gl.uniform2f(p.at('uRise'), clouds.spread, Math.min(0.45 * clouds.tall, 0.6 * clouds.spread))
-    gl.uniform4f(p.at('uHigh'), clouds.high, clouds.highBase, clouds.kind, clouds.ragged)
+    if (turning) {
+      const { clouds: both, heading, come, soft, most, least } = turning
+      gl.uniform4fv(p.at('uLows[0]'), both.flatMap(lowOf))
+      gl.uniform2fv(p.at('uRises[0]'), both.flatMap(riseOf))
+      gl.uniform4fv(p.at('uHighs[0]'), both.flatMap(highOf))
+      gl.uniform4f(p.at('uScales'), ...turning.scales[0], ...turning.scales[1])
+      gl.uniform4f(p.at('uTurning'), ...heading, come, soft)
+      gl.uniform2f(p.at('uEdges'), most, least)
+      // Only skies that show anywhere count, or clear air would be searched for the clouds to come.
+      const there = both.filter((c, i) => c.cover > 0.01 && (soft > 0 ? (i ? most > 0 : least < 1) : i ? come > 0 : come < 1))
+      const top = (c: CloudSettings) => c.base + c.tall + Math.max(0, riseOf(c)[0] - riseOf(c)[1])
+      gl.uniform2f(p.at('uBounds'), there.length ? Math.min(...there.map((c) => c.base)) : 1, there.length ? Math.max(...there.map(top)) : 0)
+      gl.uniform3f(p.at('uAbout'), clouds.base, clouds.spread, clouds.tall)
+    } else {
+      gl.uniform2f(p.at('uScale'), ...scales())
+      gl.uniform4f(p.at('uLow'), ...lowOf(clouds))
+      gl.uniform2f(p.at('uRise'), ...riseOf(clouds))
+      gl.uniform4f(p.at('uHigh'), ...highOf(clouds))
+    }
     gl.uniform2fv(p.at('uDrift'), drift)
     gl.uniform1f(p.at('uAge'), old)
     gl.uniform3fv(p.at('uLamp'), m.lamp)
@@ -444,6 +501,7 @@ void main() {
       gl.uniform1i(p.at(name), unit)
     }
     gl.uniform4f(p.at('uFade'), shown, brighter(a), brighter(b), Math.log2(WHOLE.wide / 256))
+    between?.bind(p)
     front.aim(p)
     gl.uniform1f(p.at('uFronted'), front.picture ? 1 : 0)
     const sky = real.fromSky
@@ -537,6 +595,16 @@ void main() {
     before = null
   }
 
+  function stepBetween(dt: number) {
+    const m = lit()
+    const falls = Math.max(0, m.lamp[1])
+    between!.step({
+      shade: shades, shaded: SHADED, lamp: m.lamp, beam: m.beam, glow: glow(), dt,
+      around: m.above.map((v, c) => v * now.sky[c] + (0.45 * m.beam[c] * falls * now.wide) / Math.PI) as Colour,
+      bindClouds: (p) => bindClouds(p, m, wind.map, wind.age),
+    })
+  }
+
   /** What was light a moment ago, to tell when time jumps. */
   let lately: { lamp: number[]; raise: number } | null = null
   function drawFront(view: View) {
@@ -552,7 +620,7 @@ void main() {
     const came: [number, number] = before ? [wind.map[0] - before[0], wind.map[1] - before[1]] : [0, 0]
     before = [...wind.map]
     front.step({
-      view, moved: came, glow: glow(),
+      view, moved: came, glow: glow(), changing: turning?.pace,
       bind(p) {
         real.light.bind(p)
         bindClouds(p, m, wind.map, wind.age)
@@ -567,7 +635,7 @@ void main() {
   const cloudy: Sky = {
     light,
     // Stars go out behind clouds: to them, cloud is a sky too bright to shine through.
-    starlight: { glsl: `${over}\nvec3 starSky(vec3 d) { vec4 c = seen(d); return clearSky(d) * exp(min(9.0 * c.a, 30.0)); }\n#define sky starSky\n`, bind: bindOver },
+    starlight: { glsl: `${over}\nvec3 starSky(vec3 d) { vec4 c = seen(d); return clearSky(d) * exp(min(9.0 * c.a, 30.0))${between ? ' * exp(9.0 * hidden(d))' : ''}; }\n#define sky starSky\n`, bind: bindOver },
     get lux() {
       const { sky, sun } = luxNow(now)
       return sky + sun
@@ -611,6 +679,11 @@ void main() {
     get detail() {
       return detail
     },
+    /** For clouds with something between them and the sea: how things stand in this frame. `here` is the sky around the viewer. */
+    turnTo(next: Turning, here: CloudSettings) {
+      turning = next
+      clouds = here
+    },
     /** `fresh` starts from a gap between the clouds, so the first look is not from under one. */
     change(next: CloudSettings, fresh = false) {
       clouds = next
@@ -640,7 +713,8 @@ void main() {
       now.sun += (then.sun - now.sun) * soon
       now.wide += (then.wide - now.wide) * soon
       const under = luxNow({ sky: now.sky, sun: now.wide })
-      const open = ((real.above + 0.12 * real.straight) / Math.max(1e-9, under.sky + 0.12 * under.sun)) ** 0.72
+      // Days of rain are far darker than any cloud alone makes them, and eyes get used to that.
+      const open = ((real.above + 0.12 * real.straight) / Math.max(1e-9, under.sky + 0.12 * under.sun)) ** (between ? 0.86 : 0.72)
       now.eyes += (Math.min(6, Math.max(0.6, open)) - now.eyes) * soon
       murk = 0.25 * now.wide + 0.75 * Math.min(1, luminance(now.sky))
 
@@ -710,6 +784,7 @@ void main() {
       }
       move()
       shine(soon)
+      if (between) stepBetween(dt)
       drawFront(view)
       if (strip === 0 || strip === Math.floor(strips / 2)) readMeter()
     },

@@ -14,6 +14,9 @@ export interface Light {
    *   vec3 beyond(vec3 d)   what the eye sees there, with the sun's disc
    *   float reaching(vec3 off)   share of SUN's light that gets to a place this far from the viewer
    *   vec3 finish(vec3 c)   from light to screen
+   * and, if it also defines VEILED:
+   *   vec3 veil(vec3 c, vec3 off)   what is left of a colour at a place this far from the viewer
+   *   void pelted(vec2 at, float far, inout vec2 slope, inout float rough, out float splash)   what falls on the water
    */
   glsl: string
   /** Hands a program its values. Texture units from 9 up are free. */

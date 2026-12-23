@@ -186,6 +186,10 @@ void main() {
 
   vec3 toEye = uEye - vWorld;
   float far = length(toEye);
+  float splash = 0.0;
+#ifdef VEILED
+  pelted(vRest, far, slope, lost, splash);
+#endif
   vec3 v = toEye / far;
   float shone = reaching(-toEye);
   vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
@@ -287,10 +291,14 @@ void main() {
   }
   // Foam is a layer of bubbles, thicker in some places than others.
   if (foam > 0.01) foam *= 0.62 + 0.38 * mix(noise(vRest * 6.0) * 0.6 + noise(vRest * 23.0) * 0.7, 0.7, smoothstep(20.0, 80.0, far));
+  foam = max(foam, splash);
   vec3 white = vec3(0.62, 0.67, 0.71) * (SKYLIGHT * 0.5 + SUNSHINE * shone * 0.85 * max(dot(n, SUN), 0.0) * mix(0.35, 1.0, sunny));
   c = mix(c, white, foam * 0.9);
 
   c = mix(c, sky(vec3(-v.x, 0.0, -v.z)), 1.0 - exp(-pow(far / 9000.0, 1.4)));
+#ifdef VEILED
+  c = veil(c, -toEye);
+#endif
   colour = vec4(finish(c), 1.0);
 }`
 

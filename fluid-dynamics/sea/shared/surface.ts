@@ -14,7 +14,10 @@ export interface Surface {
   /** Advance to time t; dt since the last step. */
   step(t: number, dt: number): void
   bind(program: Program, unit: number, sharp: number): void
-  setState(state: SeaState): void
+  /** Without `seconds` it changes quickly. */
+  setState(state: SeaState, seconds?: number): void
+  /** Finishes a slow change within this many seconds, if the surface can. */
+  hurry?(seconds: number): void
   /** True if its GLSL also has surfaceBend and surfaceHeld, which foam needs. */
   foams?: boolean
   /** Gathers a big wave whose crest reaches this height at (x, z) at time t. */

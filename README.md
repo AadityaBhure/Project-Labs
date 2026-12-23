@@ -6,9 +6,10 @@ Where Vogelkop27 prototypes are built and tested, for [labs.vogelkop27.com](http
 
 - **Fluid Dynamics** (`/fluid-dynamics/`): water, waves and air.
   - **Sea** (`/fluid-dynamics/sea/`): seven tests of ways to simulate the open sea, with the findings on the page. Wind, swells, depth, gravity, breaking crests, spray and foam can all be changed; `shared/options.ts` holds the settings and ready-made seas.
-- **Sky** (`/sky/`): sun, moon, stars and clouds over the same sea.
+- **Sky** (`/sky/`): sun, moon, stars, clouds and weather over the same sea.
   - **Day and night** (`/sky/day-and-night/`): two ways of making a sky, with the real sun, moon and stars for any date and place, and the findings on the page.
   - **Clouds** (`/sky/clouds/`): flat and volumetric clouds with sunrays in that sky, the visitor's choice, with nine ready-made skies and four levels of detail.
+  - **Weather** (`/sky/weather/`): ten kinds of weather, with rain, fog, rainbows and lightning, that turn into one another everywhere at once or as a front from upwind.
 
 ## Run it
 

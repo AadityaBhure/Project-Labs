@@ -10,11 +10,51 @@ precision highp sampler2DArray;
 ${AIR}
 uniform sampler2DArray uMap; // for low cloud, for high cloud
 uniform sampler3D uBillows;
+uniform vec2 uDrift;   // how far the wind has carried the clouds, shape and all
+#ifdef CHANGING
+// One weather turning into another. Both are known everywhere, and how far each place has turned is too.
+uniform vec4 uLows[2];
+uniform vec2 uRises[2];
+uniform vec4 uHighs[2];
+uniform vec4 uScales;   // how much finer than drawn, in the first and in the second
+uniform vec4 uTurning;  // where the change is heading, how far it has come, how gradual it is: 0 if the same everywhere
+uniform vec2 uEdges;    // how much of the new there may be at all, and how much there must be
+uniform vec2 uBounds;   // nothing of the low cloud is below or above these
+uniform vec3 uAbout;    // lowest underside, spread and height of clouds near the viewer
+vec4 uLow, uHigh;
+vec2 uRise;
+/** How far this place has turned to the second weather. */
+float turned;
+float turnedAt(vec2 q) {
+  if (uTurning.w <= 0.0) return uTurning.z;
+  float along = dot(q, uTurning.xy), across = dot(q, vec2(-uTurning.y, uTurning.x));
+  // The edge is not a straight line.
+  float bends = 1.1 * sin(across * 0.31 + 1.0) + 0.7 * sin(across * 0.83 + 0.12 * along);
+  return max(uEdges.x * smoothstep(-uTurning.w, uTurning.w, uTurning.z - along + bends), uEdges.y);
+}
+void weatherAt(vec2 q) {
+  turned = turnedAt(q);
+  uLow = mix(uLows[0], uLows[1], turned);
+  uRise = mix(uRises[0], uRises[1], turned);
+  uHigh = mix(uHighs[0], uHighs[1], turned);
+}
+#define LOWEST uBounds.x
+#define ROOF uBounds.y
+#define SOMELOW (uBounds.y > uBounds.x)
+// Heaps are lit from the side, but a closed sheet only gets what falls on its top, and that is little when the lamp is low.
+#define SPREADS mix(1.0, clamp(1.4 * uLamp.y + 0.06, 0.0, 1.0), smoothstep(0.62, 0.86, uLow.x))
+#else
+#define SPREADS 1.0
 uniform vec4 uLow;     // cover, lowest underside, height, lumpiness
 uniform vec2 uRise;    // how much higher the highest clouds start, and how much less they reach up from there
 uniform vec4 uHigh;    // cover, height, kind; share of low clouds that are ragged
-uniform vec2 uDrift;   // how far the wind has carried the clouds, shape and all
 uniform vec2 uScale;   // how much finer than drawn: small clouds stand close together, tall ones far apart
+#define weatherAt(q)
+#define LOWEST uLow.y
+/** Nothing of the low cloud is above this. */
+#define ROOF (uLow.y + uLow.z + max(0.0, uRise.x - uRise.y))
+#define SOMELOW (uLow.x > 0.01)
+#endif
 uniform float uAge;    // seconds of slow change: fraying edges, clouds that swell and thin
 uniform vec3 uLamp;    // towards the sun or moon
 uniform vec3 uGlare;   // its strength above the air, as shown
@@ -27,8 +67,27 @@ const float THICK = 42.0;
 /** Light lost on the way up through a cloud drawn flat. Very tall ones would only be black. */
 #define DEEP (THICK * 0.55 * (1.0 - exp(-uLow.z)))
 
-/** Nothing of the low cloud is above this. */
-#define ROOF (uLow.y + uLow.z + max(0.0, uRise.x - uRise.y))
+/** The map of low cloud, and billows to carve with. Between two weathers, clouds of one size fade into those of the other. */
+#ifdef CHANGING
+vec4 mapAt(vec2 q, float lod) {
+  vec4 a = turned < 1.0 ? textureLod(uMap, vec3((q - uDrift) * uScales.x / ${MAP}.0, 0.0), lod + log2(uScales.x)) : vec4(0.0);
+  if (turned <= 0.0) return a;
+  vec4 b = textureLod(uMap, vec3((q - uDrift) * uScales.z / ${MAP}.0, 0.0), lod + log2(uScales.z));
+  if (turned >= 1.0) return b;
+  // Two maps blended are flatter than either, which would change how much of the sky they cover.
+  vec4 m = mix(a, b, turned);
+  return vec4(0.5 + (m.rg - 0.5) / sqrt(turned * turned + (1.0 - turned) * (1.0 - turned)), m.ba);
+}
+vec4 billowsAt(vec3 p, float finer, float lod) {
+  vec4 a = turned < 1.0 ? textureLod(uBillows, p * uScales.y * finer / ${BLOCK}.0, lod + log2(uScales.y)) : vec4(0.0);
+  if (turned <= 0.0) return a;
+  vec4 b = textureLod(uBillows, p * uScales.w * finer / ${BLOCK}.0, lod + log2(uScales.w));
+  return mix(a, b, turned);
+}
+#else
+#define mapAt(q, lod) textureLod(uMap, vec3((q - uDrift) * uScale.x / ${MAP}.0, 0.0), lod + log2(uScale.x))
+#define billowsAt(p, finer, lod) textureLod(uBillows, (p) * uScale.y * finer / ${BLOCK}.0, lod + log2(uScale.y))
+#endif
 
 /** Distance along a direction from the sea to a height. */
 float rising(vec3 d, float height) {
@@ -53,13 +112,18 @@ float turn;
 /** Drawn flat, clouds lie in two sheets: those near the usual level, and those well above it. */
 float lift;
 int sheet = 0;
+#ifdef CHANGING
+#define SHEETS 2
+#define LEVEL (uAbout.x + (sheet == 0 ? 0.13 : 0.6) * uAbout.y + 0.35 * uAbout.z)
+#else
 #define SHEETS (uRise.x > 0.05 ? 2 : 1)
 #define LEVEL (uLow.y + (SHEETS == 2 ? (sheet == 0 ? 0.13 : 0.6) : 0.0) * uRise.x + 0.35 * uLow.z)
+#endif
 /** Takes clouds of the other sheet away. Both keep the seam between them, so that no gap shows. */
 float mine() { return SHEETS == 1 ? 0.0 : 1.8 * (sheet == 0 ? smoothstep(0.36, 0.5, lift) : 1.0 - smoothstep(0.22, 0.36, lift)); }
 #endif
 float lowField(vec2 q, float lod) {
-  vec4 m = textureLod(uMap, vec3((q - uDrift) * uScale.x / ${MAP}.0, 0.0), lod + log2(uScale.x));
+  vec4 m = mapAt(q, lod);
   float l = uLow.w;
   turn = 12.6 * m.g;
   torn = smoothstep(0.15, -0.15, m.g - mix(-0.15, 1.15, uHigh.w));
@@ -85,7 +149,14 @@ float fullness;
  */
 float cloud(vec3 p, float lod, bool fine) {
   fullness = 0.0;
-  if (p.y <= uLow.y || p.y >= ROOF || uLow.x < 0.01) return 0.0;
+#ifdef FLAT
+  weatherAt(p.xz);
+#else
+  if (p.y <= LOWEST || p.y >= ROOF) return 0.0;
+  weatherAt(p.xz);
+  if (p.y <= uLow.y) return 0.0;
+#endif
+  if (uLow.x < 0.01) return 0.0;
   float l = uLow.w;
   // Wind differs with height and bends them a little, so no side stands straight up.
   float bend = 4.5 * p.y / (0.4 + 0.3 * uLow.z);
@@ -111,18 +182,16 @@ float cloud(vec3 p, float lod, bool fine) {
   f = min(f, hang * 1.1);
   // Clouds that reach the top of the weather spread out there.
   float grown = smoothstep(6.0, 9.0, uLow.z);
-  if (grown > 0.0) f = max(f, grown * min(u * 1.1 + 0.15, 1.0 - abs(h - 0.84) / 0.13));
-  float size = uScale.y;
-  lod += log2(size);
+  if (grown > 0.0) f = max(f, min(u * 1.1 + 0.15, 1.0 - abs(h - 0.84) / 0.13) - 2.0 * (1.0 - grown));
   // The billows belong to their cloud and travel with it. They only sway a little.
   vec3 own = vec3(p.x - uDrift.x, p.y - 0.04 * sin(turn + uAge * 0.0025), p.z - uDrift.y);
-  vec4 b = textureLod(uBillows, own * size / ${BLOCK}.0, lod);
+  vec4 b = billowsAt(own, 1.0, lod);
   // Smooth clouds are broad mounds with gentle swellings, ragged ones are carved deeper.
   f += (mix(b.b, b.r, 0.72 + 0.28 * torn) - 0.5) * mix(0.7, 1.25, l);
   if (f <= -0.05) return 0.0;
   if (fine) {
     // The smallest ones creep outwards, so edges fray and pieces come loose.
-    vec4 e = textureLod(uBillows, (own - uAge * vec3(0.00007, 0.00012, 0.00005)) * size * 5.0 / ${BLOCK}.0, lod);
+    vec4 e = billowsAt(own - uAge * vec3(0.00007, 0.00012, 0.00005), 5.0, lod);
     // Billows on the way up, wisps where the cloud is drying out near its base.
     float bite = mix(1.0 - e.g, e.g, smoothstep(1.6, 0.2, hang) * 0.7);
     f -= mix(0.08 + 0.5 * bite, bite, torn) * mix(0.3, 0.62, l) * (1.0 - 0.75 * smoothstep(0.3, 1.2, f));
@@ -142,8 +211,8 @@ float lobe(float g, float c) { return 0.0795775 * (1.0 - g * g) / pow(1.0 + g * 
  */
 float passed(float lost, float c) {
   return mix(lobe(0.82, c), lobe(-0.18, c), 0.32) * exp(-lost)
-       + 0.55 * mix(lobe(0.45, c), lobe(-0.1, c), 0.35) * exp(-0.32 * lost)
-       + 0.0795775 * 0.85 / (1.0 + 0.13 * lost);
+       + SPREADS * (0.55 * mix(lobe(0.45, c), lobe(-0.1, c), 0.35) * exp(-0.32 * lost)
+       + 0.0795775 * 0.85 / (1.0 + 0.13 * lost));
 }
 /** The same for thin ice cloud, where light rarely bounces twice. */
 float passedThin(float lost, float c) {
@@ -163,6 +232,7 @@ vec3 lampAt(vec3 p) {
 
 /** High, thin cloud: how much light it stops. */
 float highCloud(vec2 q, float lod) {
+  weatherAt(q);
   if (uHigh.x < 0.01) return 0.0;
   float kind = uHigh.z;
   vec2 at = (q - uDrift) / ${MAP}.0;
@@ -185,15 +255,16 @@ float highCloud(vec2 q, float lod) {
 export const SHADE = (way: Way) => /* glsl */ `
 float shadeAt(vec2 q) {
   vec3 l = normalize(vec3(uLamp.x, max(uLamp.y, 0.012), uLamp.z));
+  weatherAt(q);
   float high = rising(l, uHigh.y);
   float lost = highCloud(q + l.xz * high, 2.0) / max(l.y, 0.15);
-  if (uLow.x > 0.01) {
+  if (SOMELOW) {
 ${way === 'flat' ? /* glsl */ `
     for (sheet = 0; sheet < SHEETS; sheet++) {
       float t = rising(l, LEVEL);
       lost += cloud(vec3(q.x + l.x * t, LEVEL, q.y + l.z * t), 1.0, false) * DEEP;
     }` : /* glsl */ `
-    float from = rising(l, uLow.y), to = rising(l, ROOF);
+    float from = rising(l, LOWEST), to = rising(l, ROOF);
     float part = (to - from) / 14.0;
     for (int i = 0; i < 14; i++) {
       float t = from + (float(i) + 0.5) * part;
@@ -222,7 +293,7 @@ vec4 paint(vec3 d, float chance) {
   // Light in the air in front of the clouds: less, and greyer, the more they shade it.
   vec3 haze = clearSky(d) * uMurk;
   haze = mix(vec3(dot(haze, vec3(0.2126, 0.7152, 0.0722))), haze, smoothstep(0.1, 0.8, uMurk));
-  if (uLow.x > 0.01) {
+  if (SOMELOW) {
     vec3 glow = vec3(0.0);
     float weight = 0.0, reach = 0.0;
 ${way === 'flat' ? /* glsl */ `
@@ -252,7 +323,7 @@ ${way === 'flat' ? /* glsl */ `
       left *= pass;
     }
     }` : /* glsl */ `
-    float from = rising(d, uLow.y), to = min(rising(d, ROOF), 190.0);
+    float from = rising(d, LOWEST), to = min(rising(d, ROOF), 190.0);
     float t = from;
     // Steps grow with distance; empty air is crossed in bigger ones.
     float least = max((to - from) / ${steps.toFixed(1)}, 0.03);
@@ -342,7 +413,12 @@ ${way === 'flat' ? /* glsl */ `
       sum = mix(haze * (1.0 - left), sum, edge);
     }
   }
-  if (left > 0.01 && uHigh.x > 0.01) {
+  weatherAt(vec2(0.0));
+  if (left > 0.01
+#ifndef CHANGING
+    && uHigh.x > 0.01
+#endif
+  ) {
     float t = rising(d, uHigh.y);
     vec3 p = vec3(d.x * t, uHigh.y, d.z * t);
     float lost = highCloud(p.xz, clamp(log2(t * 0.02), 0.0, 6.0)) / max(d.y, 0.3);

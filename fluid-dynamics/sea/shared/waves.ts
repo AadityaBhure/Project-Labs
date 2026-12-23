@@ -33,6 +33,8 @@ export interface Waves {
   version: number
   /** Blends to a new sea. While one blend runs, only the newest request waits its turn. */
   change(state: SeaState, now: number, seconds: number, gathering?: Gathering | null): void
+  /** Finishes the present blend within this many seconds, going on from where it is. */
+  hurry(now: number, seconds: number): void
   /** Call once a frame: starts a waiting change, and moves the time origin forward now and then. */
   tidy(now: number): void
 }
@@ -145,6 +147,12 @@ export function createWaves(state: SeaState, bands: Band[], N: number): Waves {
       turn(to, (b, i) => phases[b][i])
       if (gathering) gather(to, waves.spectrum, gathering, waves.base)
       Object.assign(waves, { from, to, start: now + LEAD, length: seconds, version: waves.version + 1 })
+    },
+    hurry(now, seconds) {
+      const f = Math.min(1, Math.max(0, (now - waves.start) / Math.max(1e-6, waves.length)))
+      if (f >= 1 || (1 - f) * waves.length <= seconds) return
+      waves.length = seconds / (1 - f)
+      waves.start = now - f * waves.length
     },
     tidy(now) {
       if (mixAt(waves, now) < 1) return

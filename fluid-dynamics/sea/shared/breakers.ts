@@ -258,7 +258,11 @@ void main() {
   // Drops pass light on, so spray glows when the sun is behind it.
   float ahead = max(dot(normalize(vWay), SUN), 0.0);
   vec3 light = SKYLIGHT * vec3(0.42, 0.50, 0.58) + SUNLIGHT * reaching(vWay) * (0.30 + 0.9 * pow(ahead, 5.0));
-  colour = vec4(finish(light * (vKind.w > 0.5 ? 0.8 : 0.66 + 0.34 * vKind.x)), cover * vKind.y);
+  light *= vKind.w > 0.5 ? 0.8 : 0.66 + 0.34 * vKind.x;
+#ifdef VEILED
+  light = veil(light, vWay);
+#endif
+  colour = vec4(finish(light), cover * vKind.y);
 }`
 
 export function createBreakers(context: Context, options: { cells: number; drops: number }) {

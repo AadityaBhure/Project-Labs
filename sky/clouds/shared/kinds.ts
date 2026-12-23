@@ -31,6 +31,30 @@ export const SKIES: { name: string; about: string; clouds: CloudSettings }[] = [
   { name: 'Ice veil', about: 'Cirrostratus: a thin sheet of ice that rings the sun or moon.', clouds: { cover: 0.08, base: 2.4, spread: 1.2, tall: 0.6, lumpy: 1, ragged: 0.25, rays: 0.5, high: 0.95, highBase: 8, kind: 1 } },
 ]
 
+/** Two skies, and how far each place has turned from the first to the second. */
+export interface Turning {
+  clouds: [CloudSettings, CloudSettings]
+  /** Clouds keep the size they were given, however their other settings move. */
+  scales: [[number, number], [number, number]]
+  /** Where the change is heading, x and z. */
+  heading: [number, number]
+  /** Kilometres the edge has come past the viewer and how gradual it is, or with 0 for that, the share turned everywhere. */
+  come: number
+  soft: number
+  /** The most and the least of the new sky there may be anywhere. */
+  most: number
+  least: number
+  /** How far it has turned where the viewer is. */
+  here: number
+  /** How fast it goes, from 0 to 1. */
+  pace: number
+}
+
+/** Heaps are about as far apart as they are tall, and carved from billows to match. */
+export function scalesOf({ tall, lumpy }: CloudSettings): [number, number] {
+  return [1 + lumpy * (2.5 * tall ** -0.85 - 1), 1 + lumpy * (Math.min(3, Math.max(0.6, 2.4 * tall ** -0.6)) - 1)]
+}
+
 export type Way = 'flat' | 'volumetric'
 
 export interface Detail {

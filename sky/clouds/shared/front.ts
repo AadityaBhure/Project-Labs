@@ -46,11 +46,13 @@ export interface Moving {
   moved: [number, number]
   /** How bright white cloud is about now. */
   glow: number
+  /** How fast clouds are turning into others, from 0 to 1. What was drawn before is then worth less. */
+  changing?: number
   /** Sets what the painter needs to know about clouds and light. */
   bind(program: Program): void
 }
 
-export function createFront(gl: Gl, clear: string, splitter: Splitter) {
+export function createFront(gl: Gl, clear: string, splitter: Splitter, first = '') {
   let painter: Program | null = null
   /** The next painter, while it is being made. */
   let coming: { start: ReturnType<typeof startProgram>; detail: Detail } | null = null
@@ -80,6 +82,7 @@ uniform sampler2D uFreshFar;
 uniform sampler2D uWas;
 uniform vec4 uMoved;   // kilometres carried, how much brighter now, share of the new sky while one turns into another
 uniform vec2 uSize;
+uniform float uChanging;
 uniform ivec4 uTurnOf; // which pixel of each block is fresh, pixels along a block, whether there is a frame before
 out vec4 colour;
 
@@ -129,6 +132,7 @@ void main() {
   vec4 kept = clamp(was, max(least - room, 0.0), most + room);
   vec4 off = abs(was - kept) / (most + 0.05);
   kept = mix(kept, smoothed, smoothstep(0.1, 0.5, max(max(off.r, off.g), max(off.b, off.a))));
+  kept = mix(kept, smoothed, 0.25 * uChanging);
   colour = p == cell * uTurnOf.z + uTurnOf.xy ? mix(kept, own, 0.1) : kept;
 }`)
 
@@ -182,6 +186,7 @@ ${HAND}
 ${AIM}
 ${clear}
 ${way === 'flat' ? '#define FLAT' : ''}
+${first}
 ${CLOUDS}
 ${paint(way, detail.steps, detail.sunSteps)}
 void main() {
@@ -225,7 +230,7 @@ void main() {
     turn() {
       if (!fresh) turning = TURNING
     },
-    step({ view, moved, glow: bright, bind }: Moving) {
+    step({ view, moved, glow: bright, changing = 0, bind }: Moving) {
       const part = Math.min(share, TALLEST / view.height)
       const [w, h] = [view.width, view.height].map((v) => Math.max(8, Math.round(v * part)))
       if (!made || size[0] !== w || size[1] !== h) prepare(w, h)
@@ -269,6 +274,7 @@ void main() {
       gl.uniform2fv(blend.at('uAimSpanWas'), last.span)
       gl.uniform4f(blend.at('uMoved'), moved[0], moved[1], Math.sqrt(Math.min(3, bright / glow)), turning > 0 ? 1 / turning : 1)
       gl.uniform2f(blend.at('uSize'), w, h)
+      gl.uniform1f(blend.at('uChanging'), changing)
       gl.uniform4i(blend.at('uTurnOf'), x, y, every, fresh ? 0 : 1)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
       gl.deleteTexture(old)
