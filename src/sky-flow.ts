@@ -5,10 +5,15 @@
  * south. Each height follows from the hour, the season and the latitude, so moving the sun picks both.
  *
  * "air" is sunlight on its way through the air to someone at sea. Low sunlight has far more air to cross.
+ *
+ * The others, "cloud", "drop" and "dipper", have files of their own.
  */
 
+import { dipper } from './dipper.ts'
 import type { Drawing, Stage } from './drawing.ts'
 import { handle, mount } from './drawing.ts'
+import { raindrop } from './raindrop.ts'
+import { rising } from './rising-air.ts'
 
 const RAD = Math.PI / 180
 const LATITUDE = 40 * RAD
@@ -163,4 +168,6 @@ function air(): Drawing {
   }
 }
 
-for (const tank of document.querySelectorAll<HTMLElement>('.flow')) mount(tank, tank.dataset.flow === 'air' ? air : sun)
+const DRAWINGS: Record<string, (stage: Stage) => Drawing> = { sun, air, cloud: rising, drop: raindrop, dipper }
+
+for (const tank of document.querySelectorAll<HTMLElement>('.flow')) mount(tank, DRAWINGS[tank.dataset.flow ?? 'sun'])

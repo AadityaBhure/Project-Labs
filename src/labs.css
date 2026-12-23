@@ -154,6 +154,11 @@ h2 {
   mask-image: linear-gradient(transparent, #000 2.5rem calc(100% - 2.5rem), transparent);
 }
 
+/* These three need more room than thin lines alone. */
+.flow:is([data-flow='cloud'], [data-flow='drop'], [data-flow='dipper']) {
+  height: clamp(15rem, 36vh, 21rem);
+}
+
 .flow[data-flow='wave'] canvas {
   mask-image: linear-gradient(#000 calc(100% - 5rem), transparent);
 }
