@@ -15,8 +15,14 @@ export interface Surface {
   step(t: number, dt: number): void
   bind(program: Program, unit: number, sharp: number): void
   setState(state: SeaState): void
+  /** True if its GLSL also has surfaceBend and surfaceHeld, which foam needs. */
+  foams?: boolean
+  /** Gathers a big wave whose crest reaches this height at (x, z) at time t. */
+  send?(x: number, z: number, t: number, height: number): void
   /** Water height for floating things and sightlines. */
   height(x: number, z: number, t: number): number
+  /** The resting place of the water now at (x, z), for seas that move far sideways. */
+  rest?(x: number, z: number, t: number): [number, number]
   /** Mean square slope carried by the waves it includes. */
   readonly resolvedSlope: number
   readonly waveHeight: number

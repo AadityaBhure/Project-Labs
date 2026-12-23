@@ -6,12 +6,15 @@
  * 'simple' The ordinary wave equation: every wave moves at one speed. Far cheaper, but it cannot
  *          make a true ship's wake.
  *
- * A hull presses the water down by its draught; the wake follows from that alone.
+ * A hull moves water aside: the surface rises where the hull arrives and falls where it leaves, by the
+ * depth of hull that came or went. A boat at rest leaves the water flat. The wake follows from that alone.
  */
 
 import { createFft } from './fft.ts'
 import type { Context, Target } from './gl.ts'
 import { FULLSCREEN, bindTexture, createProgram, createTarget } from './gl.ts'
+import { DRAUGHT, STATIONS, WIDTH } from './hull.ts'
+import { DEEP, GRAVITY } from './spectrum.ts'
 import type { Patch } from './water.ts'
 
 export interface Hull {
@@ -22,10 +25,18 @@ export interface Hull {
   dz: number
   length: number
   beam: number
-  draught: number
   speed: number
   /** How hard the bow is hitting the water, 0 to 1. */
   slam: number
+  /** Where water thrown by the bow lands on each side: x, z, radius, how much. */
+  falls?: Float32Array
+  /** Water the bow takes from beside it on each side this step: x, z, radius, cubic metres. It comes down at `falls`. */
+  thrown?: Float32Array
+  /** How deep the hull is at each cross-section, stern first. Resting depth if left out. */
+  depths?: Float32Array
+  /** Places at which the boat wants to know its own waves, x and z in turn, and the answers. */
+  points?: Float32Array
+  own?: Float32Array
 }
 
 export type WakeKind = 'real' | 'simple'
@@ -35,27 +46,52 @@ uniform sampler2D uState;
 uniform ivec2 uShift;
 uniform vec4 uSquare;   // corner x, corner z, cell size, cells
 uniform vec4 uHull;     // x, z, bow direction
-uniform vec4 uShape;    // half length, half beam, draught, time step
+uniform vec4 uHullWas;  // the same one step ago
+uniform float uDepths[${STATIONS}];
+uniform float uDepthsWere[${STATIONS}];
+uniform vec4 uShape;    // half length, half beam, -, time step
 uniform vec4 uTap;      // x, z, radius, height
+uniform vec2 uWorld;    // gravity, depth (0 for deep)
+uniform vec4 uFalls[2];  // where the bow's water lands: x, z, radius, how white
+uniform vec4 uThrown[2]; // where it was taken: x, z, radius, volume
 
 vec4 before(ivec2 cell) {
   ivec2 at = cell + uShift;
   return any(lessThan(at, ivec2(0))) || any(greaterThanEqual(at, ivec2(int(uSquare.w)))) ? vec4(0.0) : texelFetch(uState, at, 0);
 }
 vec2 worldAt(ivec2 cell) { return uSquare.xy + (vec2(cell) + 0.5) * uSquare.z; }
-/** Depth the hull presses the water down here. */
-float pressed(vec2 p) {
-  vec2 d = p - uHull.xy;
-  float along = dot(d, uHull.zw) / uShape.x;
-  float across = dot(d, vec2(-uHull.w, uHull.z)) / uShape.y;
-  // Fine at the bow, square at the stern.
-  float width = along > 0.0 ? 1.0 - 0.85 * along * along : 1.0;
-  float ends = 1.0 - smoothstep(0.75, 1.1, abs(along));
-  return uShape.z * ends * (1.0 - smoothstep(0.55, 1.15, abs(across) / max(width, 0.15)));
+${WIDTH}
+/** Depth of hull here, softened over about one cell. */
+float hullDepth(vec2 p, vec4 hull, float depths[${STATIONS}]) {
+  vec2 d = p - hull.xy;
+  float s = dot(d, hull.zw) / uShape.x;
+  float soft = uSquare.z / uShape.x;
+  if (abs(s) > 1.3) return 0.0;
+  // Water behind a square stern is dragged along a little way before it closes in.
+  float ends = smoothstep(-1.3, -0.8, s) * (1.0 - smoothstep(1.0 - soft, 1.0 + soft, s));
+  float width = uShape.y * hullWidth(clamp(s, -1.0, 1.0), 2.2);
+  float drawn = max(width, uSquare.z * 0.8);
+  float across = abs(dot(d, vec2(-hull.w, hull.z)));
+  float at = clamp((s + 1.0) * 0.5 * ${STATIONS}.0 - 0.5, 0.0, ${STATIONS - 1}.0);
+  int i = min(int(at), ${STATIONS - 2});
+  return mix(depths[i], depths[i + 1], at - float(i)) * ends * (width / drawn) * (1.0 - smoothstep(0.55, 1.05, across / drawn));
 }
+/** How far the hull lifts the water here in this step by pushing it aside. */
+float displaced(vec2 p) { return hullDepth(p, uHull, uDepths) - hullDepth(p, uHullWas, uDepthsWere); }
 float tapped(vec2 p) {
   float r = dot(p - uTap.xy, p - uTap.xy) / (uTap.z * uTap.z);
   return uTap.w * (1.0 - r) * exp(-r);  // adds no water overall
+}
+/** Water thrown by the bow is missing beside it and comes down further out. */
+float poured(vec2 p) {
+  float sum = 0.0;
+  for (int i = 0; i < 2; i++) {
+    if (uThrown[i].w <= 0.0 || uFalls[i].w <= 0.0) continue;
+    vec2 a = (p - uFalls[i].xy) / uFalls[i].z;
+    vec2 b = (p - uThrown[i].xy) / uThrown[i].z;
+    sum += uThrown[i].w * (exp(-dot(a, a)) / (uFalls[i].z * uFalls[i].z) - exp(-dot(b, b)) / (uThrown[i].z * uThrown[i].z)) / 3.14159;
+  }
+  return sum;
 }
 /** Waves reaching the edge fade out instead of coming back in on the other side. */
 float edge(ivec2 cell) {
@@ -65,20 +101,28 @@ float edge(ivec2 cell) {
 }`
 
 const PUSH = /* glsl */ `${SOURCES}
-out vec4 state;  // height, potential
+out vec4 state;  // height, potential, height added by the hull
 void main() {
   ivec2 cell = ivec2(gl_FragCoord.xy);
   vec2 p = worldAt(cell);
-  vec2 s = before(cell).xy;
-  s.x += tapped(p);
-  s.y -= uShape.w * 9.81 * pressed(p);
-  state = vec4(s * edge(cell), 0.0, 0.0);
+  vec4 was = before(cell);
+  vec2 s = was.xy;
+  // Water steeper than it can stand breaks, and the churning drains the wave: an eddy viscosity, as
+  // coastal wave models use (Kennedy and others, 2000).
+  float breaking = smoothstep(0.3, 0.7, length(was.zw));
+  if (breaking > 0.0) {
+    vec2 around = 0.25 * (before(cell + ivec2(1, 0)).xy + before(cell - ivec2(1, 0)).xy + before(cell + ivec2(0, 1)).xy + before(cell - ivec2(0, 1)).xy);
+    s = mix(s, around, breaking * min(0.8, 4.0 * 0.7 * uShape.w / (uSquare.z * uSquare.z)));
+  }
+  s.x += tapped(p) + poured(p);
+  state = vec4(s * edge(cell), displaced(p), 0.0);
 }`
 
 const TURN = /* glsl */ `
 uniform sampler2D uWaves;
 uniform float uSize;
 uniform float uDt;
+uniform vec2 uWorld;
 out vec4 result;
 void main() {
   ivec2 here = ivec2(gl_FragCoord.xy);
@@ -92,12 +136,16 @@ void main() {
   // Height and potential travelled as one complex number; separate them again.
   vec2 h = 0.5 * vec2(f.x + g.x, f.y - g.y);
   vec2 p = 0.5 * vec2(f.y + g.y, g.x - f.x);
-  float w = sqrt(9.81 * len + 7.4e-5 * len * len * len);
+  // The hull pushes all the way down its sides, which hardly stirs waves shorter than it is deep.
+  float deep = len * ${DRAUGHT};
+  h += texelFetch(uWaves, here, 0).zw * (1.0 - exp(-deep)) / deep;
+  float bottom = uWorld.y > 0.0 ? max(tanh(min(len * uWorld.y, 10.0)), 1e-3) : 1.0;
+  float w = sqrt((uWorld.x * len + 7.4e-5 * len * len * len) * bottom);
   float c = cos(w * uDt);
   float s = sin(w * uDt);
   float calm = exp(-(0.004 * len * len + 0.02) * uDt) / float(N * N);
-  vec2 h2 = (h * c + p * (len / w) * s) * calm;
-  vec2 p2 = (p * c - h * (w / len) * s) * calm;
+  vec2 h2 = (h * c + p * (len * bottom / w) * s) * calm;
+  vec2 p2 = (p * c - h * (w / (len * bottom)) * s) * calm;
   result = vec4(h2.x - p2.y, h2.y + p2.x, -k.x * h2.y - k.y * h2.x, k.x * h2.x - k.y * h2.y);
 }`
 
@@ -111,11 +159,11 @@ void main() {
   float around = 0.0;
   for (int i = 0; i < 4; i++) {
     ivec2 o = ivec2[4](ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1))[i];
-    around += before(cell + o).x + pressed(p + vec2(o) * uSquare.z);
+    around += before(cell + o).x;
   }
-  float rise = s.y + uShape.w * uSpeed * uSpeed * (around - 4.0 * (s.x + pressed(p))) / (uSquare.z * uSquare.z);
+  float rise = s.y + uShape.w * uSpeed * uSpeed * (around - 4.0 * s.x) / (uSquare.z * uSquare.z);
   rise *= 1.0 - 0.15 * uShape.w;
-  state = vec4(vec2(s.x + rise * uShape.w + tapped(p), rise) * edge(cell), 0.0, 0.0);
+  state = vec4(vec2(s.x + rise * uShape.w + tapped(p) + poured(p) + displaced(p), rise) * edge(cell), 0.0, 0.0);
 }`
 
 const SHOW = (kind: WakeKind) => /* glsl */ `${SOURCES}
@@ -144,14 +192,29 @@ void main() {
   float stern = smoothstep(-1.5, -1.05, along) * (1.0 - smoothstep(-0.95, -0.7, along)) * (1.0 - smoothstep(0.35, 0.85, across));
   float bow = smoothstep(0.35, 0.7, along) * (1.0 - smoothstep(1.0, 1.25, along)) * (1.0 - smoothstep(0.7, 1.5, across));
   foam = max(foam, max(stern * uChurn.x * 0.95, bow * uChurn.y));
+  for (int i = 0; i < 2; i++) {
+    float away = distance(worldAt(cell), uFalls[i].xy) / max(uFalls[i].z, 0.01);
+    foam = max(foam, uFalls[i].w * (1.0 - smoothstep(0.35, 1.0, away)));
+  }
   // Water steeper than it can stand breaks.
-  foam = max(foam, smoothstep(0.5, 0.9, length(slope)) * 0.75);
+  foam = max(foam, smoothstep(${kind === 'real' ? '0.3, 0.6' : '0.6, 1.2'}, length(slope)) * 0.8);
   shown = vec4(s.x, slope, foam);
+}`
+
+const NOTHING = new Float32Array(8)
+
+const PROBE = /* glsl */ `
+uniform sampler2D uShown;
+uniform vec3 uCorner;  // corner, size
+uniform vec2 uPoints[27];
+out vec4 level;
+void main() {
+  level = textureLod(uShown, (uPoints[int(gl_FragCoord.x)] - uCorner.xy) / uCorner.z, 0.0);
 }`
 
 export interface Wake {
   /** Moves the square to follow the hull and advances the waves by dt. */
-  step(dt: number, hull: Hull | null, centre: [number, number]): Patch
+  step(dt: number, hull: Hull | null, centre: [number, number], world?: { gravity: number; depth: number }): Patch
   tap(x: number, z: number, radius?: number, height?: number): void
   clear(): void
   read(): Float32Array
@@ -170,6 +233,40 @@ export function createWake(context: Context, kind: WakeKind, N: number, size: nu
   const first = createProgram(gl, FULLSCREEN, real ? PUSH : SIMPLE)
   const turn = real ? createProgram(gl, FULLSCREEN, TURN) : null
   const show = createProgram(gl, FULLSCREEN, SHOW(kind))
+  // The heights a boat asks for come back a frame or two later, so nothing ever waits for them.
+  const probe = createProgram(gl, FULLSCREEN, PROBE)
+  const probed = createTarget(gl, 27, 1, working)
+  const answer = gl.createBuffer()
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, answer)
+  gl.bufferData(gl.PIXEL_PACK_BUFFER, 27 * 16, gl.STREAM_READ)
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
+  const heard = new Float32Array(27 * 4)
+  let asked: WebGLSync | null = null
+
+  function listen(hull: Hull, x: number, z: number) {
+    if (!hull.points || !hull.own) return
+    if (asked) {
+      if (gl.getSyncParameter(asked, gl.SYNC_STATUS) !== gl.SIGNALED) return
+      gl.deleteSync(asked)
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, answer)
+      gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, heard)
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
+      hull.own.forEach((_, i, own) => (own[i] = heard[i * 4]))
+    }
+    probe.use()
+    bindTexture(gl, 0, shown[latest].textures[0])
+    gl.uniform1i(probe.at('uShown'), 0)
+    gl.uniform3f(probe.at('uCorner'), x, z, size)
+    gl.uniform2fv(probe.at('uPoints'), hull.points)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, probed.frame)
+    gl.viewport(0, 0, 27, 1)
+    gl.drawArrays(gl.TRIANGLES, 0, 3)
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, answer)
+    gl.readPixels(0, 0, 27, 1, gl.RGBA, gl.FLOAT, 0)
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
+    asked = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+  }
+
   const shown = [createTarget(gl, N, N, gl.RGBA16F), createTarget(gl, N, N, gl.RGBA16F)]
   shown.forEach((t) => {
     // Rebuilt with smaller copies, so a distant wake does not shimmer.
@@ -187,6 +284,9 @@ export function createWake(context: Context, kind: WakeKind, N: number, size: nu
   let latest = 0
   let state = 1
   let origin: [number, number] | null = null
+  /** The hull one step ago; it starts already in place, in still water. */
+  let was: { at: [number, number, number, number]; depths: Float32Array } | null = null
+  const resting = new Float32Array(STATIONS).fill(DRAUGHT)
   const taps: [number, number, number, number][] = []
 
   function draw(target: Target) {
@@ -201,11 +301,16 @@ export function createWake(context: Context, kind: WakeKind, N: number, size: nu
     tap: (x, z, radius = 0.9, height = 0.5) => void taps.push([x, z, radius, height]),
     clear() {
       origin = null
+      was = null
     },
-    step(dt, hull, centre) {
+    step(dt, hull, centre, world = { gravity: GRAVITY, depth: DEEP }) {
+      const bottom = world.depth >= DEEP ? 0 : world.depth
       const corner: [number, number] = [Math.round((centre[0] - size / 2) / cell), Math.round((centre[1] - size / 2) / cell)]
       const shift = origin ? [corner[0] - origin[0], corner[1] - origin[1]] : [N * 2, 0]
       origin = corner
+      const at: [number, number, number, number] = [hull?.x ?? 0, hull?.z ?? 0, hull?.dx ?? 1, hull?.dz ?? 0]
+      const depths = hull ? (hull.depths ?? resting) : new Float32Array(STATIONS)
+      was ??= { at, depths: depths.slice() }
       const tap = taps.shift() ?? [0, 0, 1, 0]
       gl.disable(gl.DEPTH_TEST)
       gl.disable(gl.BLEND)
@@ -214,8 +319,14 @@ export function createWake(context: Context, kind: WakeKind, N: number, size: nu
         gl.uniform1i(p.at('uState'), 0)
         gl.uniform2i(p.at('uShift'), shift[0], shift[1])
         gl.uniform4f(p.at('uSquare'), corner[0] * cell, corner[1] * cell, cell, N)
-        gl.uniform4f(p.at('uHull'), hull?.x ?? 0, hull?.z ?? 0, hull?.dx ?? 1, hull?.dz ?? 0)
-        gl.uniform4f(p.at('uShape'), (hull?.length ?? 2) / 2, (hull?.beam ?? 1) / 2, hull?.draught ?? 0, dt)
+        gl.uniform4f(p.at('uHull'), ...at)
+        gl.uniform4f(p.at('uHullWas'), ...was!.at)
+        gl.uniform1fv(p.at('uDepths'), depths)
+        gl.uniform1fv(p.at('uDepthsWere'), was!.depths)
+        gl.uniform4f(p.at('uShape'), (hull?.length ?? 2) / 2, (hull?.beam ?? 1) / 2, 0, dt)
+        gl.uniform2f(p.at('uWorld'), world.gravity, bottom)
+        gl.uniform4fv(p.at('uFalls'), hull?.falls ?? NOTHING)
+        gl.uniform4fv(p.at('uThrown'), hull?.thrown ?? NOTHING)
         gl.uniform4f(p.at('uTap'), ...(tap as [number, number, number, number]))
       }
 
@@ -231,6 +342,7 @@ export function createWake(context: Context, kind: WakeKind, N: number, size: nu
         gl.uniform1i(turn.at('uWaves'), 0)
         gl.uniform1f(turn.at('uSize'), size)
         gl.uniform1f(turn.at('uDt'), dt)
+        gl.uniform2f(turn.at('uWorld'), world.gravity, bottom)
         draw(pair[1 - state])
         state = 1 - state
         fft.run('inverse', state as 0 | 1)
@@ -245,6 +357,8 @@ export function createWake(context: Context, kind: WakeKind, N: number, size: nu
       draw(shown[latest])
       bindTexture(gl, 0, shown[latest].textures[0])
       gl.generateMipmap(gl.TEXTURE_2D)
+      was = { at, depths: depths.slice() }
+      if (hull) listen(hull, corner[0] * cell, corner[1] * cell)
       return { texture: shown[latest].textures[0], x: corner[0] * cell, z: corner[1] * cell, size }
     },
     read() {
@@ -257,7 +371,10 @@ export function createWake(context: Context, kind: WakeKind, N: number, size: nu
       if (fft) fft.dispose()
       else pair.forEach((t) => t.dispose())
       shown.forEach((t) => t.dispose())
-      ;[first, turn, show].forEach((p) => p?.dispose())
+      probed.dispose()
+      gl.deleteBuffer(answer)
+      if (asked) gl.deleteSync(asked)
+      ;[first, turn, show, probe].forEach((p) => p?.dispose())
     },
   }
 }

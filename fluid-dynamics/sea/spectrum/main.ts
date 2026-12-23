@@ -1,11 +1,11 @@
 /* Test 2: the whole wave spectrum at once, with a Fourier transform. */
 
 import { createOcean } from '../shared/ocean.ts'
-import { REFERENCE } from '../shared/spectrum.ts'
+import type { SeaState } from '../shared/spectrum.ts'
 import { show } from '../shared/viewer.ts'
 
-show('Spectral sea', (context) => {
-  let state = REFERENCE
+show('Spectral sea', (context, first) => {
+  let state: SeaState = first
   const scene = {
     surface: createOcean(context, state, { resolution: 256 }),
     sliders: [
@@ -17,7 +17,7 @@ show('Spectral sea', (context) => {
         },
       },
     ],
-    setState(next: typeof state) {
+    setState(next: SeaState) {
       state = next
       scene.surface.setState(next)
     },

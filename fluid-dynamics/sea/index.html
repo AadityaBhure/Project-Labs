@@ -18,25 +18,38 @@
     </header>
     <main class="prototypes">
       <a class="picture" href="./combined/">
-        <img src="./pictures/combined.jpg" width="1280" height="720" alt="A small boat climbing a wave, spray bursting from its bow and a foaming wake behind it." />
-        <span>Open the combined sea and steer the boat</span>
+        <img src="./pictures/combined.jpg" width="1280" height="720" alt="A small boat sitting low in steep waves, water climbing its bow and curling off to each side." />
+        <span>Open the combined sea, steer the boat and change the weather</span>
       </a>
 
       <h2>The answer</h2>
-      <p>No single technique wins. The best sea uses four, each doing what it is best at:</p>
+      <p>No single technique wins. The best sea uses six, each doing what it is best at:</p>
       <ul>
         <li><strong>Open water:</strong> a spectral sea. A Fourier transform adds up tens of thousands of waves each frame, in the proportions measured on real oceans.</li>
-        <li><strong>Wakes and ripples:</strong> a second, smaller simulation that travels with the boat and moves each wave length at its true speed.</li>
-        <li><strong>Floating things:</strong> the long waves worked out again on the processor, so a boat knows the water height without waiting for the graphics card.</li>
-        <li><strong>Splashes:</strong> spray thrown up when the bow meets the water hard.</li>
+        <li><strong>Wakes and ripples:</strong> a second, smaller simulation that travels with the boat and moves each wave length at its true speed. The hull pushes water aside where it arrives and lets it fall back where it leaves, so a boat at rest leaves the sea flat around it.</li>
+        <li><strong>Foam:</strong> water breaks where the waves squeeze it too hard, mostly on the tallest waves of a group, then leaves patches that ride the waves, drift downwind and fade.</li>
+        <li><strong>Breaking crests:</strong> where water breaks, the crest is thrown forward down its own front, carries a roll of tumbling foam, and tosses up to 50,000 clusters of drops that fly, slow in the air and fall back into the sea.</li>
+        <li><strong>Floating things:</strong> the long waves worked out again on the processor, so a boat knows the water height without waiting for the graphics card. It also feels the waves it makes itself. The hull is held up only by the weight of the water it displaces, and water drag, the slope of the sea and its propeller do the rest.</li>
+        <li><strong>Bow wave:</strong> a sheet of water that climbs the hull, curls away and falls. How high it climbs follows towing-tank measurements of ship bows. After it leaves the hull only gravity and air act on it, and where it lands it makes ripples of its own.</li>
       </ul>
       <p>WebGL2 is enough for all of it. WebGPU is faster on large grids and worth adding later, but it is not in every browser yet.</p>
+
+      <h2>What you can change</h2>
+      <p>Start from one of ten ready-made seas, from a calm morning to a violent storm, then adjust anything. The sea changes smoothly from wherever it is, and Copy link saves the result as an address.</p>
+      <ul>
+        <li><strong>Wind waves:</strong> wind speed and direction, how far the wind has blown, and how closely waves follow it.</li>
+        <li><strong>Two swells:</strong> height, time between waves and direction for each, so seas can cross.</li>
+        <li><strong>Water:</strong> depth, from 2 m to deep ocean, and gravity, for other worlds.</li>
+        <li><strong>Crests, foam and time:</strong> sharpness, how far breaking crests curl, how much spray they throw, how much foam, how long it lasts, and slow motion.</li>
+        <li><strong>A big wave:</strong> sent to meet you 12 seconds later, the way rare giant waves form at sea, by many waves cresting together.</li>
+      </ul>
 
       <h2>The tests</h2>
       <ul>
         <li><a href="./summed-waves/">Summed waves</a> How good is the cheap way?</li>
         <li><a href="./spectrum/">Spectral sea</a> What does the whole wave spectrum look like, and cost?</li>
         <li><a href="./spectrum-webgpu/">Spectral sea on WebGPU</a> Is the newer graphics system worth it?</li>
+        <li><a href="./breaking-waves/">Breaking waves</a> Can a smooth sheet of water spill and throw spray?</li>
         <li><a href="./wake/">Wakes and ripples</a> What does it take for the water to answer back?</li>
         <li><a href="./combined/">The combined sea</a> Do the winners work together?</li>
         <li><a href="./benchmark/">Benchmark</a> How fast is each one on the device you are using?</li>
@@ -60,6 +73,10 @@
           <img src="./pictures/wake-real.jpg" width="1280" height="720" loading="lazy" alt="Boat seen from above with a narrow, feathered wake." />
           <figcaption>True deep-water speeds. The narrow, feathered wake appears without being drawn.</figcaption>
         </figure>
+        <figure>
+          <img src="./pictures/breaking.jpg" width="1280" height="720" loading="lazy" alt="A wave crest breaking, with white water tumbling down its front and drops flying ahead of it." />
+          <figcaption>A crest breaking in 17 m/s of wind. The drops leave at the speed of the wave.</figcaption>
+        </figure>
       </div>
 
       <h2>What it costs</h2>
@@ -70,33 +87,45 @@
             <tr><th scope="col">Technique</th><th scope="col">RTX 4060 Ti</th><th scope="col">Built-in AMD</th><th scope="col">Slope captured</th></tr>
           </thead>
           <tbody>
-            <tr><th scope="row">Summed waves, 32</th><td>0.55</td><td>17.8</td><td>49%</td></tr>
-            <tr><th scope="row">Summed waves, 128</th><td>1.60</td><td>55.9</td><td>49%</td></tr>
-            <tr><th scope="row">Spectral, 128 grid x 4</th><td>0.40</td><td>10.4</td><td>62%</td></tr>
-            <tr><th scope="row">Spectral, 256 grid x 4 (chosen)</th><td>0.62</td><td>16.7</td><td>68%</td></tr>
-            <tr><th scope="row">Spectral, 512 grid x 4</th><td>3.07</td><td>36.4</td><td>73%</td></tr>
-            <tr><th scope="row">Wake, wave equation, 512 grid</th><td>0.03</td><td>0.5</td><td></td></tr>
-            <tr><th scope="row">Wake, true physics, 256 grid</th><td>0.11</td><td>1.1</td><td></td></tr>
-            <tr><th scope="row">Wake, true physics, 512 grid (chosen)</th><td>0.33</td><td>5.4</td><td></td></tr>
+            <tr><th scope="row">Summed waves, 32</th><td>0.86</td><td>18.2</td><td>49%</td></tr>
+            <tr><th scope="row">Summed waves, 128</th><td>2.46</td><td>56.1</td><td>49%</td></tr>
+            <tr><th scope="row">Spectral, 128 grid x 4</th><td>0.96</td><td>11.6</td><td>62%</td></tr>
+            <tr><th scope="row">Spectral, 256 grid x 4 (chosen)</th><td>1.30</td><td>19.1</td><td>68%</td></tr>
+            <tr><th scope="row">Spectral, 512 grid x 4</th><td>4.51</td><td>40.7</td><td>73%</td></tr>
+            <tr><th scope="row">Wake, wave equation, 512 grid</th><td>0.05</td><td>0.5</td><td></td></tr>
+            <tr><th scope="row">Wake, true physics, 256 grid</th><td>0.16</td><td>1.2</td><td></td></tr>
+            <tr><th scope="row">Wake, true physics, 512 grid (chosen)</th><td>0.47</td><td>6.2</td><td></td></tr>
           </tbody>
         </table>
       </div>
-      <p>The seas include drawing; the wakes are simulation only. Slope captured is how much of the roughness measured on the open sea the waves themselves carry. The shading supplies the rest, which comes from ripples a few centimetres long. On WebGPU, simulating the sea took 0.24 instead of 0.31 at grid 256, and 1.1 instead of 2.7 at grid 512.</p>
+      <p>The seas include drawing; the wakes are simulation only. Slope captured is how much of the roughness measured on the open sea the waves themselves carry. The shading supplies the rest, which comes from ripples a few centimetres long. Foam adds about 0.1 on the first and 0.4 to 1.3 on the second. On WebGPU, simulating the sea on the RTX took 0.28 instead of 0.76 at grid 256, and 1.4 instead of 3.8 at grid 512, though that version is simpler: deep water only, without the new foam.</p>
+      <p>Breaking crests, spray and the bow wave add about 1 on the built-in chip in an ordinary sea. In the worst storm tested, with spray close to the camera, drawing there rises from about 13 to 18.</p>
       <p>The combined sea starts at full detail and steps down by itself if a device cannot keep up.</p>
 
       <h2>How true it is</h2>
       <ul>
+        <li>Wind waves grow with the stretch of open water and then level off, as real ones do: wind of 11 m/s raises 1.2 m over 30 km, 2.0 m over 100 km and never more than 2.7 m. Over long stretches the heights are within 8% of a growth curve used in the Netherlands. Over a few kilometres published curves disagree, and ours is up to a third lower than that one.</li>
         <li>Wave heights match an exact sum of the same waves to within 2 mm.</li>
-        <li>Waves following the boat are 5.7, 10.3 and 16.1 m long at 3, 4 and 5 m/s. Theory gives 5.8, 10.3 and 16.0.</li>
-        <li>97% of the wake stays within 21.5° of the boat's track; theory puts the edge at 19.5°. With the ordinary wave equation, at least 90% falls outside.</li>
-        <li>A boat's idea of the water height is within 2 cm of the exact answer for waves over 6 m long.</li>
-        <li>Foam covers 8.6% of the sea at 16 m/s of wind, against 7.7% measured on real seas. In light wind there is too much: 1.1% against 0.5% at 9 m/s.</li>
+        <li>Waves following the boat are 5.75, 10.25 and 16.05 m long at 3, 4 and 5 m/s. Theory gives 5.76, 10.25 and 16.01.</li>
+        <li>At least 97% of the wake stays within 21.5° of the boat's track; theory puts the edge at 19.5°. With the ordinary wave equation, nearly all of it falls outside.</li>
+        <li>In flat water the bow wave rises 0.15, 0.41, 0.76, 1.29 and 1.64 m at 2, 3, 4, 5.5 and 7 m/s. A formula fitted to towing-tank tests gives 0.20, 0.46, 0.81, 1.27 and 1.61. It was made for plain wedges, so our curved bow is treated as the nearest wedge. The top of our wave sits further back than in the tests: 1.1 m behind the stem at 4 m/s instead of 0.7, and more at higher speeds.</li>
+        <li>A boat's idea of the water height is usually within 3 cm of the exact answer for waves over 6 m long, and was 9 cm out at worst in a gale. It ignores shorter waves.</li>
+        <li>Seen from straight above, foam covers 1.4% of the sea at 12 m/s of wind, 2.8% at 16 and 6.2% at 20. Photographs of the open Atlantic gave 1.3%, 2.8% and 5.1%.</li>
+        <li>Most crests pass without breaking: 13% to 17% of them break in winds of 12 to 20 m/s. Observers in the open sea counted 10% to 16%.</li>
+        <li>Spray leaves breaking crests at the speed of the wave under it, about 8 m/s in an 18 m/s wind, and doubling the number of steps a second does not change how much water breaks. How much spray there is was chosen by eye, not from measurements.</li>
+        <li>Waves feel the bottom correctly: in the ripple simulation, their speed is within about 1% of theory in 1 m, 2.5 m and deep water. Behind a boat at 4 m/s in water 2.5 m deep, the waves are 11.80 m long against 11.78 in theory.</li>
+        <li>Changing wind, depth or gravity never makes the sea jump. In tests no point moved more than 11 cm between two frames, against 4 cm when nothing changes.</li>
+        <li>Left alone in flat water, the 7 tonne boat settles exactly on its design waterline. It bobs every 1.9 seconds and rolls every 3.7. Under way it runs level at 3 m/s and its bow lifts by about 4° at 5.5 m/s, and after it stops its ripples die away.</li>
       </ul>
 
       <h2>What it cannot do yet</h2>
       <ul>
-        <li>Waves cannot curl over and break. The surface is a sheet that folds; it has no inside.</li>
-        <li>Waves do not yet change near a shore, or bounce off a harbour wall.</li>
+        <li>Crests lean, spill and throw water, but do not close over a hollow tube. The surface is a sheet; it has no inside.</li>
+        <li>Depth is the same everywhere. Waves do not yet meet a shore, or bounce off a harbour wall.</li>
+        <li>Breaking crests and spray are for the eye only. They do not push the boat, wet its deck or bounce off it.</li>
+        <li>How much water the bow wave carries is a guess. Its height follows measurements, but its thickness does not.</li>
+        <li>Currents, and waves steepening against a tide, are left out.</li>
+        <li>Above 23 m/s of wind the amount of foam is a cautious guess, because nobody in the study it follows measured beyond that.</li>
         <li>Particle fluids, which can pour and fill, were ruled out for open sea from published figures of 30,000 to 100,000 particles in real time. They were not tested here.</li>
         <li>It has not been measured on a real laptop or phone.</li>
       </ul>
@@ -104,8 +133,12 @@
       <h2>Sources</h2>
       <ul>
         <li><a href="https://cdn.shopify.com/s/files/1/0134/1131/9867/files/EmpiricalDirectionalWaveSpectra_DigiPro2015_Jun20_2015_Optimized.pdf">Horvath, Empirical directional wave spectra, 2015</a> The mix of waves in a real sea.</li>
+        <li><a href="https://geo.libretexts.org/Bookshelves/Oceanography/Introduction_to_Physical_Oceanography_(Stewart)/16%3A_Ocean_Waves/16.4%3A_Ocean-Wave_Spectra">Stewart, ocean wave spectra</a> Growing seas, and seas that can grow no further.</li>
+        <li><a href="https://en.wikipedia.org/wiki/Wind_wave_model">Wind wave model</a> The growth curve of Groen and Dorrestein.</li>
         <li><a href="https://oceanopticsbook.info/view/surfaces/cox-munk-sea-surface-slope-statistics">Cox and Munk, sea surface slopes</a> Measured roughness.</li>
-        <li><a href="https://oceanopticsbook.info/view/atmospheric-correction/level-2/whitecaps">Stramska and Petelski, whitecaps</a> Measured foam.</li>
+        <li><a href="https://doi.org/10.1029/2008GL036165">Callaghan and others, whitecaps and wind, 2008</a> Measured foam.</li>
+        <li><a href="https://scilit.com/publications/47495ba3a03f0e97bb85c0d50096889e">Statistics of breaking waves observed as whitecaps in the open sea</a> How many waves break.</li>
+        <li><a href="https://actesjh.ec-nantes.fr/images/12JH/Annexe/noblesse_jh12.pdf">Noblesse, Delhommeau and Yang, ship bow waves</a> How high water climbs a bow.</li>
         <li><a href="https://jtessen.people.clemson.edu/students/goswami_thesis.pdf">Goswami, interactive water after Tessendorf's eWave</a> True-speed ripples and wakes.</li>
         <li><a href="https://history.siggraph.org/wp-content/uploads/2022/09/2018-Talks-Ang_The-Technical-Art-of-Sea-of-Thieves.pdf">The technical art of Sea of Thieves, 2018</a> The same base technique in a finished game.</li>
         <li><a href="https://arxiv.org/abs/2511.02852v1">Hybrid spectral sea with local waves, 2025</a> Recent support for combining the two.</li>

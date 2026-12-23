@@ -84,13 +84,13 @@ async function run(): Promise<Result[]> {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null)
       gl.viewport(0, 0, 1920, 1080)
       gl.clear(gl.DEPTH_BUFFER_BIT)
-      water.draw(sea, view, REFERENCE.wind, 1, null)
+      water.draw(sea, view, { wind: REFERENCE.wind, windAngle: REFERENCE.windAngle, sharp: 1, foam: 1 }, null)
       water.drawSky(view)
     })
     say({ name, simulate, draw, slope: sea.resolvedSlope, memory: sea.memory })
     sea.dispose()
   }
-  const hull = { x: 0, z: 0, dx: 1, dz: 0, length: 7.5, beam: 2.6, draught: 0.36, speed: 5, slam: 0 }
+  const hull = { x: 0, z: 0, dx: 1, dz: 0, length: 7.5, beam: 2.6, speed: 5, slam: 0 }
   for (const [name, kind, N] of [['Wake, wave equation, 512 grid', 'simple', 512], ['Wake, true physics, 256 grid', 'real', 256], ['Wake, true physics, 512 grid', 'real', 512]] as const) {
     status.textContent = `Timing ${name}`
     await rest()

@@ -7,37 +7,52 @@ import { createFft } from './fft.ts'
 import type { Context } from './gl.ts'
 import { FULLSCREEN, bindTexture, createProgram, createTexture } from './gl.ts'
 import type { Band, SeaState } from './spectrum.ts'
-import { bands, createSpectrum, initialAmplitudes, moments } from './spectrum.ts'
+import { bands, DEEP, moments } from './spectrum.ts'
 import type { Surface } from './surface.ts'
 import { createCpuSea } from './cpu-sea.ts'
+import type { Gathering } from './waves.ts'
+import { createWaves, mixAt } from './waves.ts'
 
 const move = (count: number) => /* glsl */ `
-uniform sampler2D uStart;
+uniform sampler2D uFrom;
+uniform sampler2D uTo;
+uniform float uMix;
+uniform vec4 uWorld;  // gravity and depth (0 for deep) before the latest change, then after
 uniform int uN;
 uniform float uTime;
 uniform float uSizes[${count}];
 layout(location = 0) out vec4 one;
 layout(location = 1) out vec4 two;
 
+float feel(float k, float depth) {
+  return depth > 0.0 ? max(tanh(min(k * depth, 10.0)), 0.05) : 1.0;
+}
+
+// h = h0(k) e^(-iwt) + conj(h0(-k)) e^(iwt)
+vec2 waveAt(vec4 start, float k, float gravity, float bottom) {
+  float turn = sqrt((gravity * k + 7.4e-5 * k * k * k) * bottom) * uTime;
+  float c = cos(turn);
+  float s = sin(turn);
+  return vec2(start.x * c + start.y * s + start.z * c - start.w * s,
+              start.y * c - start.x * s + start.w * c + start.z * s);
+}
+
 void main() {
   ivec2 here = ivec2(gl_FragCoord.xy);
   int grid = here.x / uN;
   ivec2 n = ivec2(here.x - grid * uN, here.y);
-  vec4 start = texelFetch(uStart, here, 0);
   vec2 k = vec2(n - uN * ivec2(greaterThanEqual(n, ivec2(uN / 2)))) * 6.28318530718 / uSizes[grid];
   float len = max(length(k), 1e-6);
-  float turn = sqrt(9.81 * len + 7.4e-5 * len * len * len) * uTime;
-  float c = cos(turn);
-  float s = sin(turn);
-  // h = h0(k) e^(-iwt) + conj(h0(-k)) e^(iwt)
-  vec2 h = vec2(start.x * c + start.y * s + start.z * c - start.w * s,
-                start.y * c - start.x * s + start.w * c + start.z * s);
+  // Near the bottom, orbits flatten: waves slow down and water moves further sideways than up.
+  vec2 bottom = vec2(feel(len, uWorld.y), feel(len, uWorld.w));
+  vec2 h = mix(waveAt(texelFetch(uFrom, here, 0), len, uWorld.x, bottom.x), waveAt(texelFetch(uTo, here, 0), len, uWorld.z, bottom.y), uMix);
   vec2 ih = vec2(-h.y, h.x);
-  vec2 u = k / len;
+  vec2 u = k / len * mix(1.0 / bottom.x, 1.0 / bottom.y, uMix);
   // Each pair of real fields shares one complex transform: first + i second.
   vec2 sideX = ih * u.x;
   vec2 sideZ = ih * u.y;
-  one = vec4(sideX.x - sideZ.y, sideX.y + sideZ.x, h);
+  vec2 shear = -h * k.x * u.y;
+  one = vec4(sideX.x - sideZ.y, sideX.y + sideZ.x, h.x - shear.y, h.y + shear.x);
   vec2 slopeX = ih * k.x;
   vec2 slopeZ = ih * k.y;
   vec2 squeezeX = -h * k.x * u.x;
@@ -54,7 +69,7 @@ uniform int uGrid;
 uniform float uFade;
 layout(location = 0) out vec4 place;   // sideways x, height, sideways z, slope squared
 layout(location = 1) out vec4 change;  // slope x, slope z, squeeze x, squeeze z
-layout(location = 2) out vec4 foam;    // recent squeeze and its square
+layout(location = 2) out vec4 foam;    // recent squeeze, its square, shear
 
 void main() {
   ivec2 here = ivec2(gl_FragCoord.xy);
@@ -64,7 +79,7 @@ void main() {
   change = b;
   // Water squeezed together at a crest breaks; the foam it leaves fades over a few seconds.
   float now = max(-(b.z + b.w), texelFetch(uFoamBefore, ivec3(here, uGrid), 0).x * uFade);
-  foam = vec4(now, now * now, 0.0, 1.0);
+  foam = vec4(now, now * now, a.w, 1.0);
 }`
 
 /** How the water shader reads this sea. */
@@ -89,6 +104,7 @@ vec3 surfacePlace(vec2 p, float spacing) {
 void surfaceShape(vec2 p, out vec2 slope, out float lost, out vec2 squeeze) {
   vec4 total = vec4(0.0);
   lost = 0.0;
+  float shear = 0.0;
   squeeze = vec2(0.0);
   for (int i = 0; i < ${count}; i++) {
     vec3 at = vec3(p / uSizes[i] + 0.5 / uGridN, float(i));
@@ -96,10 +112,33 @@ void surfaceShape(vec2 p, out vec2 slope, out float lost, out vec2 squeeze) {
     total += c;
     // Waves smaller than a pixel blur away; what is lost comes back as roughness.
     lost += max(0.0, texture(uPlace, at).w - dot(c.xy, c.xy));
-    vec2 f = texture(uFoam, at).xy;
+    vec3 f = texture(uFoam, at).xyz;
+    shear += f.z;
     squeeze += vec2(f.x, max(0.0, f.y - f.x * f.x));
   }
-  slope = total.xy / max(vec2(0.25), 1.0 + uSharp * total.zw);
+  // The surface is stretched and squeezed sideways, so its true slope needs the whole deformation.
+  vec2 s = 1.0 + uSharp * total.zw;
+  shear *= uSharp;
+  float area = max(s.x * s.y - shear * shear, 0.15);
+  slope = vec2(total.x * s.y - total.y * shear, total.y * s.x - total.x * shear) / area;
+  slope *= min(1.0, 1.6 / max(length(slope), 1e-4));
+}
+
+/** Sideways stretch along x, along z, and shear. */
+vec3 surfaceBend(vec2 p, float cell) {
+  vec3 sum = vec3(0.0);
+  for (int i = 0; i < ${count}; i++) {
+    vec3 at = vec3(p / uSizes[i] + 0.5 / uGridN, float(i));
+    float lod = log2(max(1.0, cell * uGridN / uSizes[i]));
+    sum += vec3(textureLod(uChange, at, lod).zw, textureLod(uFoam, at, lod).z);
+  }
+  return sum * uSharp;
+}
+
+float surfaceHeld(vec2 p, float cell) {
+  float sum = 0.0;
+  for (int i = 0; i < ${count}; i++) sum += textureLod(uFoam, vec3(p / uSizes[i] + 0.5 / uGridN, float(i)), log2(max(1.0, cell * uGridN / uSizes[i]))).x;
+  return sum;
 }
 
 /** Average and variance of the squeeze over the whole sea. */
@@ -136,22 +175,24 @@ export function createOcean(context: Context, state: SeaState, options: OceanOpt
   const mover = createProgram(gl, FULLSCREEN, move(count))
   const gatherer = createProgram(gl, FULLSCREEN, GATHER)
 
-  let start: WebGLTexture | null = null
+  const waves = createWaves(state, bandList, N)
+  const cpu = createCpuSea(waves)
+  let current = state
+  let gathering: Gathering | null = null
+  let starts: WebGLTexture[] = []
+  let shown = -1
   let sea = { slope: 0, height: 0 }
-  let cpu: ReturnType<typeof createCpuSea>
-  function setState(next: SeaState) {
-    const spectrum = createSpectrum(next)
-    const amplitudes = bandList.map((band, i) => initialAmplitudes(spectrum, band, i, N))
-    const atlas = new Float32Array(N * count * N * 4)
-    amplitudes.forEach((a, g) => {
-      for (let row = 0; row < N; row++) atlas.set(a.subarray(row * N * 4, (row + 1) * N * 4), (row * N * count + g * N) * 4)
+  let now = 0
+  function upload() {
+    if (!starts.length) starts = [0, 1].map(() => createTexture(gl, N * count, N, gl.RGBA32F))
+    ;[waves.from, waves.to].forEach((arrays, which) => {
+      gl.bindTexture(gl.TEXTURE_2D, starts[which])
+      arrays.forEach((a, band) => gl.texSubImage2D(gl.TEXTURE_2D, 0, band * N, 0, N, N, gl.RGBA, gl.FLOAT, a))
     })
-    if (start) gl.deleteTexture(start)
-    start = createTexture(gl, N * count, N, gl.RGBA32F, atlas)
-    sea = moments(spectrum, 0.002, bandList[count - 1].to)
-    cpu = createCpuSea(amplitudes, bandList, N)
+    shown = waves.version
+    sea = moments(waves.spectrum, 0.002, bandList[count - 1].to)
   }
-  setState(state)
+  upload()
 
   const layers = (format: number) => {
     const texture = gl.createTexture()
@@ -163,7 +204,7 @@ export function createOcean(context: Context, state: SeaState, options: OceanOpt
   }
   const place = layers(gl.RGBA16F)
   const change = layers(gl.RGBA16F)
-  const foam = [layers(gl.RG16F), layers(gl.RG16F)]
+  const foam = [layers(gl.RGBA16F), layers(gl.RGBA16F)]
   const frames = foam.map((f) =>
     bandList.map((_, layer) => {
       const frame = gl.createFramebuffer()
@@ -185,22 +226,42 @@ export function createOcean(context: Context, state: SeaState, options: OceanOpt
     get waveHeight() {
       return sea.height
     },
-    setState,
+    foams: true,
+    setState(next) {
+      current = next
+      waves.change(next, now, 0.7, gathering)
+    },
+    send(x, z, t, height) {
+      gathering = { x, z, t, height }
+      waves.change(current, now, 2.5, gathering)
+    },
     height: (x, z, t) => cpu.height(x, z, t),
+    rest: (x, z, t) => cpu.rest(x, z, t),
     /** Bytes: working grids, results with their smaller copies, starting amplitudes. */
-    memory: N * N * count * ((precise ? 16 : 8) * 4 + (8 + 8 + 4 + 4) * (4 / 3) + 16),
+    memory: N * N * count * ((precise ? 16 : 8) * 4 + (8 + 8 + 8 + 8) * (4 / 3) + 32),
     detail: `${N} x ${N} x ${count}, ${fft.passes + 2} passes`,
     step(t, dt) {
+      now = t
+      if (gathering && t > gathering.t + 25) {
+        gathering = null
+        waves.change(current, now, 4)
+      }
+      waves.tidy(t)
+      if (shown !== waves.version) upload()
       cpu.prepare(t)
       gl.disable(gl.DEPTH_TEST)
       gl.disable(gl.BLEND)
       gl.bindFramebuffer(gl.FRAMEBUFFER, fft.targets[0].frame)
       gl.viewport(0, 0, N * count, N)
       mover.use()
-      bindTexture(gl, 0, start!)
-      gl.uniform1i(mover.at('uStart'), 0)
+      starts.forEach((s, i) => bindTexture(gl, i, s))
+      gl.uniform1i(mover.at('uFrom'), 0)
+      gl.uniform1i(mover.at('uTo'), 1)
+      gl.uniform1f(mover.at('uMix'), mixAt(waves, t))
+      const world = ({ gravity, depth }: SeaState): [number, number] => [gravity, depth >= DEEP ? 0 : depth]
+      gl.uniform4f(mover.at('uWorld'), ...world(waves.previous.state), ...world(waves.spectrum.state))
       gl.uniform1i(mover.at('uN'), N)
-      gl.uniform1f(mover.at('uTime'), t)
+      gl.uniform1f(mover.at('uTime'), t - waves.base)
       gl.uniform1fv(mover.at('uSizes'), sizes)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
       const result = fft.run('inverse')
@@ -246,7 +307,7 @@ export function createOcean(context: Context, state: SeaState, options: OceanOpt
       fft.dispose()
       mover.dispose()
       gatherer.dispose()
-      gl.deleteTexture(start)
+      starts.forEach((s) => gl.deleteTexture(s))
       ;[place, change, ...foam].forEach((t) => gl.deleteTexture(t))
       frames.flat().forEach((f) => gl.deleteFramebuffer(f))
     },

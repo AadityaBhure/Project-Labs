@@ -1,20 +1,14 @@
-/* A small decked boat: it floats on the real water height, and arrow keys or WASD steer it. */
+/* A small decked boat that arrow keys or WASD steer. How it floats is in buoyancy.ts. */
 
+import type { Column } from './buoyancy.ts'
+import { createFloating } from './buoyancy.ts'
 import type { Context } from './gl.ts'
 import { createProgram } from './gl.ts'
+import { BEAM, deck, deckHalf, half, keel, LENGTH, STATIONS } from './hull.ts'
 import { SKY } from './light.ts'
 import type { Surface } from './surface.ts'
 import type { Hull } from './wake.ts'
-import type { View } from './water.ts'
-
-const LENGTH = 7.5
-const BEAM = 2.6
-const DRAUGHT = 0.55
-
-/** Half width and heights of the hull at s, from -1 (stern) to 1 (bow). */
-const half = (s: number) => (BEAM / 2) * (s > -0.2 ? Math.sqrt(Math.max(0, 1 - ((s + 0.2) / 1.2) ** 2.6)) : 1 - 0.18 * ((-0.2 - s) / 0.8) ** 2)
-const deck = (s: number) => 0.62 + 0.42 * Math.max(0, s) ** 2
-const keel = (s: number) => -DRAUGHT + (DRAUGHT + 0.25) * Math.max(0, (s - 0.45) / 0.55) ** 2
+import type { Pose, View } from './water.ts'
 
 type Point = [number, number, number]
 
@@ -35,13 +29,13 @@ function buildMesh(): Float32Array {
   const red: Point = [0.34, 0.075, 0.05]
   const white: Point = [0.62, 0.6, 0.55]
   const wood: Point = [0.3, 0.2, 0.12]
-  const steps = 22
+  const steps = 48
   const at = (i: number) => -1 + (2 * i) / steps
   // x sideways, y up, -z towards the bow
   const ring = (s: number): Point[] => {
     const z = (-s * LENGTH) / 2
     const w = half(s)
-    return [[0, keel(s), z], [w * 0.62, keel(s) * 0.8 + 0.05, z], [w * 0.93, 0.05, z], [w, 0.22, z], [w * 1.04, deck(s), z]]
+    return [[0, keel(s), z], [w * 0.62, keel(s) * 0.8 + 0.05, z], [w * 0.93, 0.05, z], [w, 0.22, z], [deckHalf(s), deck(s), z]]
   }
   for (let i = 0; i < steps; i++) {
     const a = ring(at(i))
@@ -75,15 +69,37 @@ function buildMesh(): Float32Array {
   return new Float32Array(out)
 }
 
+/** The hull as columns for buoyancy, matching the drawn shape. */
+function buildColumns(): Column[] {
+  const stations = STATIONS
+  const step = LENGTH / stations
+  return Array.from({ length: stations }, (_, i) => -1 + (2 * (i + 0.5)) / stations).flatMap((s) =>
+    [-1, 0, 1].map((side) => ({
+      right: side * half(s) * 0.62,
+      forward: (s * LENGTH) / 2,
+      // Shallower towards the sides, where the bottom curves up.
+      bottom: keel(s) * (side ? 0.72 : 0.95),
+      top: deck(s),
+      area: (step * 2 * half(s)) / 3,
+    })),
+  )
+}
+
+export const HULL = { columns: buildColumns(), length: LENGTH, beam: BEAM, topSpeed: 8, weightAt: 0.15 }
+
 export interface Boat {
   hull: Hull
+  /** Where the boat is and how it is turned, for the water to be lit around it. */
+  pose: Pose
   heading: number
   /** World height of the middle. */
   y: number
   pitch: number
   roll: number
   auto: boolean
-  update(surface: Surface, t: number, dt: number): void
+  /** Speed the boat keeps when nobody steers. */
+  cruise: number
+  update(surface: Surface, t: number, dt: number, gravity?: number): void
   /** World position of a point on the boat: right, up, forward. */
   place(right: number, up: number, forward: number): [number, number, number]
   /** Speed at which the bow is meeting the water, m/s. */
@@ -137,58 +153,47 @@ void main() {
 
   const keys = new Set<string>()
   const known: Record<string, string> = { ArrowUp: 'w', ArrowDown: 's', ArrowLeft: 'a', ArrowRight: 'd', w: 'w', a: 'a', s: 's', d: 'd' }
-  const hull: Hull = { x: 0, z: 0, dx: 0, dz: -1, length: LENGTH, beam: BEAM, draught: 0.36, speed: options.speed, slam: 0 }
-  let turning = 0
-  let rise = 0
-  let pitchRate = 0
-  let rollRate = 0
-  let started = false
-  let turn = new Float32Array(9)
+  const hull: Hull & Required<Pick<Hull, 'depths' | 'points' | 'own'>> = {
+    x: 0, z: 0, dx: 0, dz: -1, length: LENGTH, beam: BEAM, speed: options.speed, slam: 0,
+    depths: new Float32Array(STATIONS), points: new Float32Array(HULL.columns.length * 2), own: new Float32Array(HULL.columns.length),
+  }
+  let floating: ReturnType<typeof createFloating> | null = null
+  let turn = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1])
 
   const boat: Boat = {
-    hull, heading: 0, y: 0, pitch: 0, roll: 0, auto: true, impact: 0,
+    hull,
+    get pose() {
+      return { at: [hull.x, boat.y, hull.z] as [number, number, number], turn }
+    },
+    heading: 0, y: 0, pitch: 0, roll: 0, auto: true, impact: 0, cruise: options.speed,
     place(right, up, forward) {
       const p = [right, up, -forward]
       return [0, 1, 2].map((r) => turn[r] * p[0] + turn[r + 3] * p[1] + turn[r + 6] * p[2] + [hull.x, boat.y, hull.z][r]) as [number, number, number]
     },
-    update(surface, t, dt) {
-      const ahead = keys.has('w') ? 7 : keys.has('s') ? -1.5 : boat.auto ? options.speed : 0
-      const side = keys.has('a') ? 0.38 : keys.has('d') ? -0.38 : boat.auto ? 0.045 : 0
-      const eased = (rate: number) => 1 - Math.exp(-dt * rate)
-      hull.speed += (ahead - hull.speed) * eased(0.6)
-      turning += (side * Math.min(1, Math.abs(hull.speed) / 3) - turning) * eased(1.5)
-      boat.heading += turning * dt
-      hull.dx = -Math.sin(boat.heading)
-      hull.dz = -Math.cos(boat.heading)
-      hull.x += hull.dx * hull.speed * dt
-      hull.z += hull.dz * hull.speed * dt
-
-      // Water height at eight points under the hull gives its push and its tilt.
-      const at = (along: number, across: number) =>
-        surface.height(hull.x + hull.dx * along - hull.dz * across, hull.z + hull.dz * along + hull.dx * across, t)
-      const bow = (at(2.9, 0.4) + at(2.9, -0.4)) / 2
-      const stern = (at(-3, 0.8) + at(-3, -0.8)) / 2
-      const right = (at(1, 1.1) + at(-1.5, 1.1)) / 2
-      const left = (at(1, -1.1) + at(-1.5, -1.1)) / 2
-      const level = (bow + stern + right + left) / 4 - 0.14
-      const wantPitch = Math.atan((bow - stern) / 5.9) + Math.min(0.06, hull.speed * 0.007)
-      // Leans into the turn a little.
-      const wantRoll = Math.atan((left - right) / 2.2) * 0.75 + turning * hull.speed * 0.05
-      if (!started) {
-        boat.y = level
-        boat.pitch = wantPitch
-        started = true
+    update(surface, t, dt, gravity) {
+      if (!floating) {
+        floating = createFloating(HULL, { x: hull.x, z: hull.z, heading: boat.heading })
+        floating.body.y = surface.height(hull.x, hull.z, t)
+        floating.body.vx = -Math.sin(boat.heading) * boat.cruise
+        floating.body.vz = -Math.cos(boat.heading) * boat.cruise
       }
       const bowBefore = boat.place(0, -0.1, LENGTH / 2 - 0.5)[1]
-      for (let i = 0; i < 4; i++) {
-        const h = dt / 4
-        rise += ((level - boat.y) * 19 - rise * 4.2) * h
-        boat.y += rise * h
-        pitchRate += ((wantPitch - boat.pitch) * 14 - pitchRate * 3.6) * h
-        boat.pitch += pitchRate * h
-        rollRate += ((wantRoll - boat.roll) * 10 - rollRate * 2.4) * h
-        boat.roll += rollRate * h
-      }
+      const { body } = floating
+      const hold = Math.min(1, Math.max(-0.5, (boat.cruise - body.speed) * 0.5 + (boat.cruise / HULL.topSpeed) ** 2))
+      const throttle = keys.has('w') ? 1 : keys.has('s') ? -0.5 : boat.auto ? hold : 0
+      const steer = keys.has('a') ? 0.42 : keys.has('d') ? -0.42 : boat.auto ? 0.045 : 0
+      floating.step((x, z, when) => surface.height(x, z, when), t, dt, { throttle, steer }, gravity, hull.own)
+      Object.assign(boat, { heading: body.heading, y: body.y, pitch: body.pitch, roll: body.roll })
+      hull.x = body.x
+      hull.z = body.z
+      hull.speed = body.speed
+      hull.dx = -Math.sin(body.heading)
+      hull.dz = -Math.cos(body.heading)
+      hull.depths.set(floating.depths)
+      HULL.columns.forEach((c, i) => {
+        hull.points[i * 2] = hull.x + hull.dx * c.forward - hull.dz * c.right
+        hull.points[i * 2 + 1] = hull.z + hull.dz * c.forward + hull.dx * c.right
+      })
 
       const [cy, sy, cp, sp, cr, sr] = [Math.cos(boat.heading), Math.sin(boat.heading), Math.cos(boat.pitch), Math.sin(boat.pitch), Math.cos(boat.roll), Math.sin(boat.roll)]
       // Columns of turn-heading x lift-bow x lean-right.

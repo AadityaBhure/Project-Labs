@@ -1,13 +1,18 @@
 /* The page around a test: canvas, camera, sliders and measurements. */
 
 import type { Boat } from './boat.ts'
+import type { Roll } from './breakers.ts'
+import { createBreakers } from './breakers.ts'
+import type { FoamField } from './foam.ts'
+import { createFoam } from './foam.ts'
 import type { Context } from './gl.ts'
 import { createContext, createTimer } from './gl.ts'
+import type { Option, Settings } from './options.ts'
+import { DEFAULTS, fromLink, GROUPS, position, PRESETS, toLink, valueAt } from './options.ts'
 import type { SeaState } from './spectrum.ts'
-import { REFERENCE } from './spectrum.ts'
 import type { Surface } from './surface.ts'
 import type { Patch, View } from './water.ts'
-import { createWater, lookFrom } from './water.ts'
+import { createWater, foamCover, lookFrom } from './water.ts'
 import './viewer.css'
 
 export interface Slider {
@@ -21,7 +26,9 @@ export interface Slider {
 }
 
 export interface Scene {
-  /** For automated checks only. */
+  /** Where this scene's subject will be in so many seconds. */
+  ahead?(seconds: number): [number, number]
+  /** The boat, if there is one, so the water can be lit around it. */
   boat?: Boat
   surface: Surface
   /** Extra controls for this test. */
@@ -33,8 +40,6 @@ export interface Scene {
   draw?(view: View, t: number, dt: number): void
   /** Spray and other see-through things, drawn last. */
   after?(view: View, t: number): void
-  /** Wind over the water, if not the slider's. */
-  wind?(): number
   /** Makes the simulation cheaper when the device cannot keep up; false once nothing is left to cut. */
   lighten?(): boolean
   /** Starting tilt of the camera. */
@@ -48,7 +53,7 @@ export interface Scene {
 
 export const phone = window.matchMedia('(pointer: coarse)').matches
 
-export function show(title: string, build: (context: Context) => Scene): void {
+export function show(title: string, build: (context: Context, state: Settings) => Scene, start: Partial<Settings> = {}): void {
   document.body.innerHTML = `
     <canvas aria-label="${title}: a moving sea. Drag to look around."></canvas>
     <nav><a href="/fluid-dynamics/sea/">Sea tests</a></nav>
@@ -63,33 +68,124 @@ export function show(title: string, build: (context: Context) => Scene): void {
   const { gl } = context
   const form = document.querySelector('form')!
   const reading = document.querySelector('.reading')!
-  const state = { ...REFERENCE }
-  const scene = build(context)
+  const begin: Settings = { ...DEFAULTS, ...start }
+  let state = fromLink(location.hash.slice(1), begin)
+  const scene = build(context, state)
   const water = createWater(context, phone ? 'low' : 'high')
   const timer = createTimer(gl)
-  let sharp = 1
+  let foam: ReturnType<typeof createFoam> | null = null
+  let foamDetail = phone ? 512 : 1024
+  let breakers: ReturnType<typeof createBreakers> | null = null
   let eyeHeight = 3
+  /** Where the viewer stands; only checks move it. */
+  const stand = [0, 0]
   let yaw = 0
   let pitch = scene.tilt ?? -0.06
 
-  function addSlider(s: Slider) {
+  function slider(parent: HTMLElement, name: string, min: number, max: number, step: number) {
     const label = document.createElement('label')
-    label.innerHTML = `<span></span><output></output><input type="range">`
-    const [name, value, input] = [...label.children] as [HTMLElement, HTMLElement, HTMLInputElement]
-    name.textContent = s.label
+    label.innerHTML = '<span></span><output></output><input type="range">'
+    const [text, value, input] = [...label.children] as [HTMLElement, HTMLElement, HTMLInputElement]
+    text.textContent = name
+    Object.assign(input, { min: String(min), max: String(max), step: String(step) })
+    parent.append(label)
+    return { value, input }
+  }
+
+  function addSlider(s: Slider) {
+    const { value, input } = slider(form, s.label, s.min, s.max, s.step)
+    input.value = String(s.value)
     const write = () => (value.textContent = `${input.value}${s.unit ? ` ${s.unit}` : ''}`)
-    Object.assign(input, { min: String(s.min), max: String(s.max), step: String(s.step), value: String(s.value) })
     write()
     input.addEventListener('input', write)
-    // Rebuilding the sea takes a moment, so wait until the slider is let go.
+    // Rebuilding a simulation takes a moment, so wait until the slider is let go.
     input.addEventListener('change', () => s.change(Number(input.value)))
-    form.append(label)
   }
-  const restate = () => (scene.setState ?? ((s: SeaState) => scene.surface.setState(s)))({ ...state })
-  addSlider({ label: 'Wind', min: 3, max: 20, step: 1, value: state.wind, unit: 'm/s', change: (v) => { state.wind = v; restate() } })
-  addSlider({ label: 'Swell', min: 0, max: 6, step: 0.5, value: state.swellHeight, unit: 'm', change: (v) => { state.swellHeight = Math.max(0.001, v); restate() } })
+
+  let due = 0
+  /** Passes the settings on, at most a few times a second while a slider moves. */
+  function apply() {
+    if (due) return
+    due = window.setTimeout(() => {
+      due = 0
+      ;(scene.setState ?? ((s: SeaState) => scene.surface.setState(s)))({ ...state })
+      foam?.unsettle()
+      breakers?.unsettle()
+      const link = toLink(state, begin)
+      history.replaceState(null, '', link ? `#${link}` : location.pathname)
+    }, 90)
+  }
+
+  const picker = document.createElement('label')
+  picker.innerHTML = '<span>Ready-made sea</span><select></select>'
+  const select = picker.querySelector('select')!
+  const own = start.wind === undefined ? [] : [{ name: 'This test', sea: start }]
+  for (const preset of [...own, ...PRESETS]) select.add(new window.Option(preset.name))
+  const custom = new window.Option('Your own')
+  custom.hidden = true
+  select.add(custom)
+  form.append(picker)
+  const controls: { option: Option; write(): void }[] = []
+  select.addEventListener('change', () => {
+    const preset = [...own, ...PRESETS][select.selectedIndex]
+    if (!preset) return
+    state = { ...DEFAULTS, ...preset.sea }
+    controls.forEach((c) => c.write())
+    apply()
+  })
+  for (const group of GROUPS) {
+    const box = document.createElement('details')
+    box.open = group.open === true && !phone
+    box.innerHTML = '<summary></summary>'
+    box.firstElementChild!.textContent = group.name
+    for (const option of group.options) {
+      const { value, input } = slider(box, option.label, option.min, option.max, option.step)
+      const write = () => {
+        input.value = String(position(option, state))
+        value.textContent = option.show(state[option.key])
+        input.setAttribute('aria-valuetext', option.show(state[option.key]))
+      }
+      write()
+      controls.push({ option, write })
+      input.addEventListener('input', () => {
+        state = { ...state, [option.key]: valueAt(option, Number(input.value)) }
+        value.textContent = option.show(state[option.key])
+        input.setAttribute('aria-valuetext', option.show(state[option.key]))
+        custom.selected = true
+        apply()
+      })
+    }
+    form.append(box)
+  }
+  if (toLink(state, begin)) custom.selected = true
+
+  const buttons = document.createElement('div')
+  buttons.className = 'buttons'
+  const button = (name: string, act: (b: HTMLButtonElement) => void) => {
+    const b = document.createElement('button')
+    b.type = 'button'
+    b.textContent = name
+    b.addEventListener('click', () => act(b))
+    buttons.append(b)
+  }
+  let bigWave = 0
+  if (scene.surface.send) {
+    button('Send a big wave', () => {
+      // Gathers where the camera or boat will be, twice as high as an ordinary crest.
+      const place = scene.ahead?.(12) ?? [view.eye[0] - Math.sin(yaw) * 30, view.eye[2] - Math.cos(yaw) * 30]
+      bigWave = t + 12
+      scene.surface.send!(place[0], place[1], bigWave, Math.max(1.5, scene.surface.waveHeight * 1.15))
+    })
+  }
+  button('Copy link', (b) => {
+    navigator.clipboard.writeText(location.href).then(
+      () => (b.textContent = 'Copied'),
+      () => (b.textContent = 'Copy it from the address bar'),
+    )
+    setTimeout(() => (b.textContent = 'Copy link'), 2000)
+  })
+
   if (!scene.follow) addSlider({ label: 'Eye height', min: 1, max: 60, step: 1, value: eyeHeight, unit: 'm', change: (v) => (eyeHeight = v) })
-  addSlider({ label: 'Crest sharpness', min: 0, max: 1.4, step: 0.1, value: 1, change: (v) => (sharp = v) })
   scene.sliders?.forEach(addSlider)
   scene.toggles?.forEach((t) => {
     const label = document.createElement('label')
@@ -101,6 +197,7 @@ export function show(title: string, build: (context: Context) => Scene): void {
     input.addEventListener('change', () => t.change(input.checked))
     form.append(label)
   })
+  form.append(buttons)
   form.addEventListener('submit', (event) => event.preventDefault())
 
   let finger: { id: number; x: number; y: number; moved: number } | null = null
@@ -148,15 +245,38 @@ export function show(title: string, build: (context: Context) => Scene): void {
   let since = previous
   let triangles = 0
   let smoothEye = 0
+  let field: FoamField | null = null
+  let roll: Roll | null = null
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-  function render(dt: number) {
+  /** The way most breaking waves travel: with the wind, unless swell is much the stronger. */
+  function heading(): [number, number] {
+    const swell = state.swellHeight ** 2
+    const cross = state.crossHeight ** 2
+    const wind = 3 * Math.max(0.05, scene.surface.waveHeight ** 2 - swell - cross)
+    const x = wind * Math.cos(state.windAngle) + swell * Math.cos(state.swellAngle) + cross * Math.cos(state.crossAngle)
+    const z = wind * Math.sin(state.windAngle) + swell * Math.sin(state.swellAngle) + cross * Math.sin(state.crossAngle)
+    const long = Math.hypot(x, z) || 1
+    return [x / long, z / long]
+  }
+
+  /** Violent seas carry water metres sideways, so the mesh is centred on the water that is below the viewer now. */
+  function middle(): [number, number] {
+    const [x, , z] = view.eye
+    const at = scene.surface.rest?.(x, z, t)
+    if (!at) return [x, z]
+    const far = Math.hypot(at[0] - x, at[1] - z)
+    const share = Math.min(1, Math.max(0, (far - 0.5) / 1.5))
+    return [x + (at[0] - x) * share, z + (at[1] - z) * share]
+  }
+
+  function render(dt: number, simulate = true, ready?: Patch | null) {
     const w = Math.round(canvas.clientWidth * ratio)
     const h = Math.round(canvas.clientHeight * ratio)
     if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h })
-    let patch: Patch | null = null
-    timer.measure('sea', () => scene.surface.step(t, dt))
-    if (scene.simulate) timer.measure('extra', () => (patch = scene.simulate!(t, dt)))
+    let patch: Patch | null = ready ?? null
+    if (simulate) timer.measure('sea', () => scene.surface.step(t, dt))
+    if (simulate && scene.simulate) timer.measure('extra', () => (patch = scene.simulate!(t, dt)))
 
     const focus = scene.follow?.(t, dt)
     if (focus) {
@@ -168,9 +288,28 @@ export function show(title: string, build: (context: Context) => Scene): void {
       const y = Math.max(focus.at[1] - Math.sin(pitch) * far, scene.surface.height(x, z, t) + 1.1)
       view = lookFrom([x, y, z], turned, pitch, w, h)
     } else {
-      const level = scene.surface.height(0, 0, t)
+      const level = scene.surface.height(stand[0], stand[1], t)
       smoothEye += (level - smoothEye) * Math.min(1, dt * 3)
-      view = lookFrom([0, Math.max(smoothEye, level - 0.5) + eyeHeight, 0], yaw, pitch, w, h)
+      view = lookFrom([stand[0], Math.max(smoothEye, level - 0.5) + eyeHeight, stand[1]], yaw, pitch, w, h)
+    }
+
+    const look = { wind: state.wind, windAngle: state.windAngle, sharp: state.sharp, foam: state.foam, middle: middle() }
+    field = null
+    roll = null
+    if (scene.surface.foams) {
+      foam ??= createFoam(context!, foamDetail, 0.45)
+      timer.measure('foam', () => (field = foam!.step(scene.surface, dt, [view.eye[0], view.eye[2]], {
+        cover: foamCover(look), life: state.foamLife, sharp: state.sharp,
+        // The top of the sea moves at about 3% of the wind.
+        drift: [Math.cos(state.windAngle) * state.wind * 0.03, Math.sin(state.windAngle) * state.wind * 0.03],
+      })))
+      breakers ??= createBreakers(context!, foamDetail > 512 ? { cells: 512, drops: 224 } : { cells: 256, drops: 112 })
+      timer.measure('breaking', () => (roll = breakers!.step(scene.surface, dt, [view.eye[0], view.eye[2]], {
+        // About a seventh of whitecap cover is water breaking now; the rest is what it leaves behind.
+        cover: foamCover(look) * 0.15,
+        heading: heading(), wind: [Math.cos(state.windAngle) * state.wind, Math.sin(state.windAngle) * state.wind],
+        gravity: state.gravity, sharp: state.sharp, curl: state.curl, spray: state.spray,
+      })))
     }
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
@@ -178,9 +317,10 @@ export function show(title: string, build: (context: Context) => Scene): void {
     gl.clear(gl.DEPTH_BUFFER_BIT)
     timer.measure('drawing', () => {
       scene.draw?.(view, t, dt)
-      triangles = water.draw(scene.surface, view, scene.wind?.() ?? state.wind, sharp, patch)
+      triangles = water.draw(scene.surface, view, look, patch, field, scene.boat?.pose, roll)
       water.drawSky(view)
       scene.after?.(view, t)
+      if (roll) breakers!.draw(view)
     })
   }
 
@@ -190,8 +330,9 @@ export function show(title: string, build: (context: Context) => Scene): void {
     reading.innerHTML = ''
     for (const line of [
       `${fps.toFixed(0)} frames a second`,
-      timer.available ? ['Graphics time:', part('sea', 'sea'), part('extra', 'extra'), part('drawing', 'drawing')].flat().join(' ') : 'This browser hides graphics timings.',
+      timer.available ? ['Graphics time:', part('sea', 'sea'), part('foam', 'foam'), part('breaking', 'breaking'), part('extra', 'extra'), part('drawing', 'drawing')].flat().join(' ') : 'This browser hides graphics timings.',
       `Waves ${scene.surface.waveHeight.toFixed(1)} m high, ${scene.surface.detail}, ${(scene.surface.memory / 1e6).toFixed(1)} MB`,
+      ...(t < bigWave ? [`Big wave in ${Math.ceil(bigWave - t)} s`] : []),
       ...(scene.notes?.() ?? []),
     ]) {
       const row = document.createElement('span')
@@ -201,20 +342,22 @@ export function show(title: string, build: (context: Context) => Scene): void {
   }
 
   let lost = false
+  /** Set by automated checks, which move time on themselves. */
+  let held = false
   canvas.addEventListener('webglcontextlost', () => {
     lost = true
     reading.textContent = 'The graphics device stopped. Reload the page to start again.'
   })
 
   function frame(now: number) {
-    if (lost) return
+    if (lost || held) return
     requestAnimationFrame(frame)
     if (phone && now - previous < 1000 / 30 - 3) return
     const last = previous
     const dt = Math.min(0.1, (now - previous) / 1000)
     previous = now
     // Reduced motion: a slow sea rather than none, since the motion is what these pages show.
-    const pace = still ? dt * 0.35 : dt
+    const pace = dt * state.pace * (still ? 0.35 : 1)
     t += pace
     render(pace)
     frames++
@@ -225,7 +368,13 @@ export function show(title: string, build: (context: Context) => Scene): void {
       slow = late > frames / 2 ? slow + 1 : 0
       if (slow >= 2) {
         slow = 0
-        if (!scene.lighten?.() && ratio > 0.75) ratio = Math.max(0.75, ratio - 0.25)
+        if (foam && foamDetail > 512) {
+          foamDetail = 512
+          foam.dispose()
+          foam = null
+          breakers?.dispose()
+          breakers = null
+        } else if (!scene.lighten?.() && ratio > 0.75) ratio = Math.max(0.75, ratio - 0.25)
       }
       frames = late = 0
       since = now
@@ -237,7 +386,21 @@ export function show(title: string, build: (context: Context) => Scene): void {
     // For automated checks; not in the published site.
     Object.assign(window, {
       __sea: {
-        scene, timer, context, triangles: () => triangles,
+        scene, timer, context, foam: () => foam, breakers: () => breakers, stand, settings: () => state, now: () => t, view: () => view,
+        set(s: Partial<Settings>) {
+          state = { ...state, ...s }
+          ;(scene.setState ?? ((x: SeaState) => scene.surface.setState(x)))({ ...state })
+        }, triangles: () => triangles,
+        /** Runs in steps the browser can breathe between, so the boat hears its own waves. */
+        async run(from: number, to: number, each?: (t: number) => void, step = 1 / 30) {
+          held = true
+          for (t = from; t < to; t += step) {
+            scene.surface.step(t, step)
+            render(step, false, scene.simulate?.(t, step))
+            each?.(t)
+            await new Promise((done) => setTimeout(done))
+          }
+        },
         shot(at: number, height: number, direction: number, tilt: number, steps = 40, away = 1) {
           eyeHeight = height
           yaw = direction
@@ -247,8 +410,9 @@ export function show(title: string, build: (context: Context) => Scene): void {
             t = at - i / 30
             scene.surface.step(t, 1 / 30)
             if (i) scene.simulate?.(t, 1 / 30)
+            if (i && i % 2 === 0) render(1 / 15, false)
           }
-          smoothEye = scene.surface.height(0, 0, at)
+          smoothEye = scene.surface.height(stand[0], stand[1], at)
           render(0)
           return canvas.toDataURL('image/jpeg', 0.92)
         },

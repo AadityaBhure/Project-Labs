@@ -114,3 +114,57 @@ input:focus-visible {
   outline: 2px solid #fff;
   outline-offset: 2px;
 }
+
+form details {
+  border-top: 1px solid rgb(255 255 255 / 16%);
+}
+
+form details summary {
+  padding: 0.6rem 0;
+  font-size: 0.9375rem;
+}
+
+form details label {
+  padding-bottom: 0.2rem;
+}
+
+form output {
+  color: #c3d0d2;
+}
+
+form select {
+  min-height: 2.25rem;
+  margin: 0.3rem 0 0.6rem;
+  padding: 0 0.4rem;
+  border: 1px solid rgb(255 255 255 / 30%);
+  border-radius: 2px;
+  background: #16262c;
+  color: inherit;
+  font: inherit;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.buttons button {
+  min-height: 2.5rem;
+  padding: 0 0.8rem;
+  border: 0;
+  border-radius: 2px;
+  background: #eef3f2;
+  color: #16262c;
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.buttons button:focus-visible,
+select:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}

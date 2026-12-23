@@ -5,7 +5,7 @@ Where Vogelkop27 prototypes are built and tested, for [labs.vogelkop27.com](http
 ## Sections
 
 - **Fluid Dynamics** (`/fluid-dynamics/`): water, waves and air.
-  - **Sea** (`/fluid-dynamics/sea/`): six tests of ways to simulate the open sea, with the findings on the page.
+  - **Sea** (`/fluid-dynamics/sea/`): seven tests of ways to simulate the open sea, with the findings on the page. Wind, swells, depth, gravity, breaking crests, spray and foam can all be changed; `shared/options.ts` holds the settings and ready-made seas.
 
 ## Run it
 

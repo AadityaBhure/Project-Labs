@@ -4,8 +4,8 @@
  * waves long enough to matter, so it stays small, exact in time, and never waits for the card.
  */
 
-import type { Band } from './spectrum.ts'
-import { frequency } from './spectrum.ts'
+import type { Waves } from './waves.ts'
+import { mixAt } from './waves.ts'
 
 /** In-place inverse FFT of an N x N complex grid, unscaled. */
 export function inverseFft2(re: Float32Array, im: Float32Array, N: number): void {
@@ -56,9 +56,18 @@ export function inverseFft2(re: Float32Array, im: Float32Array, N: number): void
   }
 }
 
+/** One band's long waves, eight amplitudes each: four before the latest change, four after. */
 interface Layer {
   size: number
-  modes: { index: number; kx: number; kz: number; k: number; omega: number; a: number; b: number; c: number; d: number }[]
+  count: number
+  index: Uint32Array
+  ux: Float32Array
+  uz: Float32Array
+  /** Sideways over upward movement, before and after the latest change. */
+  stretch: Float32Array
+  /** Wave speeds, before and after. */
+  omega: Float64Array
+  amplitudes: Float32Array
   offset: number
   moments: Moment[]
 }
@@ -74,6 +83,8 @@ interface Moment {
 export interface CpuSea {
   /** Water height at world (x, z), allowing for the sideways movement of the surface. */
   height(x: number, z: number, t: number): number
+  /** The resting place of the water now at (x, z). */
+  rest(x: number, z: number, t: number): [number, number]
   /** Does a little of the coming work. Call once a frame and no query ever has to wait. */
   prepare(t: number): void
   modes: number
@@ -81,28 +92,65 @@ export interface CpuSea {
 
 const N = 128
 
-export function createCpuSea(amplitudes: Float32Array[], bandList: Band[], resolution: number, shortest = 6, rate = 8): CpuSea {
+export function createCpuSea(waves: Waves, shortest = 6, rate = 8): CpuSea {
   const limit = (2 * Math.PI) / shortest
+  const { resolution } = waves
   const layers: Layer[] = []
-  bandList.forEach((band, b) => {
-    const dk = (2 * Math.PI) / band.size
-    const modes: Layer['modes'] = []
-    // Stay within half the small grid's range, so blending between its points is accurate.
-    const reach = Math.min(N / 2 - 1, Math.floor(limit / dk), Math.floor(band.to / dk) + 1)
+  waves.bands.forEach((band, b) => {
     if (band.from > limit) return
-    for (let m = -reach; m <= reach; m++) {
-      for (let n = -reach; n <= reach; n++) {
-        const from = (((m + resolution) % resolution) * resolution + ((n + resolution) % resolution)) * 4
-        const [a, bb, c, d] = amplitudes[b].subarray(from, from + 4)
-        const k = Math.hypot(n, m) * dk
-        if ((a === 0 && bb === 0 && c === 0 && d === 0) || k > limit) continue
-        modes.push({ index: ((m + N) % N) * N + ((n + N) % N), kx: n * dk, kz: m * dk, k, omega: frequency(k), a, b: bb, c, d })
-      }
-    }
-    if (modes.length) layers.push({ size: band.size, modes, offset: 0, moments: [] })
+    layers.push({
+      size: band.size, count: 0, offset: b / 2, moments: [], omega: new Float64Array(0),
+      index: new Uint32Array(0), ux: new Float32Array(0), uz: new Float32Array(0), stretch: new Float32Array(0), amplitudes: new Float32Array(0),
+    })
   })
+  let seen = -1
 
-  layers.forEach((layer, i) => (layer.offset = i / layers.length))
+  /** Copies the waves long enough to matter, whenever the sea has changed. */
+  function collect() {
+    seen = waves.version
+    layers.forEach((layer, b) => {
+      const band = waves.bands[b]
+      const dk = (2 * Math.PI) / band.size
+      // Stay within half the small grid's range, so blending between its points is accurate.
+      const reach = Math.min(N / 2 - 1, Math.floor(limit / dk), Math.floor(band.to / dk) + 1)
+      const most = (2 * reach + 1) ** 2
+      if (layer.index.length !== most) {
+        layer.index = new Uint32Array(most)
+        layer.ux = new Float32Array(most)
+        layer.uz = new Float32Array(most)
+        layer.stretch = new Float32Array(most * 2)
+        layer.omega = new Float64Array(most * 2)
+        layer.amplitudes = new Float32Array(most * 8)
+      }
+      let c = 0
+      for (let m = -reach; m <= reach; m++) {
+        for (let n = -reach; n <= reach; n++) {
+          const k = Math.hypot(n, m) * dk
+          if (k === 0 || k > limit) continue
+          const from = (((m + resolution) % resolution) * resolution + ((n + resolution) % resolution)) * 4
+          let any = 0
+          for (let i = 0; i < 4; i++) {
+            const p = (layer.amplitudes[c * 8 + i] = waves.from[b][from + i])
+            const q = (layer.amplitudes[c * 8 + 4 + i] = waves.to[b][from + i])
+            any += Math.abs(p) + Math.abs(q)
+          }
+          if (any < 1e-7) continue
+          layer.stretch[c * 2] = waves.previous.stretch(k)
+          layer.stretch[c * 2 + 1] = waves.spectrum.stretch(k)
+          layer.index[c] = ((m + N) % N) * N + ((n + N) % N)
+          layer.ux[c] = (n * dk) / k
+          layer.uz[c] = (m * dk) / k
+          layer.omega[c * 2] = waves.previous.omega(k)
+          layer.omega[c * 2 + 1] = waves.spectrum.omega(k)
+          c++
+        }
+      }
+      layer.count = c
+      // Moments worked out ahead of time no longer hold after the change.
+      layer.moments = layer.moments.filter((moment) => moment.t <= waves.start)
+    })
+  }
+  collect()
 
   const re = new Float32Array(N * N)
   const im = new Float32Array(N * N)
@@ -110,23 +158,32 @@ export function createCpuSea(amplitudes: Float32Array[], bandList: Band[], resol
   /** Two transforms make one moment; each half can run on a different frame. */
   function advance(layer: Layer, moment: Moment) {
     const first = moment.done === 0
+    const f = mixAt(waves, moment.t)
+    const time = moment.t - waves.base
+    const { amplitudes: a, omega, ux, uz, index, stretch } = layer
     re.fill(0)
     im.fill(0)
-    for (const w of layer.modes) {
-      const c = Math.cos(w.omega * moment.t)
-      const s = Math.sin(w.omega * moment.t)
-      // h = h0(k) e^(-iωt) + conj(h0(-k)) e^(iωt)
-      const hr = w.a * c + w.b * s + w.c * c - w.d * s
-      const hi = w.b * c - w.a * s + w.d * c + w.c * s
+    for (let i = 0, o = 0; i < layer.count; i++, o += 8) {
+      // h = h0(k) e^(-iωt) + conj(h0(-k)) e^(iωt), for the sea before and the sea after
+      let hr = 0
+      let hi = 0
+      for (let side = f < 1 ? 0 : 1; side < (f > 0 ? 2 : 1); side++) {
+        const share = side ? f : 1 - f
+        const c = Math.cos(omega[i * 2 + side] * time) * share
+        const s = Math.sin(omega[i * 2 + side] * time) * share
+        const p = o + side * 4
+        hr += a[p] * c + a[p + 1] * s + a[p + 2] * c - a[p + 3] * s
+        hi += a[p + 1] * c - a[p] * s + a[p + 3] * c + a[p + 2] * s
+      }
+      const wide = stretch[i * 2] + (stretch[i * 2 + 1] - stretch[i * 2]) * f
       if (first) {
         // Two real fields share one transform: height + i (sideways x), where sideways = i k̂ h.
-        const u = 1 - w.kx / w.k
-        re[w.index] = hr * u
-        im[w.index] = hi * u
+        const u = 1 - ux[i] * wide
+        re[index[i]] = hr * u
+        im[index[i]] = hi * u
       } else {
-        const u = w.kz / w.k
-        re[w.index] = -u * hi
-        im[w.index] = u * hr
+        re[index[i]] = -uz[i] * wide * hi
+        im[index[i]] = uz[i] * wide * hr
       }
     }
     inverseFft2(re, im, N)
@@ -186,6 +243,7 @@ export function createCpuSea(amplitudes: Float32Array[], bandList: Band[], resol
   }
 
   function displacement(x: number, z: number, t: number) {
+    if (seen !== waves.version) collect()
     out[0] = out[1] = out[2] = 0
     for (const layer of layers) {
       const turn = t * rate + layer.offset
@@ -196,12 +254,23 @@ export function createCpuSea(amplitudes: Float32Array[], bandList: Band[], resol
   }
 
   return {
-    modes: layers.reduce((sum, l) => sum + l.modes.length, 0),
+    modes: layers.reduce((sum, l) => sum + l.count, 0),
     prepare(t) {
+      if (seen !== waves.version) collect()
       for (const layer of layers) {
         const moment = find(layer, Math.floor(t * rate + layer.offset) + 2)
         if (moment.done < 2) return advance(layer, moment)
       }
+    },
+    rest(x, z, t) {
+      let x0 = x
+      let z0 = z
+      for (let i = 0; i < 4; i++) {
+        displacement(x0, z0, t)
+        x0 = x - out[1]
+        z0 = z - out[2]
+      }
+      return [x0, z0]
     },
     height(x, z, t) {
       let x0 = x

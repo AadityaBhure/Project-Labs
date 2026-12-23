@@ -1,11 +1,11 @@
 /* Test 1: how good is the cheap way? */
 
-import { REFERENCE } from '../shared/spectrum.ts'
+import type { SeaState } from '../shared/spectrum.ts'
 import { createSummed } from '../shared/summed.ts'
 import { show } from '../shared/viewer.ts'
 
-show('Summed waves', (context) => {
-  let state = REFERENCE
+show('Summed waves', (context, first) => {
+  let state: SeaState = first
   const scene = {
     surface: createSummed(context, state, 32),
     sliders: [
@@ -16,7 +16,7 @@ show('Summed waves', (context) => {
         },
       },
     ],
-    setState(next: typeof state) {
+    setState(next: SeaState) {
       state = next
       scene.surface.setState(next)
     },

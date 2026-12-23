@@ -125,7 +125,8 @@ export function createTimer(gl: Gl) {
         const ms = (gl.getQueryParameter(query, gl.QUERY_RESULT) as number) / 1e6
         gl.deleteQuery(query)
         if (broken) continue
-        smooth.set(label, (smooth.get(label) ?? ms) * 0.9 + ms * 0.1)
+        // The first few include building the shaders.
+        if ((samples.get(label)?.length ?? 0) >= 4) smooth.set(label, (smooth.get(label) ?? ms) * 0.9 + ms * 0.1)
         samples.set(label, [...(samples.get(label) ?? []).slice(-400), ms])
       }
       return smooth

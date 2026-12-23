@@ -2,8 +2,11 @@
 
 import type { Context, Program } from './gl.ts'
 import { FULLSCREEN, bindTexture, createProgram } from './gl.ts'
+import { BEAM, LENGTH, SHAPE, TRACE } from './hull.ts'
 import { CURVE, SKY } from './light.ts'
 import { measuredFoam, measuredSlope } from './spectrum.ts'
+import type { Roll } from './breakers.ts'
+import type { FoamField } from './foam.ts'
 import type { Surface } from './surface.ts'
 
 export interface View {
@@ -15,6 +18,26 @@ export interface View {
   width: number
   height: number
   viewProjection: Float32Array
+}
+
+/** How the sea should look, apart from its waves. */
+export interface Look {
+  wind: number
+  windAngle: number
+  sharp: number
+  /** Foam compared with the amount measured at sea. */
+  foam: number
+  /** Resting place of the water below the viewer, if it differs from the viewer's own. */
+  middle?: [number, number]
+}
+
+/** Share of the sea under foam. */
+export const foamCover = (look: Look) => Math.min(0.45, measuredFoam(look.wind) * look.foam)
+
+/** Where a boat is, and its turn from its own directions (right, up, back) to the world's. */
+export interface Pose {
+  at: [number, number, number]
+  turn: Float32Array
 }
 
 /** A square of simulated ripples laid over the sea around something moving. */
@@ -31,18 +54,42 @@ layout(location = 0) in vec3 aAt;   // offset from the viewer, vertex spacing
 uniform mat4 uView;
 uniform vec3 uEye;
 uniform vec4 uPatch;
+uniform vec2 uMiddle;   // resting place of the water below the viewer
 uniform sampler2D uRipples;
+uniform vec4 uBoat;
+uniform mat3 uBoatTurn;
+uniform sampler2D uRoll;
+uniform vec4 uRollAt;   // corner, size, 1 if crests can break
+${SHAPE}
 out vec2 vRest;
 out vec3 vWorld;
 flat out vec2 vSqueeze;
 ${surface.glsl}
 
 void main() {
-  vec2 rest = uEye.xz + aAt.xy;
+  vec2 rest = uMiddle + aAt.xy;
   vec3 p = vec3(rest.x, 0.0, rest.y) + surfacePlace(rest, aAt.z);
+  if (uRollAt.w > 0.5) {
+    // Breaking crests are thrown forward and carry a roll of tumbling water.
+    vec2 q = (rest - uRollAt.xy) / uRollAt.z;
+    vec2 rim = min(q, 1.0 - q);
+    if (min(rim.x, rim.y) > 0.0) {
+      vec4 roll = textureLod(uRoll, q, 0.0) * smoothstep(0.0, 0.1, min(rim.x, rim.y)) * (1.0 - smoothstep(1.2, 3.0, aAt.z));
+      p += vec3(roll.y, 0.11 * roll.w, roll.z);
+    }
+  }
   if (uPatch.z > 0.0) {
     vec2 q = (p.xz - uPatch.xy) / uPatch.z;
-    if (all(greaterThan(q, vec2(0.0))) && all(lessThan(q, vec2(1.0)))) p.y += textureLod(uRipples, q, 0.0).x;
+    if (all(greaterThan(q, vec2(0.0))) && all(lessThan(q, vec2(1.0)))) {
+      float ripple = textureLod(uRipples, q, 0.0).x;
+      p.y += ripple;
+      if (uBoat.w > 0.5 && ripple > 0.0) {
+        // The boat's own ripples run on inside its outline, where in truth there is no water. Keep them below deck.
+        vec3 spot = (p - uBoat.xyz) * uBoatTurn;
+        float s = -spot.z / ${(LENGTH / 2).toFixed(2)};
+        if (abs(s) < 0.95 && abs(spot.x) < 0.8 * ${(BEAM / 2).toFixed(2)} * hullWidth(s, 2.2)) p.y -= min(ripple, max(0.0, spot.y - hullDeck(s) + 0.15));
+      }
+    }
   }
   vec2 away = p.xz - uEye.xz;
   p.y -= dot(away, away) * ${CURVE};
@@ -63,9 +110,25 @@ uniform float uFoamLimit;  // standard deviations above average at which water b
 uniform float uHeight;     // significant wave height
 uniform vec4 uPatch;
 uniform sampler2D uRipples;
+uniform vec4 uField;       // corner, size, 1 if foam is simulated
+uniform sampler2D uFoamed;
+uniform sampler2D uLimits;
+uniform sampler2D uRoll;
+uniform vec4 uRollAt;      // corner, size, 1 if crests can break
+uniform vec3 uStreaks;     // wind direction, how far foam is drawn into lines
+uniform vec4 uBoat;        // place, 1 if there is a boat
+uniform mat3 uBoatTurn;
 out vec4 colour;
 ${SKY}
+${TRACE}
 ${surface.glsl}
+
+/** Colour of the boat at a place on it, lit simply. */
+vec3 boatColour(vec3 p) {
+  vec3 paint = p.y < 0.05 ? vec3(0.34, 0.075, 0.05) : vec3(0.62, 0.6, 0.55);
+  vec3 out_ = uBoatTurn * vec3(p.x, 0.0, max(0.0, abs(p.z) - 2.0) * sign(p.z));
+  return paint * (SUNLIGHT * 1.9 * max(dot(normalize(out_ + vec3(0.0, 0.05, 0.0)), SUN), 0.0) + vec3(0.25, 0.32, 0.38));
+}
 
 float hash(vec2 p) {
   vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -78,10 +141,37 @@ float noise(vec2 p) {
   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
 
+/** Churned water starts as a white sheet and tears into lace as it fades. */
+float lace(vec2 q, float far) {
+  q += 0.35 * vec2(noise(q * 0.9), noise(q * 0.9 + 17.0));
+  float l = 0.46 * (1.0 - abs(2.0 * noise(q * 1.3) - 1.0)) + 0.28 * (1.0 - abs(2.0 * noise(q * 3.1 + 5.0) - 1.0))
+          + 0.16 * noise(q * 11.0) + 0.1 * noise(q * 27.0);
+  return mix(l, 0.6, smoothstep(60.0, 200.0, far));
+}
+
 void main() {
   vec2 slope, squeeze;
   float lost;
   surfaceShape(vRest, slope, lost, squeeze);
+  float tumbling = 0.0;
+  if (uRollAt.w > 0.5) {
+    vec2 q = (vRest - uRollAt.xy) / uRollAt.z;
+    vec2 rim = min(q, 1.0 - q);
+    if (min(rim.x, rim.y) > 0.01) {
+      vec4 roll = textureLod(uRoll, q, 0.0);
+      if (roll.w > 0.02) {
+        float one = 0.6 / uRollAt.z;
+        vec3 ax = (textureLod(uRoll, q + vec2(one, 0.0), 0.0) - textureLod(uRoll, q - vec2(one, 0.0), 0.0)).wyz / 1.2;
+        vec3 az = (textureLod(uRoll, q + vec2(0.0, one), 0.0) - textureLod(uRoll, q - vec2(0.0, one), 0.0)).wyz / 1.2;
+        // Leaning forward squeezes the front of the wave steeper and stretches its back.
+        vec2 way = normalize(roll.yz + 1e-5);
+        float squeezed = max(0.35, 1.0 + dot(way, vec2(dot(ax.yz, way), dot(az.yz, way))));
+        float down = dot(slope, way);
+        slope += way * down * (1.0 / squeezed - 1.0) + 0.11 * vec2(ax.x, az.x) / squeezed;
+        tumbling = smoothstep(0.1, 0.7, roll.x);
+      }
+    }
+  }
   float churn = 0.0;
   if (uPatch.z > 0.0) {
     vec2 q = (vWorld.xz - uPatch.xy) / uPatch.z;
@@ -105,9 +195,26 @@ void main() {
   // Average mirror strength of a rough sea: Bruneton, Neyret and Holzschuch, 2010.
   float mirror = 0.02 + 0.98 * pow(1.0 - facing, 5.0 * exp(-2.69 * sigma)) / (1.0 + 22.7 * pow(sigma, 1.5));
 
+  bool beside = false;
+  vec3 spot = vec3(0.0);
+  if (uBoat.w > 0.5) {
+    spot = (vWorld - uBoat.xyz) * uBoatTurn;
+    beside = abs(spot.x) < 5.0 && abs(spot.z) < 8.0;
+  }
+
   vec3 r = reflect(-v, n);
   r.y = abs(r.y) + sigma * 0.35;
   vec3 reflected = sky(normalize(r));
+  float sunny = 1.0;
+  if (beside) {
+    vec3 way = normalize(r) * uBoatTurn;
+    float hull = toHull(spot, way, 3.5);
+    float cabin = toCabin(spot, way);
+    if (hull > 0.0) reflected = mix(reflected, boatColour(spot + way * hull), 0.6);
+    else if (cabin > 0.0) reflected = mix(reflected, boatColour(spot + way * cabin), 0.6);
+    vec3 up = SUN * uBoatTurn;
+    if (toCabin(spot, up) > 0.0 || toHull(spot, up, 4.0) > 0.0) sunny = 0.0;
+  }
 
   // Sun glitter: the share of tiny facets tilted to mirror the sun (Beckmann).
   vec3 h = normalize(v + SUN);
@@ -115,33 +222,70 @@ void main() {
   float tan2 = (1.0 - nh * nh) / (nh * nh);
   float facets = exp(-tan2 / rough) / (3.14159 * rough * nh * nh * nh * nh);
   float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(v, h), 0.0), 5.0);
-  vec3 glitter = SUNLIGHT * 2.6 * fresnel * facets / (4.0 * max(facing, 0.12)) * smoothstep(-0.05, 0.1, dot(n, SUN));
+  vec3 glitter = SUNLIGHT * 2.6 * fresnel * facets / (4.0 * max(facing, 0.12)) * smoothstep(-0.05, 0.1, dot(n, SUN)) * sunny;
 
   // Light coming back out of the water, strongest through thin crests with the sun behind them.
   float crest = clamp(vWorld.y / max(uHeight, 0.3) + 0.35, 0.0, 1.4);
   float through = pow(max(dot(-v, SUN), 0.0), 3.0) * crest * pow(max(0.5 - 0.5 * dot(SUN, n), 0.0), 2.0);
-  vec3 body = vec3(0.004, 0.022, 0.034) + vec3(0.012, 0.062, 0.062) * (0.42 * max(dot(n, SUN), 0.0) + 0.16 * crest)
+  vec3 body = vec3(0.004, 0.022, 0.034) + vec3(0.012, 0.062, 0.062) * (0.42 * max(dot(n, SUN), 0.0) * mix(0.35, 1.0, sunny) + 0.16 * crest)
             + vec3(0.03, 0.22, 0.19) * through * 1.6;
 
+  if (beside) {
+    // The part of the hull under water, seen through it.
+    vec3 way = refract(-v, n, 0.75) * uBoatTurn;
+    float hull = toHull(spot, way, 2.2);
+    if (hull > 0.0) {
+      vec3 clear = exp(-vec3(1.9, 0.75, 0.7) * hull);
+      body = mix(body, boatColour(spot + way * hull) * vec3(0.55, 0.7, 0.75), clear);
+    }
+  }
   vec3 c = mix(body, reflected, mirror) + min(glitter, vec3(3.0));
 
   // Foam covers the measured share of the sea. At a distance it blends by its likely cover rather
   // than flickering (after Dupuy and Bruneton, 2012).
-  float limit = vSqueeze.x + uFoamLimit * sqrt(vSqueeze.y);
+  float foam = 0.0;
+  float inside = 0.0;
+  if (uField.w > 0.5) {
+    vec2 q = (vRest - uField.xy) / uField.z;
+    vec2 rim = smoothstep(vec2(0.0), vec2(0.08), q) * smoothstep(vec2(0.0), vec2(0.08), 1.0 - q);
+    inside = rim.x * rim.y;
+  }
+  if (inside < 1.0) {
+  float limit = uField.w > 0.5 ? texelFetch(uLimits, ivec2(0), 0).y : vSqueeze.x + uFoamLimit * sqrt(vSqueeze.y);
   float grain = noise(vRest * 1.7) * 0.6 + noise(vRest * 5.3) * 0.4 - 0.5;
   float width = sqrt(2.0 * (squeeze.y + 0.0018 * vSqueeze.y * 9.0));
   float x = (squeeze.x + grain * 0.55 * sqrt(vSqueeze.y) - limit) / width;
-  float foam = 0.5 + 0.5 * sign(x) * sqrt(1.0 - exp(-x * x * 1.2732));
-  if (churn > 0.01) {
-    // Churned water starts as a white sheet and tears into lace as it fades.
-    vec2 q = vWorld.xz;
-    q += 0.35 * vec2(noise(q * 0.9), noise(q * 0.9 + 17.0));
-    float lace = 0.55 * (1.0 - abs(2.0 * noise(q * 1.3) - 1.0)) + 0.3 * (1.0 - abs(2.0 * noise(q * 3.1 + 5.0) - 1.0)) + 0.15 * noise(q * 11.0);
-    lace = mix(lace, 0.6, smoothstep(60.0, 200.0, far));
-    foam = max(foam, smoothstep(1.02 - churn, 1.3 - churn * 0.9, lace) * (0.35 + 0.65 * churn));
+  foam = (0.5 + 0.5 * sign(x) * sqrt(1.0 - exp(-x * x * 1.2732))) * (1.0 - inside);
   }
-  vec3 white = vec3(0.62, 0.67, 0.71) * (0.62 + 0.5 * max(dot(n, SUN), 0.0));
-  c = mix(c, white, foam * 0.88);
+  if (inside > 0.0) {
+    vec2 f = texture(uFoamed, (vRest - uField.xy) / uField.z).xy;
+    if (f.y > 0.06) {
+      // Strong wind combs old foam into streaks.
+      vec2 lines = vec2(dot(vRest, uStreaks.xy) * mix(1.0, 0.45, uStreaks.z), dot(vRest, vec2(-uStreaks.y, uStreaks.x)));
+      float torn = lace(lines, far);
+      // It thins as it ages: a sheet, then lace, then faint threads.
+      float old = smoothstep(0.98 - 0.85 * f.y, 1.12 - 0.82 * f.y, torn) * (0.12 + 0.88 * f.y * f.y);
+      foam += max(old, smoothstep(0.5, 0.9, f.x)) * inside;
+    }
+  }
+  if (churn > 0.06) {
+    vec2 q = vWorld.xz;
+    foam = max(foam, smoothstep(1.02 - churn, 1.3 - churn * 0.9, lace(q, far)) * (0.35 + 0.65 * churn));
+  }
+  // Tumbling water is white all through, breaking up at its edges.
+  if (tumbling > 0.0) foam = max(foam, smoothstep(0.25, 0.75, tumbling * 1.15 - 0.55 * (1.0 - lace(vRest * 1.6, far))) * 0.97);
+  if (foam > 0.02 && far < 90.0) {
+    // Lumps and hollows in thick foam, so it catches the light instead of lying flat.
+    vec2 q = vRest * 2.3;
+    float here = noise(q) + 0.45 * noise(q * 3.1);
+    vec2 rise = vec2(noise(q + vec2(0.25, 0.0)) + 0.45 * noise((q + vec2(0.25, 0.0)) * 3.1), noise(q + vec2(0.0, 0.25)) + 0.45 * noise((q + vec2(0.0, 0.25)) * 3.1)) - here;
+    vec2 lumps = rise * (0.8 + 2.4 * tumbling) * smoothstep(0.1, 0.8, foam) * (1.0 - smoothstep(40.0, 90.0, far));
+    n = normalize(n + vec3(-lumps.x, 0.0, -lumps.y));
+  }
+  // Foam is a layer of bubbles, thicker in some places than others.
+  if (foam > 0.01) foam *= 0.62 + 0.38 * mix(noise(vRest * 6.0) * 0.6 + noise(vRest * 23.0) * 0.7, 0.7, smoothstep(20.0, 80.0, far));
+  vec3 white = vec3(0.62, 0.67, 0.71) * (0.5 + 0.85 * max(dot(n, SUN), 0.0) * mix(0.35, 1.0, sunny));
+  c = mix(c, white, foam * 0.9);
 
   c = mix(c, sky(vec3(-v.x, 0.0, -v.z)), 1.0 - exp(-pow(far / 9000.0, 1.4)));
   colour = vec4(finish(c), 1.0);
@@ -231,7 +375,8 @@ export function createWater(context: Context, detail: 'high' | 'low') {
   let shown = ''
 
   return {
-    draw(surface: Surface, view: View, wind: number, sharp: number, patch: Patch | null) {
+    draw(surface: Surface, view: View, look: Look, patch: Patch | null, field: FoamField | null = null, boat: Pose | null = null, roll: Roll | null = null) {
+      const { wind, sharp } = look
       if (shown !== surface.glsl) {
         program?.dispose()
         program = createProgram(gl, vertex(surface), fragment(surface))
@@ -243,13 +388,27 @@ export function createWater(context: Context, detail: 'high' | 'low') {
       p.use()
       gl.uniformMatrix4fv(p.at('uView'), false, view.viewProjection)
       gl.uniform3fv(p.at('uEye'), view.eye)
+      gl.uniform2f(p.at('uMiddle'), look.middle?.[0] ?? view.eye[0], look.middle?.[1] ?? view.eye[2])
+      gl.uniform4f(p.at('uBoat'), ...(boat?.at ?? [0, 0, 0] as const), boat ? 1 : 0)
+      gl.uniform1i(p.at('uRoll'), 8)
+      gl.uniform4f(p.at('uRollAt'), roll?.x ?? 0, roll?.z ?? 0, roll?.size ?? 1, roll ? 1 : 0)
+      if (roll) bindTexture(gl, 8, roll.texture)
+      if (boat) gl.uniformMatrix3fv(p.at('uBoatTurn'), false, boat.turn)
       gl.uniform1f(p.at('uHidden'), Math.max(0.002, measuredSlope(wind) - surface.resolvedSlope))
-      gl.uniform1f(p.at('uFoamLimit'), tail(measuredFoam(wind)))
+      gl.uniform1f(p.at('uFoamLimit'), tail(foamCover(look)))
       gl.uniform1f(p.at('uHeight'), surface.waveHeight)
       surface.bind(p, 0, sharp)
       gl.uniform4f(p.at('uPatch'), patch?.x ?? 0, patch?.z ?? 0, patch?.size ?? 0, 0)
       gl.uniform1i(p.at('uRipples'), 5)
       if (patch) bindTexture(gl, 5, patch.texture)
+      gl.uniform4f(p.at('uField'), field?.x ?? 0, field?.z ?? 0, field?.size ?? 1, field ? 1 : 0)
+      gl.uniform1i(p.at('uFoamed'), 6)
+      gl.uniform1i(p.at('uLimits'), 7)
+      gl.uniform3f(p.at('uStreaks'), Math.cos(look.windAngle), Math.sin(look.windAngle), Math.min(1, Math.max(0, (wind - 8) / 8)))
+      if (field) {
+        bindTexture(gl, 6, field.texture)
+        bindTexture(gl, 7, field.limits)
+      }
       gl.bindVertexArray(array)
 
       const halfAcross = Math.atan((Math.tan(view.halfAngle) * view.width) / view.height)

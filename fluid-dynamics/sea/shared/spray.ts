@@ -6,7 +6,7 @@
 import type { Context } from './gl.ts'
 import { createProgram } from './gl.ts'
 import { SKY } from './light.ts'
-import type { Boat } from './boat.ts'
+import type { Bow } from './bow.ts'
 import type { View } from './water.ts'
 
 const FLOATS = 8
@@ -71,34 +71,29 @@ void main() {
 
   return {
     capacity,
-    /** Throws up drops where the bow meets the water. */
-    emit(boat: Boat, t: number, dt: number, water: (x: number, z: number) => number) {
-      const force = boat.impact - 1.3
-      if (force <= 0 || dt <= 0) return
-      owed = Math.min(capacity / 4, owed + dt * force * capacity * 0.28)
-      const count = Math.floor(owed)
-      owed -= count
-      const { hull } = boat
+    /** Drops torn off the sheet of water at the bow. */
+    emit(bow: Bow, t: number, dt: number) {
+      const { force } = bow
+      if (force <= 0.02 || dt <= 0) return
+      owed = Math.min(capacity / 4, owed + dt * force * capacity * 0.5)
+      const tries = Math.floor(owed)
+      owed -= tries
       const first = next
-      for (let n = 0; n < count; n++) {
-        const side = Math.random() < 0.5 ? 1 : -1
-        const s = 0.35 + 0.6 * Math.random()
-        const along = (s * hull.length) / 2
-        const across = side * (hull.beam / 2) * (1 - 0.75 * s * s) * 1.12
-        const x = hull.x + hull.dx * along - hull.dz * across
-        const z = hull.z + hull.dz * along + hull.dx * across
-        const out = side * (1.3 + Math.random() * 1.6 * force)
-        const forward = hull.speed * (0.55 + 0.3 * Math.random())
-        const mist = Math.random() < 0.45
+      let count = 0
+      for (let n = 0; n < tries; n++) {
+        const from = bow.loose(t)
+        if (!from) continue
+        count++
+        const mist = Math.random() < 0.14 * force
         const o = next * FLOATS
-        data[o] = x
-        data[o + 1] = water(x, z) + 0.05
-        data[o + 2] = z
+        const apart = 0.5 + 0.9 * force
+        for (let c = 0; c < 3; c++) {
+          data[o + c] = from[c] + (Math.random() - 0.5) * 0.1
+          data[o + 4 + c] = from[3 + c] + (Math.random() - 0.5) * apart
+        }
         data[o + 3] = t - Math.random() * dt
-        data[o + 4] = hull.dx * forward - hull.dz * out
-        data[o + 5] = (1.3 + 2.1 * force) * (0.3 + 0.8 * Math.random())
-        data[o + 6] = hull.dz * forward + hull.dx * out
-        data[o + 7] = mist ? 0.1 + 0.14 * Math.random() : 0.012 + 0.03 * Math.random() ** 2
+        data[o + 5] += Math.random() * 0.7 * force
+        data[o + 7] = mist ? 0.1 + 0.14 * Math.random() : 0.008 + 0.022 * Math.random() ** 3
         next = (next + 1) % capacity
       }
       if (!count) return
