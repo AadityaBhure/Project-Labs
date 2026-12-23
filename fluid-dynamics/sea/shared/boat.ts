@@ -5,7 +5,7 @@ import { createFloating } from './buoyancy.ts'
 import type { Context } from './gl.ts'
 import { createProgram } from './gl.ts'
 import { BEAM, deck, deckHalf, half, keel, LENGTH, STATIONS } from './hull.ts'
-import { SKY } from './light.ts'
+import { lightOf } from './light.ts'
 import type { Surface } from './surface.ts'
 import type { Hull } from './wake.ts'
 import type { Pose, View } from './water.ts'
@@ -109,6 +109,7 @@ export interface Boat {
 
 export function createBoat(context: Context, options: { speed: number; keys: boolean }): Boat {
   const { gl } = context
+  const light = lightOf(context)
   const mesh = buildMesh()
   const array = gl.createVertexArray()
   gl.bindVertexArray(array)
@@ -140,13 +141,13 @@ in vec3 vColour;
 in vec3 vWorld;
 uniform vec3 uEye;
 out vec4 colour;
-${SKY}
+${light.glsl}
 void main() {
   vec3 v = normalize(uEye - vWorld);
   vec3 n = normalize(vNormal);
   if (dot(n, v) < 0.0) n = -n;
   float up = 0.5 + 0.5 * n.y;
-  vec3 light = SUNLIGHT * 1.9 * max(dot(n, SUN), 0.0) + mix(vec3(0.08, 0.13, 0.15), vec3(0.42, 0.5, 0.6), up);
+  vec3 light = SUNLIGHT * reaching(vWorld - uEye) * 1.9 * max(dot(n, SUN), 0.0) + SKYLIGHT * mix(vec3(0.08, 0.13, 0.15), vec3(0.42, 0.5, 0.6), up);
   float shine = 0.04 + 0.5 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
   colour = vec4(finish(vColour * light + sky(reflect(-v, n)) * shine), 1.0);
 }`)
@@ -215,6 +216,7 @@ void main() {
       gl.enable(gl.DEPTH_TEST)
       gl.disable(gl.BLEND)
       program.use()
+      light.bind(program)
       gl.uniformMatrix4fv(program.at('uView'), false, view.viewProjection)
       gl.uniformMatrix3fv(program.at('uTurn'), false, turn)
       gl.uniform3f(program.at('uAt'), hull.x, boat.y, hull.z)

@@ -1,5 +1,7 @@
 /* Small WebGL2 helpers shared by the sea tests. */
 
+import type { Light } from './light.ts'
+
 export type Gl = WebGL2RenderingContext
 
 export interface Context {
@@ -7,6 +9,8 @@ export interface Context {
   /** Full 32-bit targets if the device can draw to them, 16-bit otherwise. */
   precise: boolean
   anisotropy: { ext: EXT_texture_filter_anisotropic; most: number } | null
+  /** The sun and sky over the sea, if not the fixed ones. Set it before anything is built. */
+  light?: Light
 }
 
 /** Null when the browser cannot run the simulations at all. */
@@ -31,6 +35,12 @@ export interface Program {
 }
 
 export function createProgram(gl: Gl, vertex: string, fragment: string): Program {
+  return startProgram(gl, vertex, fragment).finish()
+}
+
+/** Has a program made in the background, where the browser can, so that nothing has to wait for it. */
+export function startProgram(gl: Gl, vertex: string, fragment: string): { ready(): boolean; finish(): Program; drop(): void } {
+  const parallel = gl.getExtension('KHR_parallel_shader_compile')
   const program = gl.createProgram()
   const head = '#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\nprecision highp sampler2DArray;\n'
   const shaders = ([[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const).map(([type, source]) => {
@@ -41,6 +51,17 @@ export function createProgram(gl: Gl, vertex: string, fragment: string): Program
     return shader
   })
   gl.linkProgram(program)
+  return {
+    ready: () => !parallel || gl.isContextLost() || (gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR) as boolean),
+    finish: () => finishProgram(gl, program, shaders),
+    drop() {
+      shaders.forEach((s) => gl.deleteShader(s))
+      gl.deleteProgram(program)
+    },
+  }
+}
+
+function finishProgram(gl: Gl, program: WebGLProgram, shaders: WebGLShader[]): Program {
   if (!gl.getProgramParameter(program, gl.LINK_STATUS) && !gl.isContextLost()) {
     throw new Error([gl.getProgramInfoLog(program), ...shaders.map((s) => gl.getShaderInfoLog(s))].filter(Boolean).join('\n'))
   }

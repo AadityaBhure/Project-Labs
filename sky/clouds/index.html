@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Clouds, Vogelkop27 Labs</title>
+    <meta name="description" content="How much do real clouds add over flat ones, and can a weak computer draw them? Two ways over the same sea, and the answer." />
+    <meta name="theme-color" content="#101c21" />
+    <link rel="canonical" href="https://labs.vogelkop27.com/sky/clouds/" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      if (localStorage.getItem('theme') === 'light') document.documentElement.dataset.theme = 'light'
+    </script>
+    <link rel="stylesheet" href="/src/labs.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="bar">
+        <nav class="path" aria-label="Where you are"><a href="/">Labs</a><a href="/sky/">Sky</a></nav>
+        <button class="theme" type="button" hidden>Light theme</button>
+      </div>
+      <div class="opening">
+        <div>
+          <h1>Clouds</h1>
+          <p>How much do clouds with a real inside add over flat ones, and can a weak computer draw them? Two ways of drawing the same clouds, over the same sea and under the same sun and moon.</p>
+          <p class="answer">They add a lot, above all to tall clouds and low sun, and at low detail even graphics built into a processor can draw them. Flat clouds are there for anything weaker.</p>
+          <p><a class="button" href="./volumetric/">Look at the clouds</a></p>
+        </div>
+        <a href="./volumetric/" tabindex="-1" aria-hidden="true"><img src="./pictures/volumetric.jpg" width="1280" height="720" alt="" /></a>
+      </div>
+    </header>
+    <main class="body">
+      <nav class="contents" aria-label="On this page">
+        <a href="#tests">The tests</a>
+        <a href="#answer">How it works</a>
+        <a href="#controls">What you can change</a>
+        <a href="#pictures">Side by side</a>
+        <a href="#kinds">Kinds of cloud</a>
+        <a href="#cost">What it costs</a>
+        <a href="#truth">How true it is</a>
+        <a href="#limits">Not yet</a>
+        <a href="#sources">Sources</a>
+      </nav>
+      <div>
+        <section id="tests">
+          <h2>The tests</h2>
+        <div class="tests">
+          <a href="./flat/">
+            <img src="./pictures/flat.jpg" width="1280" height="720" loading="lazy" alt="" />
+            <strong>Flat clouds</strong>
+            <span>How good can clouds look without any thickness?</span>
+          </a>
+          <a href="./volumetric/">
+            <img src="./pictures/volumetric.jpg" width="1280" height="720" loading="lazy" alt="" />
+            <strong>Volumetric clouds</strong>
+            <span>What does it take for clouds to have a real inside?</span>
+          </a>
+        </div>
+        <p>You can switch between the two on either page.</p>
+        </section>
+        <section id="answer">
+          <h2>How it works</h2>
+          <p>Both ways read the same map of where clouds are, so switching keeps the sky and changes only how it is drawn.</p>
+        <dl class="terms">
+          <dt>Flat</dt><dd>Each direction looks at two sheets of cloud, one above the other. How thick the cloud would be there decides how dark it is, and two more looks towards the sun show which edge is lit.</dd>
+          <dt>Volumetric</dt><dd>Each direction walks through the air in up to 200 steps, finds the edge of the cloud, and goes on from there in short ones. Along the way it looks towards the sun to see how much cloud stands in between. That gives bright rims, dark undersides and clouds that hide each other.</dd>
+          <dt>Shape</dt><dd>Each cloud has its own underside, lowest in the middle and lumpy, and billows of several sizes are carved out of it all round.</dd>
+          <dt>Height</dt><dd>Two years of measurements at Barbados found most cloud over the sea starting near one height, about 700 metres, where rising air is cool enough for its water to turn into drops. About a third started higher, many near 2 kilometres. Clouds here are spread the same way: two in three start near the lowest, the others up to 1.2 kilometres above that. The lowest start at 2.4 kilometres, though, because higher clouds make the sky feel larger. Set the underside to 700 metres for the measured height.</dd>
+          <dt>Smooth or ragged</dt><dd>Over the open sea most clouds are broad, soft mounds with gentle swellings, and some are torn. So every cloud here has its own character: smooth ones are carved lightly and their rims thin out like vapour, ragged ones are carved deep and shed small pieces. You choose how many are ragged.</dd>
+          <dt>Change</dt><dd>A cloud keeps its shape as the wind carries it. Its edges fray, small pieces come loose, and it slowly swells or thins. When time runs faster this speeds up too, but much less than the clock, or clouds would seem to boil.</dd>
+          <dt>In every frame</dt><dd>The clouds in view are drawn from where they really are. Each frame does this for one pixel in every small block, a different one each time. The others come from the frame before, moved by exactly as far as the wind carried that cloud.</dd>
+          <dt>No ghosts</dt><dd>Near clouds cross the sky faster than far ones, so every pixel remembers how far away its cloud is. Where a moved pixel does not fit the new ones around it, it is dropped. An earlier version moved one picture of the whole sky instead, and clouds showed double.</dd>
+          <dt>In the sea</dt><dd>The sea also mirrors clouds behind you, so the whole sky is painted onto a second, coarse picture, a strip each frame. It also tells how much daylight comes through.</dd>
+          <dt>Light</dt><dd>Clouds take their colour from the real air of the first project. High clouds stay lit after the sun has set at sea. Clouds shade the water, dim the daylight, and hide the stars behind them.</dd>
+          <dt>High clouds</dt><dd>Wisps, veils and ripples are thin sheets of ice or drops, so both ways draw them flat. An ice veil puts a ring around the sun or moon.</dd>
+        </dl>
+        </section>
+        <section id="controls">
+          <h2>What you can change</h2>
+        <dl class="terms">
+          <dt>Clouds</dt><dd>Nine ready-made skies, from clear to thunderheads.</dd>
+          <dt>Drawn as</dt><dd>Flat or volumetric.</dd>
+          <dt>Detail</dt><dd>Low, medium, high or very high. Automatic starts at medium, goes up if the computer keeps up easily, and steps down if it does not. Anything you pick yourself is left alone.</dd>
+          <dt>Shape the clouds</dt><dd>How much low and high cloud, from an even sheet to separate heaps, how many are smooth and how many ragged, how high the lowest start, how much higher the others do, how tall they grow, and the wind up there.</dd>
+          <dt>Everything from Day and night</dt><dd>Moment, hour, date, speed of time, place and sea.</dd>
+        </dl>
+        </section>
+        <section id="pictures">
+          <h2>Side by side</h2>
+        <div class="pair">
+          <figure>
+            <img src="./pictures/flat.jpg" width="1280" height="720" loading="lazy" alt="Thin orange clouds at sunset, seen from below." />
+            <figcaption>Flat, at sunset. Good colours, but every cloud is a thin plate.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/volumetric.jpg" width="1280" height="720" loading="lazy" alt="Heaped clouds at sunset, orange on the sides facing the sun and dark on the others." />
+            <figcaption>Volumetric, the same clouds at the same moment. Sides, undersides and distance appear.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/flat-thunderheads.jpg" width="1280" height="720" loading="lazy" alt="A few flat patches of cloud and a pale veil." />
+            <figcaption>Flat thunderheads. Ten kilometres of height is what a flat cloud cannot show.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/thunderheads.jpg" width="1280" height="720" loading="lazy" alt="Towering clouds against the light with bright edges." />
+            <figcaption>Volumetric thunderheads, with the low sun behind them.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/smooth.jpg" width="1280" height="720" loading="lazy" alt="Broad, soft white clouds on level undersides over the sea." />
+            <figcaption>All smooth, as most clouds over the open sea are.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/ragged.jpg" width="1280" height="720" loading="lazy" alt="The same clouds with torn edges and small loose pieces." />
+            <figcaption>The same sky, all ragged. The ready-made skies mix both.</figcaption>
+          </figure>
+        </div>
+        </section>
+        <section id="kinds">
+          <h2>Kinds of cloud</h2>
+        <div class="pair">
+          <figure>
+            <img src="./pictures/fair-weather.jpg" width="1280" height="720" loading="lazy" alt="Small white heaps with lumpy grey undersides in a blue sky." />
+            <figcaption>Fair weather. Small cumulus at midday.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/tall-heaps.jpg" width="1280" height="720" loading="lazy" alt="A large dark cloud with glowing edges in front of the sun." />
+            <figcaption>Tall heaps, in front of the sun.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/broken-sheet.jpg" width="1280" height="720" loading="lazy" alt="A dark cloud sheet with orange light on the lumps of its underside." />
+            <figcaption>A broken sheet, with the low sun catching its underside.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/overcast.jpg" width="1280" height="720" loading="lazy" alt="An even grey sky over a grey sea." />
+            <figcaption>Overcast. The sea loses its blue, because its light has.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/mares-tails.jpg" width="1280" height="720" loading="lazy" alt="Long pale threads of cloud over a yellow sunset." />
+            <figcaption>Mares’ tails, still lit from below at sunset.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/mackerel.jpg" width="1280" height="720" loading="lazy" alt="Rows of small white patches in a blue sky." />
+            <figcaption>A mackerel sky.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/ice-veil.jpg" width="1280" height="720" loading="lazy" alt="A faint ring around the sun behind a thin white veil." />
+            <figcaption>An ice veil. The faint ring is 22° from the sun, as it is outside.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/full-moon.jpg" width="1280" height="720" loading="lazy" alt="Grey clouds at night with a few stars between them." />
+            <figcaption>Fair weather under a full moon.</figcaption>
+          </figure>
+        </div>
+        </section>
+        <section id="cost">
+          <h2>What it costs</h2>
+        <p>Milliseconds per frame at 1920 by 1080, for the clouds alone, in a fair-weather sky. Tall heaps cost up to one and a half times as much. Measured on 24 December 2026 on an RTX 4060 Ti, and on the small graphics chip built into an AMD desktop processor, which stands in for a basic laptop.</p>
+        <div class="wide">
+          <table>
+            <thead>
+              <tr><th scope="col">Clouds</th><th scope="col">RTX 4060 Ti</th><th scope="col">Built-in AMD</th><th scope="col">Clouds drawn at</th><th scope="col">New in every frame</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">Flat, low</th><td>0.3</td><td>1.4</td><td>640 by 360</td><td>1 pixel in 16</td></tr>
+              <tr><th scope="row">Volumetric, low</th><td>0.8</td><td>5.1</td><td>640 by 360</td><td>1 pixel in 16</td></tr>
+              <tr><th scope="row">Volumetric, medium</th><td>1.2</td><td>14</td><td>960 by 540</td><td>1 pixel in 9</td></tr>
+              <tr><th scope="row">Volumetric, high</th><td>1.3</td><td>29</td><td>960 by 540</td><td>1 pixel in 4</td></tr>
+              <tr><th scope="row">Volumetric, very high</th><td>2.8</td><td>92</td><td>1920 by 1080</td><td>1 pixel in 4</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>These are the middle values once a sky has settled, with time at its real speed. Drawing clouds without ghosts costs a weak chip about twice what the earlier version did at low detail, and far more above that, so it should stay on low or Automatic.</p>
+        <p>Left on Automatic, the RTX goes up in detail by itself and stays at about 200 frames a second. The built-in chip settled on volumetric clouds at low detail, a simpler sea and fewer pixels, at 53 to 60. On that chip the sea and the rest of the picture cost far more than the clouds.</p>
+        </section>
+        <section id="truth">
+          <h2>How true it is</h2>
+        <div class="wide">
+          <table>
+            <thead>
+              <tr><th scope="col">What was compared</th><th scope="col">Ours</th><th scope="col">Expected</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">Sea in shadow, set to 30% cover</th><td>28%</td><td>30%</td></tr>
+              <tr><th scope="row">Sea in shadow, set to 50% cover</th><td>50%</td><td>50%</td></tr>
+              <tr><th scope="row">Sea in shadow, set to 70% cover</th><td>70%</td><td>70%</td></tr>
+              <tr><th scope="row">Picture that is wrong while clouds drift 60 times too fast, at high detail</th><td>1%</td><td>0%</td></tr>
+              <tr><th scope="row">The same at low detail, mostly from softer edges</th><td>4 to 5%</td><td>0%</td></tr>
+              <tr><th scope="row">The same at low detail with time at its real speed</th><td>0%</td><td>0%</td></tr>
+              <tr><th scope="row">Light at midday under an overcast sky</th><td>About 13,000 lux</td><td>1,000 to 2,000 lux on a typical dull day</td></tr>
+              <tr><th scope="row">Ring around the sun</th><td>22°</td><td>22°</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <ul>
+          <li>Our overcast is a thin one, so it lets through more light than a typical dull day. Raise its height and it gets darker.</li>
+          <li>Those three are small heaps, which come close to what you set. Tall clouds cover more, because their sides are in the way too.</li>
+          <li>Low clouds start at 2.4 kilometres by choice. Over the real sea most start below 1 kilometre.</li>
+          <li>Light that bounces many times inside a cloud is estimated, not followed.</li>
+          <li>Cloud guides call the edges of heaped clouds sharp, and ragged only sometimes. How many are ragged, and how smooth the others are, was judged by eye from photographs taken at sea.</li>
+          <li>How thick cloud is, how bright its edges are and how billows look were chosen by eye. So was how fast clouds change.</li>
+        </ul>
+        </section>
+        <section id="limits">
+          <h2>What it cannot do yet</h2>
+        <ul>
+          <li>No rain, fog, lightning or rays of light through gaps. Those belong to Weather, the next project.</li>
+          <li>Clouds keep their kind until you change it. They do not grow, rain out or pass on their own.</li>
+          <li>You cannot fly through them. They are drawn for someone at sea level.</li>
+          <li>Scrolled in close, or against a low sun, the thin edges of near clouds can look a little grainy.</li>
+          <li>At low detail clouds are softer, more so while time is sped up or you turn quickly.</li>
+          <li>Clouds do not cast shadows on each other from one layer to the next.</li>
+          <li>It has not been measured on a real laptop or phone.</li>
+        </ul>
+        </section>
+        <section id="sources">
+          <h2>Sources</h2>
+        <ul>
+          <li><a href="https://advances.realtimerendering.com/s2015/The%20Real-time%20Volumetric%20Cloudscapes%20of%20Horizon%20-%20Zero%20Dawn%20-%20ARTR.pdf">Schneider, The real-time volumetric cloudscapes of Horizon: Zero Dawn, 2015</a> Carving clouds out of billows.</li>
+          <li><a href="https://sebh.github.io/publications/egsr2020.pdf">Hillaire, A scalable and production ready sky and atmosphere, 2020</a> The air that lights them.</li>
+          <li><a href="https://en.wikipedia.org/wiki/Daylight">Daylight</a> Measured light under clear and overcast skies.</li>
+          <li><a href="https://cloudatlas.wmo.int/en/cumulus-cu.html">World Meteorological Organization, International Cloud Atlas: cumulus</a> Outlines, level undersides, and when edges are ragged.</li>
+          <li><a href="https://downloads.psl.noaa.gov/BLO/Air-Sea/ATOMIC/References/nuijens_BarbadosCloudqj2307.pdf">Nuijens and others, 2014</a> How high clouds start over the sea, measured for two years at Barbados.</li>
+          <li><a href="https://acp.copernicus.org/articles/25/17331/2025/">Bony and others, 2025</a> Sizes of clouds measured from an aircraft over the Atlantic.</li>
+          <li><a href="https://en.wikipedia.org/wiki/Trade_wind_cumulus_cloud">Trade wind cumulus</a> How high clouds of the open sea reach.</li>
+          <li><a href="https://en.wikipedia.org/wiki/Stratocumulus_cloud">Stratocumulus</a>, <a href="https://en.wikipedia.org/wiki/Cumulus_cloud">cumulus</a> and <a href="https://en.wikipedia.org/wiki/Cumulonimbus_cloud">cumulonimbus</a> Heights, and where they occur.</li>
+          <li><a href="https://en.wikipedia.org/wiki/22%C2%B0_halo">22° halo</a> The ring around the sun.</li>
+        </ul>
+        </section>
+      </div>
+    </main>
+    <footer>
+      <p>© 2026 Aaditya Bhure</p>
+      <a href="https://github.com/AadityaBhure/Project-Labs">Source on GitHub</a>
+    </footer>
+    <script type="module" src="/src/contents.ts"></script>
+    <script type="module" src="/src/theme.ts"></script>
+  </body>
+</html>

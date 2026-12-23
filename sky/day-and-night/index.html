@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Day and night, Vogelkop27 Labs</title>
+    <meta name="description" content="Do sunrise, noon and moonlight all look right on the water? Two skies over the same sea, and the answer." />
+    <meta name="theme-color" content="#101c21" />
+    <link rel="canonical" href="https://labs.vogelkop27.com/sky/day-and-night/" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      if (localStorage.getItem('theme') === 'light') document.documentElement.dataset.theme = 'light'
+    </script>
+    <link rel="stylesheet" href="/src/labs.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="bar">
+        <nav class="path" aria-label="Where you are"><a href="/">Labs</a><a href="/sky/">Sky</a></nav>
+        <button class="theme" type="button" hidden>Light theme</button>
+      </div>
+      <div class="opening">
+        <div>
+          <h1>Day and night</h1>
+          <p>Do sunrise, noon and moonlight all look right on the water? Two ways of making a sky, over the same sea, with the real sun, moon and stars.</p>
+          <p class="answer">Yes, if the light is followed through real air. One rule gives every colour of the day, and it costs almost nothing.</p>
+          <p><a class="button" href="./real-air/">Watch the sunset</a></p>
+        </div>
+        <a href="./real-air/" tabindex="-1" aria-hidden="true"><img src="./pictures/real-air.jpg" width="1280" height="720" alt="" /></a>
+      </div>
+    </header>
+    <main class="body">
+      <nav class="contents" aria-label="On this page">
+        <a href="#tests">The tests</a>
+        <a href="#answer">How it works</a>
+        <a href="#controls">What you can change</a>
+        <a href="#pictures">Side by side</a>
+        <a href="#cost">What it costs</a>
+        <a href="#truth">How true it is</a>
+        <a href="#limits">Not yet</a>
+        <a href="#sources">Sources</a>
+      </nav>
+      <div>
+        <section id="tests">
+          <h2>The tests</h2>
+        <div class="tests">
+          <a href="./painted/">
+            <img src="./pictures/painted.jpg" width="1280" height="720" loading="lazy" alt="" />
+            <strong>Painted sky</strong>
+            <span>How far do a few well-chosen colours go?</span>
+          </a>
+          <a href="./real-air/">
+            <img src="./pictures/real-air.jpg" width="1280" height="720" loading="lazy" alt="" />
+            <strong>Real air</strong>
+            <span>Can real air colour a whole day and night by itself?</span>
+          </a>
+        </div>
+        </section>
+        <section id="answer">
+          <h2>How it works</h2>
+          <figure>
+            <div class="flow" data-flow="air"></div>
+            <figcaption>Sunlight reaching someone at sea. Overhead it crosses little air. At the horizon it crosses about 38 times as much, which scatters the blue away and leaves orange. The air is drawn far deeper than it is.</figcaption>
+          </figure>
+          <p>Nobody chose the colours of the better sky. They come from what the light passes on its way.</p>
+        <dl class="terms">
+          <dt>Air</dt><dd>Molecules scatter blue light most, which makes the day blue and the sunset orange. Haze near the sea makes the glow around the sun. Ozone, high up, keeps the sky blue after sunset.</dd>
+          <dt>Sun and moon</dt><dd>Their real places for any date, hour and place at sea, with the moon's true phase and tilt. The same air colours moonlight.</dd>
+          <dt>Stars</dt><dd>5,656 real stars. Each one appears when the sky behind it is dark enough to see it, so they come out one by one, brightest first, and a full moon hides most of them.</dd>
+          <dt>The sea</dt><dd>The finished sea from the first project. It reflects this sky and takes its light from it, so the path of light under the sun or moon needs nothing extra.</dd>
+          <dt>Eyes</dt><dd>A bright day gives tens of millions of times more light than a night without a moon. The picture brightens as the light goes, the way eyes adjust, and colours fade in the dark.</dd>
+        </dl>
+        <p>The painted sky has the same sun, moon and stars. Only its colours differ: nine sets, chosen by eye for nine heights of the sun and blended in between.</p>
+        </section>
+        <section id="controls">
+          <h2>What you can change</h2>
+        <dl class="terms">
+          <dt>Moment</dt><dd>Jumps to the next first light, sunset, full moon and so on, or to the sky right now.</dd>
+          <dt>Ship's time and date</dt><dd>Any minute of the year. Noon is when the sun is about highest.</dd>
+          <dt>Speed of time</dt><dd>From stopped, through real time, to a whole day in just over a minute. It starts at a minute a second, so a day takes 24 minutes.</dd>
+          <dt>Place</dt><dd>Five seas from the Arctic to the Southern Ocean. The sun climbs differently in each, and the stars change.</dd>
+          <dt>Sea</dt><dd>The ten ready-made seas, from calm to violent storm.</dd>
+          <dt>Eyes in the dark</dt><dd>How bright the night looks.</dd>
+        </dl>
+        </section>
+        <section id="pictures">
+          <h2>Side by side</h2>
+        <div class="pair">
+          <figure>
+            <img src="./pictures/painted.jpg" width="1280" height="720" loading="lazy" alt="A pale pink sky at sunset over a grey-blue sea." />
+            <figcaption>Painted, at sunset. Pleasant, but the glow is a soft round patch and the sea stays grey.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/real-air.jpg" width="1280" height="720" loading="lazy" alt="An orange band along the horizon at sunset, fading to blue-grey above." />
+            <figcaption>Real air at the same moment. The orange hugs the horizon, and the sea picks it up.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/painted-first-light.jpg" width="1280" height="720" loading="lazy" alt="A dim purple sky before sunrise." />
+            <figcaption>Painted, at first light, with the sun 7° below the horizon.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/first-light.jpg" width="1280" height="720" loading="lazy" alt="A thin orange band under a deep blue sky before sunrise." />
+            <figcaption>Real air, at first light.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/midday.jpg" width="1280" height="720" loading="lazy" alt="Clear blue sky and blue sea with small flashes of sunlight." />
+            <figcaption>Midday. The sea is blue because the sky is.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/full-moon.jpg" width="1280" height="720" loading="lazy" alt="A full moon in a dark blue sky with a wide silver path on the water." />
+            <figcaption>A full moon, with only the brightest stars left.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/milky-way.jpg" width="1280" height="720" loading="lazy" alt="A dark sky full of stars with the pale glow of the Milky Way." />
+            <figcaption>A night without a moon, facing the middle of the galaxy.</figcaption>
+          </figure>
+        </div>
+        </section>
+        <section id="cost">
+          <h2>What it costs</h2>
+        <p>Milliseconds per frame at 1920 by 1080. A page running at 60 frames a second has 16.7 to spend. Measured on 23 December 2026 on an RTX 4060 Ti, and on the small graphics chip built into an AMD desktop processor, which stands in for a basic laptop.</p>
+        <div class="wide">
+          <table>
+            <thead>
+              <tr><th scope="col">What</th><th scope="col">RTX 4060 Ti</th><th scope="col">Built-in AMD</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">Painted sky</th><td>under 0.1</td><td>under 0.1</td></tr>
+              <tr><th scope="row">Real air (chosen)</th><td>0.2 to 0.5</td><td>0.4 to 0.9</td></tr>
+              <tr><th scope="row">Whole picture with real air, sea included</th><td>4 to 6</td><td>22 to 24</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>The sky is worked out once a frame as a small picture, 256 by 96, and looked up from there. Two tables of how light passes through the air are made when the page opens, in under 0.1 seconds.</p>
+        <p>The sea is what costs. On the built-in chip the page steps down to a simpler sea by itself after a few seconds, and then ran at 57 to 65 frames a second.</p>
+        </section>
+        <section id="truth">
+          <h2>How true it is</h2>
+        <div class="wide">
+          <table>
+            <thead>
+              <tr><th scope="col">What was compared</th><th scope="col">Ours</th><th scope="col">Expected</th><th scope="col">According to</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">Light with the sun overhead</th><td class="ours">123,000 lux</td><td>120,000 lux</td><td>measured daylight</td></tr>
+              <tr><th scope="row">Light at sunset under a clear sky</th><td class="ours">640 lux</td><td>400 lux</td><td>measured daylight</td></tr>
+              <tr><th scope="row">Light when the sun is 6° down</th><td class="ours">5.3 lux</td><td>3.4 lux</td><td>measured daylight</td></tr>
+              <tr><th scope="row">Light of a full moon 24° up</th><td class="ours">0.10 lux</td><td>0.05 to 0.3 lux</td><td>measured moonlight</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <ul>
+          <li>The sun's place was compared with NASA's planetary tables at four places over a year. It was usually within 0.04°, and 0.11° out at worst. The sun is 0.5° wide.</li>
+          <li>The moon was usually within 0.13°, and 0.33° out at worst. The lit part was never more than 1 percentage point out.</li>
+          <li>Every steady star brighter than magnitude 4 in the Yale star catalogue is there, 95% of them within a thousandth of a degree.</li>
+          <li>A clear blue sky alone gives about 7,300 lux at noon here, less than the 10,000 or more usually quoted, because this air is very clean.</li>
+          <li>The Milky Way's place is right, but its clouds are invented. The dark plains on the moon are simple ovals where the real ones lie.</li>
+          <li>How bright each hour looks on the screen was chosen by eye. No screen can show the real range.</li>
+        </ul>
+        </section>
+        <section id="limits">
+          <h2>What it cannot do yet</h2>
+        <ul>
+          <li>There is no weather here. <a href="/sky/clouds/">Clouds</a> puts clouds in this sky; fog and rain come later.</li>
+          <li>The air is always equally clear. Dust and haze, which make the reddest sunsets, cannot be added yet.</li>
+          <li>There are no planets, so the evening star is missing. Eclipses are not drawn.</li>
+          <li>Only the sun or the moon, whichever is brighter, makes a path on the water at any time.</li>
+          <li>It has not been measured on a real laptop or phone.</li>
+        </ul>
+        </section>
+        <section id="sources">
+          <h2>Sources</h2>
+        <ul>
+          <li><a href="https://sebh.github.io/publications/egsr2020.pdf">Hillaire, A scalable and production ready sky and atmosphere, 2020</a> The method for real air.</li>
+          <li><a href="https://ssd.jpl.nasa.gov/horizons/">JPL Horizons</a> The places of the sun and moon used for checking.</li>
+          <li><a href="https://heasarc.gsfc.nasa.gov/w3browse/star-catalog/sao.html">Smithsonian star catalogue, from NASA HEASARC</a> Where the stars are, how bright, and their colours.</li>
+          <li><a href="https://en.wikipedia.org/wiki/Daylight">Daylight</a> Measured light from noon to dusk.</li>
+          <li><a href="https://en.wikipedia.org/wiki/Moonlight">Moonlight</a> Measured light of a full moon.</li>
+          <li><a href="https://en.wikipedia.org/wiki/Air_mass_(astronomy)">Air mass</a> How much more air low sunlight crosses.</li>
+        </ul>
+        </section>
+      </div>
+    </main>
+    <footer>
+      <p>© 2026 Aaditya Bhure</p>
+      <a href="https://github.com/AadityaBhure/Project-Labs">Source on GitHub</a>
+    </footer>
+    <script type="module" src="/src/contents.ts"></script>
+    <script type="module" src="/src/sky-flow.ts"></script>
+    <script type="module" src="/src/theme.ts"></script>
+  </body>
+</html>

@@ -5,7 +5,7 @@
 
 import type { Context } from './gl.ts'
 import { createProgram } from './gl.ts'
-import { SKY } from './light.ts'
+import { lightOf } from './light.ts'
 import type { Bow } from './bow.ts'
 import type { View } from './water.ts'
 
@@ -13,6 +13,7 @@ const FLOATS = 8
 
 export function createSpray(context: Context, capacity: number) {
   const { gl } = context
+  const light = lightOf(context)
   const data = new Float32Array(capacity * FLOATS)
   for (let i = 0; i < capacity; i++) data[i * FLOATS + 3] = -1e6
   const array = gl.createVertexArray()
@@ -59,11 +60,11 @@ void main() {
 in vec2 vAt;
 in float vStrength;
 out vec4 colour;
-${SKY}
+${light.glsl}
 void main() {
   float r = dot(vAt, vAt);
   if (r > 1.0) discard;
-  colour = vec4(finish(vec3(0.72, 0.78, 0.82)), vStrength * (1.0 - r) * (1.0 - r * 0.5));
+  colour = vec4(finish(vec3(0.72, 0.78, 0.82) * (0.55 * SKYLIGHT + 0.45 * SUNSHINE * reaching(vec3(0.0)))), vStrength * (1.0 - r) * (1.0 - r * 0.5));
 }`)
   let next = 0
   let owed = 0
@@ -113,6 +114,7 @@ void main() {
       gl.enable(gl.BLEND)
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
       program.use()
+      light.bind(program)
       const f = 1 / Math.tan(view.halfAngle)
       gl.uniformMatrix4fv(program.at('uView'), false, view.viewProjection)
       gl.uniform3f(program.at('uLens'), view.height / view.width, f, view.height / 2)

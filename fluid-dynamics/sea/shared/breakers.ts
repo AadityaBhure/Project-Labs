@@ -13,7 +13,8 @@
 import { TALL } from './foam.ts'
 import type { Context, Program, Target } from './gl.ts'
 import { FULLSCREEN, bindTexture, createProgram, createTarget } from './gl.ts'
-import { SKY } from './light.ts'
+import type { Light } from './light.ts'
+import { lightOf } from './light.ts'
 import type { Surface } from './surface.ts'
 import type { View } from './water.ts'
 
@@ -227,12 +228,12 @@ void main() {
   vWay = place.xyz - uEye;
 }`
 
-const DRAW_FRAGMENT = /* glsl */ `
+const drawFragment = (light: Light) => /* glsl */ `
 in vec2 vAt;
 flat in vec4 vKind;
 in vec3 vWay;
 out vec4 colour;
-${SKY}
+${light.glsl}
 float dots(vec2 p) {
   vec2 i = floor(p);
   vec2 f = fract(p) - 0.5;
@@ -256,12 +257,13 @@ void main() {
   }
   // Drops pass light on, so spray glows when the sun is behind it.
   float ahead = max(dot(normalize(vWay), SUN), 0.0);
-  vec3 light = vec3(0.42, 0.50, 0.58) + SUNLIGHT * (0.30 + 0.9 * pow(ahead, 5.0));
+  vec3 light = SKYLIGHT * vec3(0.42, 0.50, 0.58) + SUNLIGHT * reaching(vWay) * (0.30 + 0.9 * pow(ahead, 5.0));
   colour = vec4(finish(light * (vKind.w > 0.5 ? 0.8 : 0.66 + 0.34 * vKind.x)), cover * vKind.y);
 }`
 
 export function createBreakers(context: Context, options: { cells: number; drops: number }) {
   const { gl } = context
+  const lit = lightOf(context)
   const N = options.cells
   const size = N * CELL
   const rolls = [0, 1].map(() => {
@@ -288,7 +290,7 @@ export function createBreakers(context: Context, options: { cells: number; drops
     gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, -1])
     gl.clearBufferfv(gl.COLOR, 1, [0, 0, 0, 0])
   }
-  const painter = createProgram(gl, DRAW_VERTEX, DRAW_FRAGMENT)
+  const painter = createProgram(gl, DRAW_VERTEX, drawFragment(lit))
   const empty = gl.createVertexArray()
   let roller: Program | null = null
   let flyer: Program | null = null
@@ -376,6 +378,7 @@ export function createBreakers(context: Context, options: { cells: number; drops
       gl.enable(gl.BLEND)
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
       painter.use()
+      lit.bind(painter)
       bindTexture(gl, 0, flights[flight].textures[0])
       bindTexture(gl, 1, flights[flight].textures[1])
       gl.uniform1i(painter.at('uPlaces'), 0)

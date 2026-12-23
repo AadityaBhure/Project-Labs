@@ -9,7 +9,7 @@ import type { Boat } from './boat.ts'
 import type { Context } from './gl.ts'
 import { createProgram } from './gl.ts'
 import { deck, DRAUGHT, half, halfAt, keel, LENGTH, STATIONS } from './hull.ts'
-import { SKY } from './light.ts'
+import { lightOf } from './light.ts'
 import type { View } from './water.ts'
 
 /** Places along the hull that throw water, from just aft of the widening to the stem. */
@@ -61,6 +61,7 @@ export interface Bow {
 
 export function createBow(context: Context): Bow {
   const { gl } = context
+  const light = lightOf(context)
   const strips: Strip[] = []
   const now: Strip = { time: 0, data: new Float32Array(2 * ACROSS * 7), flights: new Float32Array(2 * ACROSS), way: 0 }
   /** How far above the sea each strip leaves the hull. */
@@ -108,7 +109,7 @@ in vec3 vNormal;
 in vec3 vWay;
 in vec4 vKind;
 out vec4 colour;
-${SKY}
+${light.glsl}
 float grain(vec2 p) {
   vec2 i = floor(p);
   vec2 f = fract(p);
@@ -129,11 +130,12 @@ void main() {
   vec3 way = normalize(vWay);
   vec3 n = normalize(vNormal + 0.5 * vec3(web - 0.5, 0.0, grain(q + 47.0) - 0.5));
   if (dot(n, way) > 0.0) n = -n;
-  float lit = max(dot(n, SUN), 0.0);
-  float through = max(dot(-n, SUN), 0.0);
+  float shone = reaching(vWay);
+  float lit = max(dot(n, SUN), 0.0) * shone;
+  float through = max(dot(-n, SUN), 0.0) * shone;
   float mirror = 0.02 + 0.98 * pow(1.0 - max(dot(n, -way), 0.0), 5.0);
-  vec3 clear = mix(vec3(0.03, 0.13, 0.15) + SUNLIGHT * vec3(0.02, 0.10, 0.09) * through, sky(reflect(way, n)), mirror);
-  vec3 foam = (vec3(0.40, 0.48, 0.56) + SUNLIGHT * (0.45 * lit + 0.28 * through)) * (0.72 + 0.4 * web);
+  vec3 clear = mix(SKYLIGHT * vec3(0.03, 0.13, 0.15) + SUNLIGHT * vec3(0.02, 0.10, 0.09) * through, sky(reflect(way, n)), mirror);
+  vec3 foam = (SKYLIGHT * vec3(0.40, 0.48, 0.56) + SUNLIGHT * (0.45 * lit + 0.28 * through)) * (0.72 + 0.4 * web);
   float solid = mix(0.72, 0.95, white);
   // It starts out as part of the sea, not as an edge.
   colour = vec4(finish(mix(clear, foam, white)), cover * solid * smoothstep(0.0, 0.12, age));
@@ -325,6 +327,7 @@ void main() {
       gl.enable(gl.BLEND)
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
       program.use()
+      light.bind(program)
       gl.uniformMatrix4fv(program.at('uView'), false, view.viewProjection)
       gl.uniform3fv(program.at('uEye'), view.eye)
       gl.bindVertexArray(array)

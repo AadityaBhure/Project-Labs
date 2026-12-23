@@ -3,7 +3,8 @@
 import type { Context, Program } from './gl.ts'
 import { FULLSCREEN, bindTexture, createProgram } from './gl.ts'
 import { BEAM, LENGTH, SHAPE, TRACE } from './hull.ts'
-import { CURVE, SKY } from './light.ts'
+import type { Light } from './light.ts'
+import { CURVE, lightOf } from './light.ts'
 import { measuredFoam, measuredSlope } from './spectrum.ts'
 import type { Roll } from './breakers.ts'
 import type { FoamField } from './foam.ts'
@@ -61,8 +62,9 @@ uniform mat3 uBoatTurn;
 uniform sampler2D uRoll;
 uniform vec4 uRollAt;   // corner, size, 1 if crests can break
 ${SHAPE}
+// Read inside the triangle even where it covers part of a pixel, or the horizon gets dark specks.
 out vec2 vRest;
-out vec3 vWorld;
+centroid out vec3 vWorld;
 flat out vec2 vSqueeze;
 ${surface.glsl}
 
@@ -99,10 +101,10 @@ void main() {
   gl_Position = uView * vec4(p, 1.0);
 }`
 
-const fragment = (surface: Surface) => /* glsl */ `
+const fragment = (surface: Surface, light: Light) => /* glsl */ `
 #define PIXELS
 in vec2 vRest;
-in vec3 vWorld;
+centroid in vec3 vWorld;
 flat in vec2 vSqueeze;
 uniform vec3 uEye;
 uniform float uHidden;     // slope of the ripples too small for any grid
@@ -119,7 +121,7 @@ uniform vec3 uStreaks;     // wind direction, how far foam is drawn into lines
 uniform vec4 uBoat;        // place, 1 if there is a boat
 uniform mat3 uBoatTurn;
 out vec4 colour;
-${SKY}
+${light.glsl}
 ${TRACE}
 ${surface.glsl}
 
@@ -127,7 +129,7 @@ ${surface.glsl}
 vec3 boatColour(vec3 p) {
   vec3 paint = p.y < 0.05 ? vec3(0.34, 0.075, 0.05) : vec3(0.62, 0.6, 0.55);
   vec3 out_ = uBoatTurn * vec3(p.x, 0.0, max(0.0, abs(p.z) - 2.0) * sign(p.z));
-  return paint * (SUNLIGHT * 1.9 * max(dot(normalize(out_ + vec3(0.0, 0.05, 0.0)), SUN), 0.0) + vec3(0.25, 0.32, 0.38));
+  return paint * (SUNLIGHT * 1.9 * max(dot(normalize(out_ + vec3(0.0, 0.05, 0.0)), SUN), 0.0) + SKYLIGHT * vec3(0.25, 0.32, 0.38));
 }
 
 float hash(vec2 p) {
@@ -185,6 +187,7 @@ void main() {
   vec3 toEye = uEye - vWorld;
   float far = length(toEye);
   vec3 v = toEye / far;
+  float shone = reaching(-toEye);
   vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
   // Facets turned away from the viewer are hidden by others in front, so lean them back.
   float facing = dot(n, v);
@@ -222,13 +225,13 @@ void main() {
   float tan2 = (1.0 - nh * nh) / (nh * nh);
   float facets = exp(-tan2 / rough) / (3.14159 * rough * nh * nh * nh * nh);
   float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(v, h), 0.0), 5.0);
-  vec3 glitter = SUNLIGHT * 2.6 * fresnel * facets / (4.0 * max(facing, 0.12)) * smoothstep(-0.05, 0.1, dot(n, SUN)) * sunny;
+  vec3 glitter = SUNLIGHT * 2.6 * fresnel * facets / (4.0 * max(facing, 0.12)) * smoothstep(-0.05, 0.1, dot(n, SUN)) * sunny * shone;
 
   // Light coming back out of the water, strongest through thin crests with the sun behind them.
   float crest = clamp(vWorld.y / max(uHeight, 0.3) + 0.35, 0.0, 1.4);
   float through = pow(max(dot(-v, SUN), 0.0), 3.0) * crest * pow(max(0.5 - 0.5 * dot(SUN, n), 0.0), 2.0);
-  vec3 body = vec3(0.004, 0.022, 0.034) + vec3(0.012, 0.062, 0.062) * (0.42 * max(dot(n, SUN), 0.0) * mix(0.35, 1.0, sunny) + 0.16 * crest)
-            + vec3(0.03, 0.22, 0.19) * through * 1.6;
+  vec3 body = SKYLIGHT * vec3(0.004, 0.022, 0.034) + vec3(0.012, 0.062, 0.062) * (SUNSHINE * shone * 0.42 * max(dot(n, SUN), 0.0) * mix(0.35, 1.0, sunny) + SKYLIGHT * 0.16 * crest)
+            + SUNSHINE * shone * vec3(0.03, 0.22, 0.19) * through * 1.6;
 
   if (beside) {
     // The part of the hull under water, seen through it.
@@ -284,27 +287,26 @@ void main() {
   }
   // Foam is a layer of bubbles, thicker in some places than others.
   if (foam > 0.01) foam *= 0.62 + 0.38 * mix(noise(vRest * 6.0) * 0.6 + noise(vRest * 23.0) * 0.7, 0.7, smoothstep(20.0, 80.0, far));
-  vec3 white = vec3(0.62, 0.67, 0.71) * (0.5 + 0.85 * max(dot(n, SUN), 0.0) * mix(0.35, 1.0, sunny));
+  vec3 white = vec3(0.62, 0.67, 0.71) * (SKYLIGHT * 0.5 + SUNSHINE * shone * 0.85 * max(dot(n, SUN), 0.0) * mix(0.35, 1.0, sunny));
   c = mix(c, white, foam * 0.9);
 
   c = mix(c, sky(vec3(-v.x, 0.0, -v.z)), 1.0 - exp(-pow(far / 9000.0, 1.4)));
   colour = vec4(finish(c), 1.0);
 }`
 
-const SKY_FRAGMENT = /* glsl */ `
+const skyFragment = (light: Light) => /* glsl */ `
 uniform vec2 uSpan;
 uniform vec2 uTurn;
 uniform vec2 uSize;
 out vec4 colour;
-${SKY}
+${light.glsl}
 void main() {
   vec2 p = (gl_FragCoord.xy / uSize * 2.0 - 1.0) * uSpan;
   float cp = cos(uTurn.y), sp = sin(uTurn.y), cy = cos(uTurn.x), sy = sin(uTurn.x);
   vec3 d = normalize(vec3(p, -1.0));
   d = vec3(d.x, d.y * cp - d.z * sp, d.y * sp + d.z * cp);
   d = vec3(d.x * cy + d.z * sy, d.y, -d.x * sy + d.z * cy);
-  vec3 c = sky(d) + SUNLIGHT * 30.0 * smoothstep(0.99996, 0.99998, dot(d, SUN));
-  colour = vec4(finish(c), 1.0);
+  colour = vec4(finish(beyond(d)), 1.0);
 }`
 
 const SECTORS = 32
@@ -358,6 +360,7 @@ export function tail(share: number): number {
 
 export function createWater(context: Context, detail: 'high' | 'low') {
   const { gl } = context
+  const light = lightOf(context)
   const mesh = detail === 'high' ? buildMesh(260, 14) : buildMesh(170, 8)
   const array = gl.createVertexArray()
   gl.bindVertexArray(array)
@@ -370,7 +373,7 @@ export function createWater(context: Context, detail: 'high' | 'low') {
   gl.bindVertexArray(null)
   const empty = gl.createVertexArray()
 
-  const background = createProgram(gl, FULLSCREEN, SKY_FRAGMENT)
+  const background = createProgram(gl, FULLSCREEN, skyFragment(light))
   let program: Program | null = null
   let shown = ''
 
@@ -379,13 +382,14 @@ export function createWater(context: Context, detail: 'high' | 'low') {
       const { wind, sharp } = look
       if (shown !== surface.glsl) {
         program?.dispose()
-        program = createProgram(gl, vertex(surface), fragment(surface))
+        program = createProgram(gl, vertex(surface), fragment(surface, light))
         shown = surface.glsl
       }
       const p = program!
       gl.enable(gl.DEPTH_TEST)
       gl.disable(gl.BLEND)
       p.use()
+      light.bind(p)
       gl.uniformMatrix4fv(p.at('uView'), false, view.viewProjection)
       gl.uniform3fv(p.at('uEye'), view.eye)
       gl.uniform2f(p.at('uMiddle'), look.middle?.[0] ?? view.eye[0], look.middle?.[1] ?? view.eye[2])
@@ -431,6 +435,7 @@ export function createWater(context: Context, detail: 'high' | 'low') {
       gl.depthFunc(gl.LEQUAL)
       gl.depthRange(1, 1)
       background.use()
+      light.bind(background)
       gl.bindVertexArray(empty)
       const t = Math.tan(view.halfAngle)
       gl.uniform2f(background.at('uSpan'), (t * view.width) / view.height, t)
@@ -442,8 +447,9 @@ export function createWater(context: Context, detail: 'high' | 'low') {
   }
 }
 
-export function lookFrom(eye: [number, number, number], yaw: number, pitch: number, width: number, height: number): View {
-  const halfAngle = Math.min(0.62, Math.max(0.42, Math.atan((Math.tan(0.42) * height) / width)))
+/** `closer` magnifies, like binoculars. */
+export function lookFrom(eye: [number, number, number], yaw: number, pitch: number, width: number, height: number, closer = 1): View {
+  const halfAngle = Math.atan(Math.tan(Math.min(0.62, Math.max(0.42, Math.atan((Math.tan(0.42) * height) / width)))) / closer)
   const f = 1 / Math.tan(halfAngle)
   const near = 0.15
   const far = 20_000

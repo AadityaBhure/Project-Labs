@@ -1,4 +1,24 @@
-/* One low sun and one sky for every test. Plain enough to judge the water by. */
+/* One low sun and one sky for every test of the sea. Plain enough to judge the water by. */
+
+import type { Context, Program } from './gl.ts'
+
+/** Where light comes from. Another section can put its own sky over this sea. */
+export interface Light {
+  /**
+   * GLSL defining:
+   *   vec3 SUN        direction of the brightest light, sun or moon
+   *   vec3 SUNLIGHT   its colour and strength, 1 for the fixed sun
+   *   vec3 SUNSHINE   the same without the fixed sun's own tint, for things coloured to suit it
+   *   vec3 SKYLIGHT   light from the whole sky, compared with the fixed one
+   *   vec3 sky(vec3 d)      what the sea mirrors from a direction
+   *   vec3 beyond(vec3 d)   what the eye sees there, with the sun's disc
+   *   float reaching(vec3 off)   share of SUN's light that gets to a place this far from the viewer
+   *   vec3 finish(vec3 c)   from light to screen
+   */
+  glsl: string
+  /** Hands a program its values. Texture units from 9 up are free. */
+  bind(program: Program): void
+}
 
 export const SUN = (() => {
   const up = 0.3
@@ -7,9 +27,11 @@ export const SUN = (() => {
   return [flat * Math.cos(angle), Math.sin(up), flat * Math.sin(angle)] as const
 })()
 
-export const SKY = /* glsl */ `
+const SKY = /* glsl */ `
 const vec3 SUN = vec3(${SUN.map((v) => v.toFixed(5)).join(', ')});
 const vec3 SUNLIGHT = vec3(1.0, 0.80, 0.58);
+const vec3 SUNSHINE = vec3(1.0);
+const vec3 SKYLIGHT = vec3(1.0);
 
 vec3 sky(vec3 d) {
   float up = max(d.y, 0.0);
@@ -19,6 +41,12 @@ vec3 sky(vec3 d) {
   return c;
 }
 
+vec3 beyond(vec3 d) {
+  return sky(d) + SUNLIGHT * 30.0 * smoothstep(0.99996, 0.99998, dot(d, SUN));
+}
+
+float reaching(vec3 off) { return 1.0; }
+
 vec3 finish(vec3 c) {
   c *= 1.15;
   c = (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14);
@@ -27,6 +55,8 @@ vec3 finish(vec3 c) {
   return c + (fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584)))) - 0.5) / 255.0;
 }
 `
+
+export const lightOf = (context: Context): Light => context.light ?? { glsl: SKY, bind: () => undefined }
 
 const EARTH = 6_371_000 / (1 - 0.13)
 /** The curve of the Earth, so the horizon sits where it should. */

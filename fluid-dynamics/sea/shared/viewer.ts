@@ -1,10 +1,6 @@
 /* The page around a test: canvas, camera, sliders and measurements. */
 
 import type { Boat } from './boat.ts'
-import type { Roll } from './breakers.ts'
-import { createBreakers } from './breakers.ts'
-import type { FoamField } from './foam.ts'
-import { createFoam } from './foam.ts'
 import type { Context } from './gl.ts'
 import { createContext, createTimer } from './gl.ts'
 import type { Option, Settings } from './options.ts'
@@ -13,7 +9,8 @@ import type { SeaState } from './spectrum.ts'
 import type { Surface } from './surface.ts'
 import { signs } from './tests.ts'
 import type { Patch, View } from './water.ts'
-import { createWater, foamCover, lookFrom } from './water.ts'
+import { lookFrom } from './water.ts'
+import { createWholeSea } from './whole-sea.ts'
 import './viewer.css'
 
 export interface Slider {
@@ -88,11 +85,8 @@ export function show(title: string, build: (context: Context, state: Settings) =
   const begin: Settings = { ...DEFAULTS, ...start }
   let state = fromLink(location.hash.slice(1), begin)
   const scene = build(context, state)
-  const water = createWater(context, phone ? 'low' : 'high')
   const timer = createTimer(gl)
-  let foam: ReturnType<typeof createFoam> | null = null
-  let foamDetail = phone ? 512 : 1024
-  let breakers: ReturnType<typeof createBreakers> | null = null
+  const sea = createWholeSea(context, timer, phone)
   let eyeHeight = 3
   /** Where the viewer stands; only checks move it. */
   const stand = [0, 0]
@@ -126,8 +120,7 @@ export function show(title: string, build: (context: Context, state: Settings) =
     due = window.setTimeout(() => {
       due = 0
       ;(scene.setState ?? ((s: SeaState) => scene.surface.setState(s)))({ ...state })
-      foam?.unsettle()
-      breakers?.unsettle()
+      sea.unsettle()
       const link = toLink(state, begin)
       history.replaceState(null, '', link ? `#${link}` : location.pathname)
     }, 90)
@@ -271,30 +264,7 @@ export function show(title: string, build: (context: Context, state: Settings) =
   let since = previous
   let triangles = 0
   let smoothEye = 0
-  let field: FoamField | null = null
-  let roll: Roll | null = null
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-
-  /** The way most breaking waves travel: with the wind, unless swell is much the stronger. */
-  function heading(): [number, number] {
-    const swell = state.swellHeight ** 2
-    const cross = state.crossHeight ** 2
-    const wind = 3 * Math.max(0.05, scene.surface.waveHeight ** 2 - swell - cross)
-    const x = wind * Math.cos(state.windAngle) + swell * Math.cos(state.swellAngle) + cross * Math.cos(state.crossAngle)
-    const z = wind * Math.sin(state.windAngle) + swell * Math.sin(state.swellAngle) + cross * Math.sin(state.crossAngle)
-    const long = Math.hypot(x, z) || 1
-    return [x / long, z / long]
-  }
-
-  /** Violent seas carry water metres sideways, so the mesh is centred on the water that is below the viewer now. */
-  function middle(): [number, number] {
-    const [x, , z] = view.eye
-    const at = scene.surface.rest?.(x, z, t)
-    if (!at) return [x, z]
-    const far = Math.hypot(at[0] - x, at[1] - z)
-    const share = Math.min(1, Math.max(0, (far - 0.5) / 1.5))
-    return [x + (at[0] - x) * share, z + (at[1] - z) * share]
-  }
 
   function render(dt: number, simulate = true, ready?: Patch | null) {
     const w = Math.round(canvas.clientWidth * ratio)
@@ -319,34 +289,10 @@ export function show(title: string, build: (context: Context, state: Settings) =
       view = lookFrom([stand[0], Math.max(smoothEye, level - 0.5) + eyeHeight, stand[1]], yaw, pitch, w, h)
     }
 
-    const look = { wind: state.wind, windAngle: state.windAngle, sharp: state.sharp, foam: state.foam, middle: middle() }
-    field = null
-    roll = null
-    if (scene.surface.foams) {
-      foam ??= createFoam(context!, foamDetail, 0.45)
-      timer.measure('foam', () => (field = foam!.step(scene.surface, dt, [view.eye[0], view.eye[2]], {
-        cover: foamCover(look), life: state.foamLife, sharp: state.sharp,
-        // The top of the sea moves at about 3% of the wind.
-        drift: [Math.cos(state.windAngle) * state.wind * 0.03, Math.sin(state.windAngle) * state.wind * 0.03],
-      })))
-      breakers ??= createBreakers(context!, foamDetail > 512 ? { cells: 512, drops: 224 } : { cells: 256, drops: 112 })
-      timer.measure('breaking', () => (roll = breakers!.step(scene.surface, dt, [view.eye[0], view.eye[2]], {
-        // About a seventh of whitecap cover is water breaking now; the rest is what it leaves behind.
-        cover: foamCover(look) * 0.15,
-        heading: heading(), wind: [Math.cos(state.windAngle) * state.wind, Math.sin(state.windAngle) * state.wind],
-        gravity: state.gravity, sharp: state.sharp, curl: state.curl, spray: state.spray,
-      })))
-    }
-
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
-    gl.viewport(0, 0, w, h)
-    gl.clear(gl.DEPTH_BUFFER_BIT)
-    timer.measure('drawing', () => {
-      scene.draw?.(view, t, dt)
-      triangles = water.draw(scene.surface, view, look, patch, field, scene.boat?.pose, roll)
-      water.drawSky(view)
-      scene.after?.(view, t)
-      if (roll) breakers!.draw(view)
+    triangles = sea.draw(scene.surface, state, view, t, dt, {
+      patch, boat: scene.boat,
+      before: () => scene.draw?.(view, t, dt),
+      after: () => scene.after?.(view, t),
     })
   }
 
@@ -394,13 +340,7 @@ export function show(title: string, build: (context: Context, state: Settings) =
       slow = late > frames / 2 ? slow + 1 : 0
       if (slow >= 2) {
         slow = 0
-        if (foam && foamDetail > 512) {
-          foamDetail = 512
-          foam.dispose()
-          foam = null
-          breakers?.dispose()
-          breakers = null
-        } else if (!scene.lighten?.() && ratio > 0.75) ratio = Math.max(0.75, ratio - 0.25)
+        if (!sea.lighten() && !scene.lighten?.() && ratio > 0.75) ratio = Math.max(0.75, ratio - 0.25)
       }
       frames = late = 0
       since = now
@@ -412,7 +352,7 @@ export function show(title: string, build: (context: Context, state: Settings) =
     // For automated checks; not in the published site.
     Object.assign(window, {
       __sea: {
-        scene, timer, context, foam: () => foam, breakers: () => breakers, stand, settings: () => state, now: () => t, view: () => view,
+        scene, timer, context, foam: () => sea.foam, breakers: () => sea.breakers, stand, settings: () => state, now: () => t, view: () => view,
         set(s: Partial<Settings>) {
           state = { ...state, ...s }
           ;(scene.setState ?? ((x: SeaState) => scene.surface.setState(x)))({ ...state })

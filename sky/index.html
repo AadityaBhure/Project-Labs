@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Sky, Vogelkop27 Labs</title>
+    <meta name="description" content="Sky and weather prototypes by Vogelkop27 Labs." />
+    <meta name="theme-color" content="#101c21" />
+    <link rel="canonical" href="https://labs.vogelkop27.com/sky/" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      if (localStorage.getItem('theme') === 'light') document.documentElement.dataset.theme = 'light'
+    </script>
+    <link rel="stylesheet" href="/src/labs.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="bar">
+        <nav class="path" aria-label="Where you are"><a href="/">Labs</a></nav>
+        <button class="theme" type="button" hidden>Light theme</button>
+      </div>
+      <div class="top__row">
+        <h1>Sky</h1>
+        <p>Sun, moon, stars and weather, and the light they throw on the sea.</p>
+      </div>
+    </header>
+    <main>
+      <div class="flow" data-flow="sun"></div>
+      <p class="flow-note">The sun's path from midwinter to midsummer, seen from 40° north. Drag the sun to change the hour and the season.</p>
+      <div class="projects">
+        <a class="project" href="/sky/day-and-night/">
+          <img src="/sky/day-and-night/pictures/real-air.jpg" width="1280" height="720" alt="The sun just above the horizon in an orange sky, with a path of light on the waves." />
+          <span>
+            <h2 class="name">Day and night</h2>
+            <span>Do sunrise, noon and moonlight all look right on the water?</span>
+            <span class="project__state">Answered in December 2026. Two tests to try.</span>
+          </span>
+        </a>
+        <a class="project" href="/sky/clouds/">
+          <img src="/sky/clouds/pictures/volumetric.jpg" width="1280" height="720" loading="lazy" alt="Heaped clouds over the sea at sunset, orange where the sun reaches them." />
+          <span>
+            <h2 class="name">Clouds</h2>
+            <span>How much do real clouds add over flat ones, and can a weak computer draw them?</span>
+            <span class="project__state">Answered in December 2026. Two tests to try.</span>
+          </span>
+        </a>
+      </div>
+    </main>
+    <footer>
+      <p>© 2026 Aaditya Bhure</p>
+      <a href="https://github.com/AadityaBhure/Project-Labs">Source on GitHub</a>
+    </footer>
+    <script type="module" src="/src/sky-flow.ts"></script>
+    <script type="module" src="/src/theme.ts"></script>
+  </body>
+</html>

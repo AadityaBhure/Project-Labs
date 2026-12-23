@@ -10,15 +10,25 @@ const TESTS = [
   { slug: 'benchmark', name: 'Benchmark', question: 'How fast is each one on the device you are using?' },
 ]
 
-/** Where the visitor is, what this test asks, and the way to the tests on either side. */
-export function signs(name: string): string {
-  const at = TESTS.findIndex((test) => test.name === name)
-  const link = (i: number, word: string) => (TESTS[i] ? `<a href="/fluid-dynamics/sea/${TESTS[i].slug}/"><span>${word}</span> ${TESTS[i].name}</a>` : '')
+export interface Test {
+  slug: string
+  name: string
+  question: string
+}
+
+/**
+ * Where the visitor is, what this test asks, and the way to the tests on either side.
+ * `path` is the way down from Labs: each page's name and address, the project last.
+ */
+export function signs(name: string, tests: Test[] = TESTS, path: [string, string][] = [['Fluid Dynamics', '/fluid-dynamics/'], ['Sea', '/fluid-dynamics/sea/']]): string {
+  const at = tests.findIndex((test) => test.name === name)
+  const home = path[path.length - 1][1]
+  const link = (i: number, word: string) => (tests[i] ? `<a href="${home}${tests[i].slug}/"><span>${word}</span> ${tests[i].name}</a>` : '')
   return `
   <header>
-    <nav aria-label="Where you are"><a href="/">Labs</a><a href="/fluid-dynamics/">Fluid Dynamics</a><a href="/fluid-dynamics/sea/">Sea</a></nav>
+    <nav aria-label="Where you are"><a href="/">Labs</a>${path.map(([page, address]) => `<a href="${address}">${page}</a>`).join('')}</nav>
     <h1>${name}</h1>
-    <p>${TESTS[at].question}</p>
+    <p>${tests[at].question}</p>
   </header>
   <nav class="others" aria-label="Other tests">${link(at - 1, 'Previous')}${link(at + 1, 'Next')}</nav>`
 }
