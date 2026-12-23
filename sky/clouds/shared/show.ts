@@ -10,7 +10,7 @@ import { PATH, TESTS } from './tests.ts'
 
 const metres = (km: number) => (km < 1 ? `${Math.round(km * 100) * 10} m` : `${km.toFixed(1)} km`)
 const share = (v: number) => `${Math.round(v * 100)}%`
-const KEYS = ['cover', 'base', 'spread', 'tall', 'lumpy', 'ragged', 'high', 'highBase', 'kind'] as const
+const KEYS = ['cover', 'base', 'spread', 'tall', 'lumpy', 'ragged', 'rays', 'high', 'highBase', 'kind'] as const
 
 export function show(title: string, usual: Way): void {
   showSky(title, (context) => {
@@ -81,6 +81,7 @@ export function show(title: string, usual: Way): void {
           setting('base', 'Underside of the lowest', 0.3, 4, 0.1, () => metres(clouds.base))
           setting('spread', 'Highest start above that', 0, 2.5, 0.1, () => (clouds.spread < 0.05 ? 'all level' : metres(clouds.spread)))
           setting('tall', 'How tall they grow', 0.2, 10, 0.1, () => metres(clouds.tall))
+          setting('rays', 'Sunrays', 0, 1, 0.05, () => (clouds.rays < 0.05 ? 'none' : clouds.rays < 0.4 ? 'faint' : clouds.rays < 0.75 ? 'clear' : 'strong'))
           setting('high', 'High cloud', 0, 1, 0.01, () => (clouds.high < 0.01 ? 'none' : share(clouds.high)))
           setting('kind', 'Kind of high cloud', 0, 2, 0.05, () => (clouds.kind < 0.5 ? 'wisps' : clouds.kind < 1.5 ? 'a veil' : 'ripples'))
           setting('highBase', 'Height of high cloud', 4, 12, 0.5, () => metres(clouds.highBase))

@@ -72,6 +72,7 @@
           <dt>No ghosts</dt><dd>Near clouds cross the sky faster than far ones, so every pixel remembers how far away its cloud is. Where a moved pixel does not fit the new ones around it, it is dropped. An earlier version moved one picture of the whole sky instead, and clouds showed double.</dd>
           <dt>In the sea</dt><dd>The sea also mirrors clouds behind you, so the whole sky is painted onto a second, coarse picture, a strip each frame. It also tells how much daylight comes through.</dd>
           <dt>Light</dt><dd>Clouds take their colour from the real air of the first project. High clouds stay lit after the sun has set at sea. Clouds shade the water, dim the daylight, and hide the stars behind them.</dd>
+          <dt>Sunrays</dt><dd>Haze under the clouds is lit where the sun comes through a gap and dark where it does not. The shadows the clouds cast on the sea already tell where that is, so a ray only has to look there, and never goes through the clouds again. The moon makes rays too, but faint ones.</dd>
           <dt>High clouds</dt><dd>Wisps, veils and ripples are thin sheets of ice or drops, so both ways draw them flat. An ice veil puts a ring around the sun or moon.</dd>
         </dl>
         </section>
@@ -81,7 +82,7 @@
           <dt>Clouds</dt><dd>Nine ready-made skies, from clear to thunderheads.</dd>
           <dt>Drawn as</dt><dd>Flat or volumetric.</dd>
           <dt>Detail</dt><dd>Low, medium, high or very high. Automatic starts at medium, goes up if the computer keeps up easily, and steps down if it does not. Anything you pick yourself is left alone.</dd>
-          <dt>Shape the clouds</dt><dd>How much low and high cloud, from an even sheet to separate heaps, how many are smooth and how many ragged, how high the lowest start, how much higher the others do, how tall they grow, and the wind up there.</dd>
+          <dt>Shape the clouds</dt><dd>How much low and high cloud, from an even sheet to separate heaps, how many are smooth and how many ragged, how high the lowest start, how much higher the others do, how tall they grow, how strong the sunrays are, and the wind up there.</dd>
           <dt>Everything from Day and night</dt><dd>Moment, hour, date, speed of time, place and sea.</dd>
         </dl>
         </section>
@@ -111,6 +112,14 @@
           <figure>
             <img src="./pictures/ragged.jpg" width="1280" height="720" loading="lazy" alt="The same clouds with torn edges and small loose pieces." />
             <figcaption>The same sky, all ragged. The ready-made skies mix both.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/rays.jpg" width="1280" height="720" loading="lazy" alt="Broad beams of light and shade fanning out from the sun below a broken sheet of cloud." />
+            <figcaption>Sunrays through gaps in a broken sheet, with the sun high.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/rays-low-sun.jpg" width="1280" height="720" loading="lazy" alt="Light spilling upwards and sideways from behind dark clouds in front of a low sun." />
+            <figcaption>Sunrays from behind clouds, with the sun low.</figcaption>
           </figure>
         </div>
         </section>
@@ -169,6 +178,7 @@
           </table>
         </div>
         <p>These are the middle values once a sky has settled, with time at its real speed. Drawing clouds without ghosts costs a weak chip about twice what the earlier version did at low detail, and far more above that, so it should stay on low or Automatic.</p>
+        <p>Sunrays add about 0.4 milliseconds on the built-in chip, and too little to measure on the RTX.</p>
         <p>Left on Automatic, the RTX goes up in detail by itself and stays at about 200 frames a second. The built-in chip settled on volumetric clouds at low detail, a simpler sea and fewer pixels, at 53 to 60. On that chip the sea and the rest of the picture cost far more than the clouds.</p>
         </section>
         <section id="truth">
@@ -196,17 +206,19 @@
           <li>Low clouds start at 2.4 kilometres by choice. Over the real sea most start below 1 kilometre.</li>
           <li>Light that bounces many times inside a cloud is estimated, not followed.</li>
           <li>Cloud guides call the edges of heaped clouds sharp, and ragged only sometimes. How many are ragged, and how smooth the others are, was judged by eye from photographs taken at sea.</li>
+          <li>Sunrays fall where the light really comes through, but their strength was chosen by eye. They are drawn stronger under a low sun and compared with the air close by, which makes them stand out more than haze alone would.</li>
           <li>How thick cloud is, how bright its edges are and how billows look were chosen by eye. So was how fast clouds change.</li>
         </ul>
         </section>
         <section id="limits">
           <h2>What it cannot do yet</h2>
         <ul>
-          <li>No rain, fog, lightning or rays of light through gaps. Those belong to Weather, the next project.</li>
+          <li>No rain, fog or lightning. Those belong to Weather, the next project.</li>
           <li>Clouds keep their kind until you change it. They do not grow, rain out or pass on their own.</li>
           <li>You cannot fly through them. They are drawn for someone at sea level.</li>
           <li>Scrolled in close, or against a low sun, the thin edges of near clouds can look a little grainy.</li>
           <li>At low detail clouds are softer, more so while time is sped up or you turn quickly.</li>
+          <li>Sunrays show only in the air under the lowest clouds, not between clouds higher up, and not in front of the sea.</li>
           <li>Clouds do not cast shadows on each other from one layer to the next.</li>
           <li>It has not been measured on a real laptop or phone.</li>
         </ul>

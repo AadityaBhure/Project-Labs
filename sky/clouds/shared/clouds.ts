@@ -20,6 +20,7 @@ import { createField, MAP } from './field.ts'
 import { AIM, createFront } from './front.ts'
 import type { CloudSettings, Detail, Way } from './kinds.ts'
 import { createSplitter, HAND } from './packed.ts'
+import { createRays, RAYS } from './rays.ts'
 import { CLOUDS, paint, SHADE } from './shape.ts'
 
 /**
@@ -118,11 +119,10 @@ ${real.light.glsl}
 ${clear}
 uniform sampler2D uOld;
 uniform sampler2D uNew;
-uniform sampler2D uOldShade;
-uniform sampler2D uNewShade;
+uniform sampler2D uShade; // shadows on the sea around
+uniform sampler2D uRays;  // light that rays add or take away in every direction
 uniform sampler2D uShift; // where to look in each, against where it is now
 uniform vec4 uFade;    // from old to new, how much brighter each should be now, softness of reflections
-uniform vec4 uCarried; // how far the wind has moved each since it was painted, in kilometres
 uniform vec3 uUnder;   // skylight under the clouds
 uniform vec2 uEyes;    // how far eyes have opened, share of the sea in the sun
 uniform vec2 uPictured;
@@ -151,19 +151,25 @@ vec4 seen(vec3 d) {
   if (uFronted == 0.0 || p != clamp(p, vec2(0.0), vec2(1.0))) return clouded(d, 0.0);
   return unrooted(textureLod(uFront, p, 0.0));
 }
+/** Puts sunrays in front of what lies behind them. Dark ones dim it, but never to less than nothing. */
+vec3 rayed(vec3 c, vec3 d) {
+  vec3 r = textureLod(uRays, spot(vec3(d.x, clamp(d.y, 0.0, 1.0), d.z), ${RAYS.high}.0), 0.0).rgb;
+  const vec3 bright = vec3(0.2126, 0.7152, 0.0722);
+  float was = dot(c, bright);
+  return max(r, 0.0) + c * was / (was + 0.7 * dot(max(-r, 0.0), bright) + 1e-9);
+}
 vec3 sky(vec3 d) {
   vec4 c = clouded(d, uFade.w);
-  return clearSky(d) * (1.0 - c.a) + c.rgb;
+  return rayed(clearSky(d) * (1.0 - c.a) + c.rgb, d);
 }
 vec3 beyond(vec3 d) {
   vec4 c = seen(d);
-  return clearBeyond(d) * (1.0 - c.a) + c.rgb;
+  return rayed(clearBeyond(d) * (1.0 - c.a) + c.rgb, d);
 }
 float reaching(vec3 off) {
   vec2 p = off.xz * 0.001 / ${SHADED}.0 + 0.5;
   vec2 rim = min(p, 1.0 - p);
-  float a = textureLod(uOldShade, p - uCarried.xy / ${SHADED}.0, 0.0).r, b = textureLod(uNewShade, p - uCarried.zw / ${SHADED}.0, 0.0).r;
-  return mix(uEyes.y, mix(a, b, uFade.x), smoothstep(0.0, 0.05, min(rim.x, rim.y)));
+  return mix(uEyes.y, textureLod(uShade, p, 0.0).r, smoothstep(0.0, 0.05, min(rim.x, rim.y)));
 }
 vec3 finish(vec3 c) { return clearFinish(c * uEyes.x); }
 #define SKYLIGHT uUnder
@@ -192,7 +198,7 @@ vec3 finish(vec3 c) { return clearFinish(c * uEyes.x); }
   let fading = 1
   const wind = { map: [0, 0] as [number, number], age: 0 }
   /** The moment one round of painting belongs to. */
-  let moment: { heavens: Heavens; raise: number; glare: Colour; above: Colour; below: Colour; lamp: number[] } | null = null
+  let moment: { heavens: Heavens; raise: number; glare: Colour; above: Colour; below: Colour; lamp: number[]; beam: Colour } | null = null
   let heavens: Heavens | null = null
   let murk = 1
   /** Age of the clouds in the picture being painted. */
@@ -370,6 +376,42 @@ void main() {
     gl.drawArrays(gl.TRIANGLES, 0, 3)
   }
 
+  // The shadows as they are now: both pictures of them, each carried along by the wind, in one.
+  const [shades, shadesFrame] = texture(SHADOWS, SHADOWS, Math.log2(SHADOWS) + 1, gl.R16F, false)
+  const [shining, shiningFrame] = texture(RAYS.wide, RAYS.high, 1, gl.RGBA16F, true)
+  const rays = createRays(gl, shiningFrame, SHADED)
+  const joiner = createProgram(gl, FULLSCREEN, /* glsl */ `
+uniform sampler2D uOldShade;
+uniform sampler2D uNewShade;
+uniform vec4 uCarried;
+uniform float uShown;
+out vec4 colour;
+void main() {
+  vec2 p = gl_FragCoord.xy / ${SHADOWS}.0;
+  colour = vec4(mix(textureLod(uOldShade, p - uCarried.xy / ${SHADED}.0, 0.0).r, textureLod(uNewShade, p - uCarried.zw / ${SHADED}.0, 0.0).r, uShown));
+}`)
+  /** Rays ease in and out with the clouds. After a jump in time they start again from none. */
+  const airy = { haze: 0, under: clouds.base }
+  function shine(soon: number) {
+    airy.haze += ((clouds.cover < 0.01 ? 0 : 0.35 * clouds.rays ** 1.5) - airy.haze) * soon
+    airy.under += (clouds.base - airy.under) * soon
+    const [a, b] = [pictures[older], pictures[newer]]
+    gl.bindFramebuffer(gl.FRAMEBUFFER, shadesFrame)
+    gl.viewport(0, 0, SHADOWS, SHADOWS)
+    joiner.use()
+    bindTexture(gl, 10, a.shade)
+    bindTexture(gl, 11, b.shade)
+    gl.uniform1i(joiner.at('uOldShade'), 10)
+    gl.uniform1i(joiner.at('uNewShade'), 11)
+    gl.uniform4f(joiner.at('uCarried'), ...sinceThen(a), ...sinceThen(b))
+    gl.uniform1f(joiner.at('uShown'), shown)
+    gl.drawArrays(gl.TRIANGLES, 0, 3)
+    gl.bindTexture(gl.TEXTURE_2D, shades)
+    gl.generateMipmap(gl.TEXTURE_2D)
+    const m = lit()
+    rays.draw(shades, { lamp: m.lamp, beam: m.beam, ...airy })
+  }
+
   const [, dial] = texture(3, 1, 1, gl.RGBA16F, false)
   const pocket = gl.createBuffer()
   gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pocket)
@@ -396,13 +438,12 @@ void main() {
   const bindOver = (p: Program) => {
     real.light.bind(p)
     const [a, b] = [pictures[older], pictures[newer]]
-    const units: [string, number, WebGLTexture][] = [['uOld', 10, a.colour], ['uNew', 11, b.colour], ['uOldShade', 12, a.shade], ['uNewShade', 13, b.shade], ['uShift', 14, moves], ['uFront', 15, front.picture ?? moves]]
+    const units: [string, number, WebGLTexture][] = [['uOld', 10, a.colour], ['uNew', 11, b.colour], ['uShade', 12, shades], ['uRays', 13, shining], ['uShift', 14, moves], ['uFront', 15, front.picture ?? moves]]
     for (const [name, unit, t] of units) {
       bindTexture(gl, unit, t)
       gl.uniform1i(p.at(name), unit)
     }
     gl.uniform4f(p.at('uFade'), shown, brighter(a), brighter(b), Math.log2(WHOLE.wide / 256))
-    gl.uniform4f(p.at('uCarried'), ...sinceThen(a), ...sinceThen(b))
     front.aim(p)
     gl.uniform1f(p.at('uFronted'), front.picture ? 1 : 0)
     const sky = real.fromSky
@@ -465,13 +506,15 @@ void main() {
     const by = real.raise * (bySun ? 1 : h.moonlight)
     const lampFlat = bySun ? h.sunTrue : h.moonHeight
     const sky = real.fromSky.map((v) => (v * real.raise) / Math.PI) as Colour
-    const beam = real.air.direct(lampFlat).map((v) => v * by * Math.max(0, Math.sin((lampFlat * Math.PI) / 180))) as Colour
+    const beam = real.air.direct(lampFlat).map((v) => v * by) as Colour
+    const falls = Math.max(0, Math.sin((lampFlat * Math.PI) / 180))
     return {
       heavens: h, raise: real.raise,
       lamp: lampNow(),
       glare: [by, by, by],
+      beam,
       above: sky,
-      below: [0, 1, 2].map((c) => (0.055 * (beam[c] * now.wide + sky[c] * Math.PI * now.sky[c])) / Math.PI) as Colour,
+      below: [0, 1, 2].map((c) => (0.055 * (beam[c] * falls * now.wide + sky[c] * Math.PI * now.sky[c])) / Math.PI) as Colour,
     }
   }
   /** Freezes the light that this round of painting will use. */
@@ -500,7 +543,10 @@ void main() {
     const m = lit()
     if (lately) {
       const turned = m.lamp[0] * lately.lamp[0] + m.lamp[1] * lately.lamp[1] + m.lamp[2] * lately.lamp[2]
-      if (turned < 0.9994 || Math.abs(Math.log(m.raise / lately.raise)) > 0.15) front.turn()
+      if (turned < 0.9994 || Math.abs(Math.log(m.raise / lately.raise)) > 0.15) {
+        front.turn()
+        airy.haze = 0
+      }
     }
     lately = m
     const came: [number, number] = before ? [wind.map[0] - before[0], wind.map[1] - before[1]] : [0, 0]
@@ -663,6 +709,7 @@ void main() {
         shown = fading
       }
       move()
+      shine(soon)
       drawFront(view)
       if (strip === 0 || strip === Math.floor(strips / 2)) readMeter()
     },
