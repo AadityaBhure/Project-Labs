@@ -499,7 +499,7 @@ void main() {
     airy.roof += (clouds.base + 0.5 + 0.7 * clouds.spread + 0.1 * clouds.tall - airy.roof) * soon
     if (!front.picture) return
     const m = lit()
-    rays.draw(shades, lie, { lamp: m.lamp, beam: m.beam, around: m.above.map((v, c) => 0.45 * v * now.sky[c]), usual: now.wide, ...airy }, front, pictures[newer].far)
+    rays.draw(shades, lie, { lamp: m.lamp, beam: m.beam, around: m.above.map((v, c) => 0.45 * v * now.sky[c]), ...airy }, front, pictures[newer].far)
   }
 
   const [, dial] = texture(3, 1, 1, gl.RGBA16F, false)
