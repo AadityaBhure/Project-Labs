@@ -1,11 +1,11 @@
 /*
  * The sound of the toys, made here rather than played from files. Struck notes are drawn once as a
  * sum of ringing tones and replayed at the pitch needed; held tones are oscillators that keep going.
- * Nothing sounds until the visitor asks for it, and the choice is remembered.
+ * Sound is on unless the visitor has muted it, and that choice is remembered.
  */
 
 /** Each tone inside a note: its pitch against the lowest, its loudness, and seconds to fade. */
-export type Tones = [ratio: number, loud: number, fade: number][]
+type Tones = [ratio: number, loud: number, fade: number][]
 
 const harmonics = (count: number, softer: number, fade: number, shorter: number): Tones =>
   Array.from({ length: count }, (_, i) => [i + 1, (i + 1) ** -softer, fade * (i + 1) ** -shorter])
@@ -13,15 +13,13 @@ const harmonics = (count: number, softer: number, fade: number, shorter: number)
 const STRUCK: Record<string, Tones> = {
   harp: harmonics(8, 1.5, 0.9, 0.8),
   guitar: harmonics(16, 1, 0.7, 0.45),
+  piano: harmonics(12, 1.25, 0.75, 0.6),
   box: [[1, 1, 0.7], [3.01, 0.25, 0.3], [6.27, 0.14, 0.09]],
   marimba: [[1, 1, 0.24], [3.93, 0.28, 0.06], [9.5, 0.08, 0.02]],
   soft: [[1, 1, 0.6], [2, 0.12, 0.4]],
   glass: [[1, 1, 0.5], [2.32, 0.4, 0.32], [4.25, 0.2, 0.16], [6.63, 0.1, 0.08]],
   tick: [[1, 1, 0.006], [2.7, 0.7, 0.003]],
 }
-
-/** Adds voices for struck notes, by name. */
-export const addVoices = (more: Record<string, Tones>) => void Object.assign(STRUCK, more)
 
 interface Steady {
   shape?: OscillatorType
@@ -43,7 +41,7 @@ const MOST = 72
 let context: AudioContext | null = null
 /** Everything passes here on the way out. */
 let out: GainNode
-let wanted = read('sound') === 'on'
+let wanted = read('sound') !== 'off'
 let away = false
 /** True until the sound asked for has really started, which the browser may hold up. */
 let due = wanted
@@ -118,14 +116,31 @@ function settle() {
 }
 document.addEventListener('visibilitychange', settle)
 // Most browsers let a page make sound only after the visitor has pressed something on it.
-for (const press of ['pointerdown', 'pointerup', 'keydown']) window.addEventListener(press, () => wanted && context?.state !== 'running' && settle())
+for (const press of ['pointerdown', 'pointerup', 'keydown']) {
+  window.addEventListener(press, ({ target }) => {
+    // A link leads away, so nothing should start for a moment there.
+    if (target instanceof Element && target.closest('a')) return
+    if (wanted && context?.state !== 'running') settle()
+  })
+}
+// A page that reloads itself may go on making sound at once; one the browser reloads must wait for a press.
+window.addEventListener('keydown', (e) => {
+  const reload = e.key === 'F5' ? !e.ctrlKey && !e.metaKey : e.key.toLowerCase() === 'r' && (e.ctrlKey || e.metaKey)
+  if (!wanted || !reload || e.shiftKey || e.altKey) return
+  e.preventDefault()
+  location.reload()
+})
 
 export const sound = {
   /** Whether it can be heard: asked for, and allowed by the browser. */
   get on() {
     return wanted && !due
   },
-  /** Tries at once if the visitor left the sound on, and calls back each time it has started. */
+  /** Whether it is asked for, but the browser waits for a press before allowing it. */
+  get held() {
+    return wanted && due
+  },
+  /** Tries at once unless the visitor has muted the sound, and calls back each time it has started. */
   start(then: () => void) {
     begun = then
     settle()

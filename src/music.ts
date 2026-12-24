@@ -5,8 +5,8 @@
 
 import { clock } from './sound.ts'
 
-/** When it sounds, in beats from the start of its part; which note, as a MIDI number; how loud, up to 1; the voice, if it brings its own. */
-export type Note = [at: number, midi: number, loud: number, voice?: string]
+/** When it sounds, in beats from the start of its part; which note, as a MIDI number; how loud, up to 1. */
+type Note = [at: number, midi: number, loud: number]
 interface Part { notes: Note[]; beats: number }
 
 export interface Tune {
@@ -30,7 +30,7 @@ function midi(name: string): number {
 }
 
 /** Reads notes such as "C5 D5:2 -", each one step long unless it says otherwise; "-" is silence. */
-export function line(text: string, step: number, loud: number, start = 0, up = 0): Note[] {
+function line(text: string, step: number, loud: number, start = 0, up = 0): Note[] {
   let at = start
   const notes: Note[] = []
   for (const word of text.trim().split(/\s+/)) {
@@ -161,6 +161,16 @@ export const TUNES: Tune[] = [
   { name: 'Wandering, never the same', beat: 0.36, key: 0, parts: wander },
 ]
 
+/** Greets the visitor when the sound first comes on. Our own, about a second long. */
+export const INTRO: Tune = {
+  name: 'Intro', beat: 0.095, key: 0, voice: 'piano', once: true,
+  * parts() {
+    const together = (at: number, names: string, loud: number) => names.split(' ').map((n): Note => [at, midi(n), loud])
+    const notes = [...line('D5 E5 D5 C5 B4 D5 C5', 1, 0.7), ...together(0, 'G2 F3 B3', 0.48), ...together(6, 'C2 C3 E4 G4', 0.56)]
+    yield { notes, beats: 14 }
+  },
+}
+
 /**
  * Plays a tune over and over. Notes are handed on a little early, each with the exact moment it is
  * due, so the timing does not depend on how busy the page is. The clock stops with the sound, and the
@@ -186,10 +196,10 @@ export function player(signal: AbortSignal, pluck: (midi: number, loud: number, 
     if (notes.length && began + notes[0][0] * tune.beat < now - 0.5) began = now - notes[0][0] * tune.beat
     for (;;) {
       while (notes.length && began + notes[0][0] * tune.beat < now + AHEAD) {
-        const [at, note, loud, voice = tune.voice] = notes.shift()!
+        const [at, note, loud] = notes.shift()!
         // Hands are never quite even.
         const when = began + at * tune.beat + Math.random() * 0.012
-        pluck(note, loud * (0.88 + Math.random() * 0.24), Math.max(now, when), voice)
+        pluck(note, loud * (0.88 + Math.random() * 0.24), Math.max(now, when), tune.voice)
       }
       if (notes.length || began + lasts > now + AHEAD) return
       began += lasts

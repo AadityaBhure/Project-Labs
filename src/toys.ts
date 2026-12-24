@@ -2,8 +2,7 @@
 
 import type { Drawing, Stage } from './drawing.ts'
 import { follow, handle, mount } from './drawing.ts'
-import { introLists, intros } from './intros.ts'
-import { player, TUNES } from './music.ts'
+import { INTRO, player, TUNES } from './music.ts'
 import { clock, hold, pitched, remember, remembered, sound, strike } from './sound.ts'
 
 interface Toy extends Drawing {
@@ -12,7 +11,7 @@ interface Toy extends Drawing {
   act(): void
   /** Lets the visitor hear the sound just chosen. */
   greet(): void
-  /** Plays the visitor's chosen intro. */
+  /** Plays the intro. */
   welcome?(): void
   music?: ReturnType<typeof player>
 }
@@ -95,10 +94,8 @@ function strings(stage: Stage, voice: Voice): Toy {
       quiet = false
     },
     welcome() {
-      if (!intros.chosen) return
       strum = null
-      music.play(intros.chosen)
-      intros.done()
+      music.play(INTRO)
     },
     music,
     resize(w, h) {
@@ -485,14 +482,31 @@ const picker = part<HTMLLabelElement>('.toy__voice')
 const select = picker.querySelector('select')!
 const musicButton = part<HTMLButtonElement>('.toy__music')
 const tuneSelect = part<HTMLSelectElement>('.toy__tune')
-const introRow = part('.toy__intro')
-const often = part<HTMLLabelElement>('.toy__often')
-const hearButton = part<HTMLButtonElement>('.toy__hear')
 let leave = () => {}
 let current = TOYS[0]
 let toy: Toy | null = null
-/** What to play when the sound comes on because the visitor asked for it. */
-let asked: (() => void) | null = null
+/** The intro plays once, and not again on a reload, until the tab is closed. */
+const PLAYED = 'intro played'
+let played = false
+try {
+  played = sessionStorage.getItem(PLAYED) === 'yes'
+} catch {
+  // Storage is blocked: a reload counts as a new visit.
+}
+/** Plays the intro if it is still to come, and says whether it did. */
+function welcomed(): boolean {
+  if (played || playing() || !toy?.welcome) return false
+  toy.welcome()
+  played = true
+  try {
+    sessionStorage.setItem(PLAYED, 'yes')
+  } catch {
+    // As above.
+  }
+  return true
+}
+/** Whether the visitor pressed Unmute, and should hear something for it. */
+let asked = false
 
 /** The chosen voice, or the first one if none was chosen or it no longer exists. */
 function voiceOf({ id, voices }: (typeof TOYS)[number]): string {
@@ -504,11 +518,9 @@ function voiceOf({ id, voices }: (typeof TOYS)[number]): string {
 const playing = () => !!toy?.music?.tune && !toy.music.tune.once
 
 function showSound() {
-  mute.textContent = sound.on ? 'Mute' : 'Unmute'
+  mute.textContent = sound.on ? 'Mute' : sound.held ? 'Press anywhere for sound' : 'Unmute'
   picker.hidden = !sound.on || !current.voices.length
   musicButton.hidden = tuneSelect.hidden = !toy?.music
-  introRow.hidden = !toy?.welcome
-  often.hidden = hearButton.hidden = !intros.chosen
   musicButton.textContent = playing() ? 'Stop music' : 'Play music'
 }
 
@@ -540,14 +552,12 @@ function play(index: number) {
   showSound()
 }
 mute.addEventListener('click', () => {
-  asked = sound.on ? null : () => (toy?.welcome && intros.due ? toy.welcome() : toy?.greet())
+  asked = !sound.on
   sound.set(!sound.on)
   showSound()
 })
-// Any other press may start a sound that the browser held up. These decide for themselves.
-for (const press of ['pointerdown', 'pointerup', 'keydown']) {
-  for (const own of [mute, introRow]) own.addEventListener(press, (e) => e.stopPropagation())
-}
+// Any other press may start a sound that the browser held up. This one decides for itself.
+for (const press of ['pointerdown', 'pointerup', 'keydown']) mute.addEventListener(press, (e) => e.stopPropagation())
 
 function playMusic() {
   toy?.music?.play(TUNES[tuneSelect.selectedIndex])
@@ -576,24 +586,9 @@ TOYS.forEach(({ name }, i) => {
   list.append(button)
 })
 play(0)
-/** Plays the chosen intro now, or ends the last one if there is to be none. */
-function hear() {
-  if (!intros.chosen) {
-    if (!playing()) toy?.music?.stop()
-  } else if (sound.on) toy?.welcome?.()
-  else {
-    asked = () => toy?.welcome?.()
-    sound.set(true)
-  }
-  showSound()
-}
-introLists(part('.toy__which'), often.querySelector('select')!, hear)
-hearButton.addEventListener('click', hear)
 sound.start(() => {
-  const answer = asked
-  asked = null
-  if (answer) answer()
-  else if (intros.due && !playing()) toy?.welcome?.()
+  if (!welcomed() && asked) toy?.greet()
+  asked = false
   showSound()
 })
 showSound()
