@@ -46,6 +46,14 @@ vec2 spot(vec3 d, float high) {
   float rise = asin(clamp(d.y / length(d), 0.0, 1.0));
   return vec2(atan(d.x, -d.z) / 6.28318530718, (0.5 + sqrt(rise / 1.57079632679) * (high - 1.0)) / high);
 }
+/**
+ * The sky laid flat, as far from the middle as the angle from straight up. Moves over the sky are kept this way,
+ * because it is even everywhere: seen from above, small errors at the horizon would grow into streaks.
+ */
+vec2 flattened(vec3 d) {
+  float side = length(d.xz);
+  return d.xz * (atan(side, d.y) / max(side, 1e-6));
+}
 `
 const FOLLOW = /* glsl */ `
 ${SPOT}
@@ -173,8 +181,9 @@ ${AIM}
 uniform sampler2D uFront; // the clouds in view, drawn anew in every frame
 uniform float uFronted;
 vec2 since(vec3 d, vec2 shift) {
-  vec2 to = d.xz + shift;
-  return spot(vec3(to.x, sqrt(max(1.0 - dot(to, to), 0.0)), to.y), uPictured.y);
+  vec2 to = flattened(d) + shift;
+  float rise = max(1.57079632679 - length(to), 0.0);
+  return vec2(atan(to.x, -to.y) / 6.28318530718, (0.5 + sqrt(rise / 1.57079632679) * (uPictured.y - 1.0)) / uPictured.y);
 }
 /** Colours are blended as roots, weighted by how much the cloud hides. This turns them back. */
 vec4 unrooted(vec4 c) { return vec4(c.rgb * c.rgb / max(c.a, 0.004), c.a); }
@@ -415,7 +424,8 @@ void main() {
   float row = (gl_FragCoord.y - 0.5) / ${AROUND[1] - 1}.0;
   float rise = row * row * 1.57079632679;
   vec3 d = vec3(cos(rise) * sin(round), sin(rise), -cos(rise) * cos(round));
-  shift = vec4(follow(uOldFar, d, uCarried.xy, uUp.xy, uPictured).xz, follow(uNewFar, d, uCarried.zw, uUp.zw, uPictured).xz) - d.xzxz;
+  vec2 a = flattened(follow(uOldFar, d, uCarried.xy, uUp.xy, uPictured)), b = flattened(follow(uNewFar, d, uCarried.zw, uUp.zw, uPictured));
+  shift = vec4(a, b) - flattened(d).xyxy;
 }`)
   function move() {
     const [a, b] = [pictures[older], pictures[newer]]
