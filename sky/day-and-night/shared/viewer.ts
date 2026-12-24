@@ -52,6 +52,8 @@ export interface Extension {
   controls(tools: Tools): void
   /** Called before the view of a frame is settled, to turn the viewer's eyes. */
   look?(now: Heavens, dt: number): void
+  /** Metres from the water to the viewer's eyes, if not the usual ones on a boat. */
+  height?(): number
   /** It draws the stars itself. */
   ownStars?: boolean
   /** Work before each frame. `moved` is how many seconds went by in the sky. */
@@ -337,7 +339,7 @@ export function show(title: string, build: (context: Context) => Sky & { extensi
     extension?.look?.(now, dt)
     const water = surface.height(0, 0, t)
     level += (water - level) * Math.min(1, dt * 3)
-    view = lookFrom([0, Math.max(level, water - 0.5) + EYE, 0], yaw, pitch, w, h, closer)
+    view = lookFrom([0, Math.max(level, water - 0.5) + (extension?.height?.() ?? EYE), 0], yaw, pitch, w, h, closer)
     timer.measure('sky', () => sky.update(now, night, (2 * view.halfAngle) / h))
     if (extension) timer.measure('clouds', () => extension.frame(dt * PACES[pace][0], dt, state, view))
     timer.measure('sea', () => surface.step(t, dt))
@@ -388,7 +390,8 @@ export function show(title: string, build: (context: Context) => Sky & { extensi
     if (lost || held) return
     requestAnimationFrame(frame)
     if (phone && at - previous < 1000 / 30 - 3) return
-    const passed = at - previous
+    // The first frame can be stamped earlier than the end of loading, and time must never run backwards.
+    const passed = Math.max(0, at - previous)
     const dt = Math.min(0.1, passed / 1000)
     previous = at
     time += dt * 1000 * PACES[pace][0]

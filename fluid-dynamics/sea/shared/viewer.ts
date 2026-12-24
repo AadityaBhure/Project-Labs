@@ -326,7 +326,8 @@ export function show(title: string, build: (context: Context, state: Settings) =
     requestAnimationFrame(frame)
     if (phone && now - previous < 1000 / 30 - 3) return
     const last = previous
-    const dt = Math.min(0.1, (now - previous) / 1000)
+    // The first frame can be stamped earlier than the end of loading, and time must never run backwards.
+    const dt = Math.min(0.1, Math.max(0, now - previous) / 1000)
     previous = now
     // Reduced motion: a slow sea rather than none, since the motion is what these pages show.
     const pace = dt * state.pace * (still ? 0.35 : 1)

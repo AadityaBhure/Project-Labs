@@ -10,6 +10,8 @@ import { PATH, TESTS } from './tests.ts'
 
 const metres = (km: number) => (km < 1 ? `${Math.round(km * 100) * 10} m` : `${km.toFixed(1)} km`)
 const share = (v: number) => `${Math.round(v * 100)}%`
+/** Places to stand, and how many metres above the water. */
+const STANDS: [string, number][] = [['On deck, 3 m up', 3], ['Up the mast, 15 m', 15], ['High above, 60 m', 60]]
 const KEYS = ['cover', 'base', 'spread', 'tall', 'lumpy', 'ragged', 'rays', 'high', 'highBase', 'kind'] as const
 
 export function show(title: string, usual: Way): void {
@@ -33,6 +35,8 @@ export function show(title: string, usual: Way): void {
     let easy = 0
     let struggled = false
     let speed = number('drift', 40, 8)
+    let stand = Math.round(number('stand', STANDS.length - 1, 0))
+    let height = STANDS[stand][1]
     const made = createCloudySky(context, { clouds, way, detail: DETAILS[level] })
     let refresh: () => void = () => undefined
 
@@ -59,6 +63,11 @@ export function show(title: string, usual: Way): void {
           easy = 0
           struggled = false
           made.redraw(way, DETAILS[level])
+          write()
+        })
+        const stands = choice('Stand', STANDS.map(([name]) => name), (i) => {
+          stand = i
+          height = STANDS[i][1]
           write()
         })
         const own = () => {
@@ -93,17 +102,19 @@ export function show(title: string, usual: Way): void {
           about.textContent = SKIES[chosen]?.about ?? 'Your own clouds.'
           ways.selectedIndex = way === 'flat' ? 0 : 1
           details.selectedIndex = wish
+          stands.selectedIndex = stand
           for (const w of writers) w()
         }
         kinds.options[SKIES.length].hidden = true
         refresh = write
         write()
       },
+      height: () => height,
       frame(moved, dt, state, view) {
         made.step(moved, dt, [Math.cos(state.windAngle) * speed, Math.sin(state.windAngle) * speed], view)
       },
       link() {
-        const parts: Record<string, string> = { clouds: String(chosen), way, detail: String(wish), drift: String(speed) }
+        const parts: Record<string, string> = { clouds: String(chosen), way, detail: String(wish), drift: String(speed), stand: String(stand) }
         if (chosen === SKIES.length) for (const key of KEYS) parts[key] = String(Number(clouds[key].toFixed(2)))
         return parts
       },
@@ -134,6 +145,7 @@ export function show(title: string, usual: Way): void {
       Object.assign(window, {
         __clouds: {
           made,
+          lift: (metres: number) => (height = metres),
           setDetail(at: number) {
             wish = at + 1
             level = at

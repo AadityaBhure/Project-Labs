@@ -84,7 +84,9 @@ uniform vec4 uMoved;   // kilometres carried, how much brighter now, share of th
 uniform vec2 uSize;
 uniform float uChanging;
 uniform ivec4 uTurnOf; // which pixel of each block is fresh, pixels along a block, whether there is a frame before
-out vec4 colour;
+uniform sampler2D uWasFar;
+layout(location = 0) out vec4 colour;
+layout(location = 1) out vec2 apart; // how much is hidden, over how far away that is squared, and over how far away
 
 /** Looks up the frame before without the blur that builds up from doing so again and again. */
 vec4 before(vec2 at) {
@@ -102,10 +104,12 @@ void main() {
   vec2 at = vec2(p - uTurnOf.xy) / float(uTurnOf.z);
   ivec2 cell = ivec2(floor(at + 0.5));
   vec4 smoothed = textureLod(uFresh, (at + 0.5) / vec2(few), 0.0);
+  vec2 smoothedFar = textureLod(uFreshFar, (at + 0.5) / vec2(few), 0.0).rg;
+  apart = smoothedFar;
   if (uTurnOf.w == 0) { colour = smoothed; return; }
 
   vec4 least = vec4(1e9), most = vec4(0.0), own = vec4(0.0);
-  vec2 far = vec2(0.0), here = vec2(0.0);
+  vec2 far = vec2(0.0), here = vec2(0.0), ownFar = vec2(0.0), leastFar = vec2(1e9), mostFar = vec2(0.0);
   for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
     ivec2 q = clamp(cell + ivec2(x, y), ivec2(0), few - 1);
     vec4 c = texelFetch(uFresh, q, 0);
@@ -113,6 +117,9 @@ void main() {
     least = min(least, c);
     most = max(most, c);
     vec2 f = texelFetch(uFreshFar, q, 0).rg;
+    if (x == 0 && y == 0) ownFar = f;
+    leastFar = min(leastFar, f);
+    mostFar = max(mostFar, f);
     vec2 away = vec2(x, y) + vec2(cell) - at;
     here += exp(-2.0 * dot(away, away)) * f;
     if (f.g > 0.0 && f.r * far.g >= far.r * f.g) far = f;
@@ -133,7 +140,10 @@ void main() {
   vec4 off = abs(was - kept) / (most + 0.05);
   kept = mix(kept, smoothed, smoothstep(0.1, 0.5, max(max(off.r, off.g), max(off.b, off.a))));
   kept = mix(kept, smoothed, 0.25 * uChanging);
-  colour = p == cell * uTurnOf.z + uTurnOf.xy ? mix(kept, own, 0.1) : kept;
+  bool now = p == cell * uTurnOf.z + uTurnOf.xy;
+  colour = now ? mix(kept, own, 0.1) : kept;
+  vec2 farWas = clamp(textureLod(uWasFar, from, 0.0).rg, leastFar, mostFar);
+  apart = now ? mix(farWas, ownFar, 0.25) : farWas;
 }`)
 
   function clearAway() {
@@ -149,7 +159,7 @@ void main() {
     clearAway()
     size = [w, h]
     few = [Math.ceil(w / every), Math.ceil(h / every)]
-    const sheets: [number[], number][] = [[size, gl.RGBA16F], [size, gl.RGBA16F], [few, gl.RGBA16F], [few, gl.RG16F]]
+    const sheets: [number[], number][] = [[size, gl.RGBA16F], [size, gl.RGBA16F], [few, gl.RGBA16F], [few, gl.RG16F], [size, gl.RG16F], [size, gl.RG16F]]
     const textures = sheets.map(([[wide, high], format]) => {
       const t = gl.createTexture()
       gl.bindTexture(gl.TEXTURE_2D, t)
@@ -158,7 +168,7 @@ void main() {
       for (const p of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, p, gl.CLAMP_TO_EDGE)
       return t
     })
-    const frames = [[0], [1], [2, 3]].map((sheet) => {
+    const frames = [[0, 4], [1, 5], [2, 3]].map((sheet) => {
       const f = gl.createFramebuffer()
       gl.bindFramebuffer(gl.FRAMEBUFFER, f)
       sheet.forEach((t, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, textures[t], 0))
@@ -175,6 +185,10 @@ void main() {
     },
     get size() {
       return size
+    },
+    /** How far away the clouds in the picture are, for every pixel of it. */
+    get far() {
+      return made!.textures[4 + shown]
     },
     /** Starts on another way of painting. It is used from the first `step` after `ready`. */
     rebuild(way: Way, detail: Detail) {
@@ -264,7 +278,7 @@ void main() {
       gl.bindFramebuffer(gl.FRAMEBUFFER, frames[to])
       gl.viewport(0, 0, w, h)
       blend.use()
-      ;[['uFresh', textures[2]], ['uFreshFar', textures[3]], ['uWas', old ?? textures[shown]]].forEach(([name, t], i) => {
+      ;[['uFresh', textures[2]], ['uFreshFar', textures[3]], ['uWas', old ?? textures[shown]], ['uWasFar', textures[4 + shown]]].forEach(([name, t], i) => {
         bindTexture(gl, 10 + i, t as WebGLTexture)
         gl.uniform1i(blend.at(name as string), 10 + i)
       })

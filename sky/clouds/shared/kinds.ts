@@ -21,7 +21,7 @@ export interface CloudSettings {
 
 export const SKIES: { name: string; about: string; clouds: CloudSettings }[] = [
   { name: 'Clear', about: 'No clouds at all.', clouds: { cover: 0, base: 2.4, spread: 1.2, tall: 0.8, lumpy: 1, ragged: 0.2, rays: 0.3, high: 0, highBase: 8, kind: 0 } },
-  { name: 'Fair weather', about: 'Small cumulus: warm, damp air rising in bubbles.', clouds: { cover: 0.3, base: 2.4, spread: 1.2, tall: 0.9, lumpy: 1, ragged: 0.25, rays: 0.6, high: 0.15, highBase: 9, kind: 0 } },
+  { name: 'Fair weather', about: 'Small cumulus: warm, damp air rising in bubbles.', clouds: { cover: 0.3, base: 2.4, spread: 1.2, tall: 0.9, lumpy: 1, ragged: 0.25, rays: 0.4, high: 0.15, highBase: 9, kind: 0 } },
   { name: 'Tall heaps', about: 'Cumulus congestus. Showers may follow.', clouds: { cover: 0.42, base: 2.4, spread: 1.2, tall: 3.2, lumpy: 1, ragged: 0.25, rays: 0.7, high: 0.2, highBase: 9, kind: 0 } },
   { name: 'Thunderheads', about: 'Cumulonimbus: heaps that grow until they spread out against the top of the weather.', clouds: { cover: 0.3, base: 2.4, spread: 1.2, tall: 9, lumpy: 1, ragged: 0.4, rays: 0.6, high: 0.35, highBase: 11.5, kind: 1 } },
   { name: 'Broken sheet', about: 'Stratocumulus, which covers about a quarter of the world’s sea.', clouds: { cover: 0.68, base: 2.4, spread: 0.4, tall: 0.5, lumpy: 0.55, ragged: 0.2, rays: 0.8, high: 0, highBase: 8, kind: 0 } },

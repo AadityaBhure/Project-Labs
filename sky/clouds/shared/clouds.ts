@@ -21,7 +21,9 @@ import { AIM, createFront } from './front.ts'
 import type { CloudSettings, Detail, Turning, Way } from './kinds.ts'
 import { scalesOf } from './kinds.ts'
 import { createSplitter, HAND } from './packed.ts'
-import { createRays, RAYS } from './rays.ts'
+import { createRays, RAYED, RAYS } from './rays.ts'
+import type { Lie } from './shadows.ts'
+import { LANDED, lieOf, LYING, SHADOWS } from './shadows.ts'
 import { CLOUDS, paint, SHADE } from './shape.ts'
 
 /**
@@ -29,9 +31,8 @@ import { CLOUDS, paint, SHADE } from './shape.ts'
  * through. Painted a strip each frame, and moved with the wind in between.
  */
 const WHOLE = { wide: 512, high: 128, frames: 48, steps: 32, sunSteps: 4, carry: 0.2 }
-/** Side of the picture of cloud shadows on the sea, in kilometres. */
-const SHADED = 40
-const SHADOWS = 256
+/** Light that the thickest haze takes away in a kilometre near the sea. */
+const HAZIEST = 0.13
 /** Size of the map that says how far clouds have moved since they were painted. */
 const AROUND = [384, 96]
 
@@ -90,6 +91,7 @@ interface Picture {
   frame: WebGLFramebuffer
   shade: WebGLTexture
   shadeFrame: WebGLFramebuffer
+  lie: Lie
   /** How far the wind had carried things, and how much light was raised, when it was painted. */
   drift: [number, number]
   raise: number
@@ -102,9 +104,8 @@ interface Picture {
 
 /** What the air under the clouds is told in every frame. */
 export interface Lighting {
-  /** The shadows of the clouds, by where they fall on the sea, and the side of that picture in kilometres. */
-  shade: WebGLTexture
-  shaded: number
+  /** Lets a program look up the shadows of the clouds, with `landed` from shadows.ts. */
+  bindShade(program: Program, unit: number): void
   /** Towards the sun or moon, its light, and light from all round under the clouds, as shown. */
   lamp: number[]
   beam: Colour
@@ -155,11 +156,12 @@ ${real.light.glsl}
 #undef reaching
 `
   const over = /* glsl */ `
+#define SHADED
 ${clear}
 uniform sampler2D uOld;
 uniform sampler2D uNew;
-uniform sampler2D uShade; // shadows on the sea around
-uniform sampler2D uRays;  // light that rays add or take away in every direction
+uniform sampler2D uRays;  // haze under the clouds in every direction, and in view
+uniform sampler2D uViewRays;
 uniform sampler2D uShift; // where to look in each, against where it is now
 uniform vec4 uFade;    // from old to new, how much brighter each should be now, softness of reflections
 uniform vec3 uUnder;   // skylight under the clouds
@@ -190,13 +192,8 @@ vec4 seen(vec3 d) {
   if (uFronted == 0.0 || p != clamp(p, vec2(0.0), vec2(1.0))) return clouded(d, 0.0);
   return unrooted(textureLod(uFront, p, 0.0));
 }
-/** Puts sunrays in front of what lies behind them. Dark ones dim it, but never to less than nothing. */
-vec3 rayed(vec3 c, vec3 d) {
-  vec3 r = textureLod(uRays, spot(vec3(d.x, clamp(d.y, 0.0, 1.0), d.z), ${RAYS.high}.0), 0.0).rgb;
-  const vec3 bright = vec3(0.2126, 0.7152, 0.0722);
-  float was = dot(c, bright);
-  return max(r, 0.0) + c * was / (was + 0.7 * dot(max(-r, 0.0), bright) + 1e-9);
-}
+${RAYED}
+${LANDED}
 ${between ? between.glsl : /* glsl */ `
 #define aired(c, d) (c)
 #define flashed(c, d) (c).rgb
@@ -204,17 +201,16 @@ ${between ? between.glsl : /* glsl */ `
 #define lightened vec3(0.0)`}
 vec3 sky(vec3 d) {
   vec4 c = clouded(d, uFade.w);
-  return aired(rayed(clearSky(d) * (1.0 - c.a) + flashed(c, d), d), d);
+  // Waves mirror a wide piece of sky, so single rays blur in it.
+  vec4 air = textureLod(uRays, spot(vec3(d.x, clamp(d.y, 0.0, 1.0), d.z), ${RAYS.high}.0), 2.0);
+  return aired(rayed(clearSky(d) * (1.0 - c.a) + flashed(c, d), air), d);
 }
 vec3 beyond(vec3 d) {
   vec4 c = seen(d);
-  return aired(rayed(clearBeyond(d) * (1.0 - c.a) + flashed(c, d), d), d);
+  vec4 air = uFronted == 0.0 ? vec4(0.0, 0.0, 0.0, 1.0) : textureLod(uViewRays, onScreen(d, uAim, uAimSpan), 0.0);
+  return aired(rayed(clearBeyond(d) * (1.0 - c.a) + flashed(c, d), air), d);
 }
-float reaching(vec3 off) {
-  vec2 p = off.xz * 0.001 / ${SHADED}.0 + 0.5;
-  vec2 rim = min(p, 1.0 - p);
-  return mix(uEyes.y, textureLod(uShade, p, 0.0).r, smoothstep(0.0, 0.05, min(rim.x, rim.y))) * sunny();
-}
+float reaching(vec3 off) { return landed(off.xz * 0.001, 0.0) * sunny(); }
 vec3 finish(vec3 c) { return clearFinish(c * uEyes.x); }
 #define SKYLIGHT (uUnder + lightened)
 `
@@ -281,7 +277,7 @@ vec3 finish(vec3 c) { return clearFinish(c * uEyes.x); }
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, far, 0)
       gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1])
       const [shade, shadeFrame] = texture(SHADOWS, SHADOWS, 1, gl.RGBA8, false)
-      return { colour, colourFrame, far, farFrame, frame, shade, shadeFrame, drift: [0, 0], raise: 1, glow: 1, up: 1, high: 9 }
+      return { colour, colourFrame, far, farFrame, frame, shade, shadeFrame, lie: lieOf([0, 1, 0], 1), drift: [0, 0], raise: 1, glow: 1, up: 1, high: 9 }
     })
     rebuild(way)
     front.rebuild(way, detail)
@@ -315,8 +311,11 @@ void main() {
 out vec4 colour;
 ${flat}
 ${CLOUDS}
+${LYING}
+uniform vec2 uTo;
+uniform vec4 uStretch;
 ${SHADE(way)}
-void main() { colour = vec4(shadeAt((gl_FragCoord.xy / ${SHADOWS}.0 - 0.5) * ${SHADED}.0)); }`)
+void main() { colour = vec4(shadeAt(fromShade(gl_FragCoord.xy / ${SHADOWS}.0, uTo, uStretch))); }`)
     coming?.painter.drop()
     coming?.shader.drop()
     coming = { way, painter, shader }
@@ -434,25 +433,30 @@ void main() {
   }
 
   // The shadows as they are now: both pictures of them, each carried along by the wind, in one.
-  const [shades, shadesFrame] = texture(SHADOWS, SHADOWS, Math.log2(SHADOWS) + 1, gl.R16F, false)
-  const [shining, shiningFrame] = texture(RAYS.wide, RAYS.high, 1, gl.RGBA16F, true)
-  const rays = createRays(gl, shiningFrame, SHADED)
+  const [shades, shadesFrame] = texture(SHADOWS, SHADOWS, Math.floor(Math.log2(SHADOWS)) + 1, gl.R8, false)
+  let lie = lieOf([0, 1, 0], 1)
+  const rays = createRays(gl, SPOT)
   const joiner = createProgram(gl, FULLSCREEN, /* glsl */ `
+${LYING}
 uniform sampler2D uOldShade;
 uniform sampler2D uNewShade;
+uniform vec2 uTo;
+uniform vec4 uStretch;
+uniform vec4 uTos;     // how each picture lies
+uniform vec4 uOldStretch;
+uniform vec4 uNewStretch;
 uniform vec4 uCarried;
 uniform float uShown;
 out vec4 colour;
 void main() {
-  vec2 p = gl_FragCoord.xy / ${SHADOWS}.0;
-  colour = vec4(mix(textureLod(uOldShade, p - uCarried.xy / ${SHADED}.0, 0.0).r, textureLod(uNewShade, p - uCarried.zw / ${SHADED}.0, 0.0).r, uShown));
+  vec2 at = fromShade(gl_FragCoord.xy / ${SHADOWS}.0, uTo, uStretch);
+  colour = vec4(mix(textureLod(uOldShade, onShade(at - uCarried.xy, uTos.xy, uOldStretch), 0.0).r, textureLod(uNewShade, onShade(at - uCarried.zw, uTos.zw, uNewStretch), 0.0).r, uShown));
 }`)
-  /** Rays ease in and out with the clouds. After a jump in time they start again from none. */
-  const airy = { haze: 0, under: clouds.base }
-  function shine(soon: number) {
-    airy.haze += ((clouds.cover < 0.01 ? 0 : 0.35 * clouds.rays ** 1.5) - airy.haze) * soon
-    airy.under += (clouds.base - airy.under) * soon
+  /** The height that light passes on its way down from the clouds, for how the shadows lie. */
+  const passes = () => (clouds.cover > 0.01 ? clouds.base + 0.5 * clouds.spread : 0.5)
+  function join() {
     const [a, b] = [pictures[older], pictures[newer]]
+    lie = lieOf(lampNow(), passes())
     gl.bindFramebuffer(gl.FRAMEBUFFER, shadesFrame)
     gl.viewport(0, 0, SHADOWS, SHADOWS)
     joiner.use()
@@ -460,13 +464,32 @@ void main() {
     bindTexture(gl, 11, b.shade)
     gl.uniform1i(joiner.at('uOldShade'), 10)
     gl.uniform1i(joiner.at('uNewShade'), 11)
+    gl.uniform2fv(joiner.at('uTo'), lie.towards)
+    gl.uniform4fv(joiner.at('uStretch'), lie.stretch)
+    gl.uniform4f(joiner.at('uTos'), ...a.lie.towards, ...b.lie.towards)
+    gl.uniform4fv(joiner.at('uOldStretch'), a.lie.stretch)
+    gl.uniform4fv(joiner.at('uNewStretch'), b.lie.stretch)
     gl.uniform4f(joiner.at('uCarried'), ...sinceThen(a), ...sinceThen(b))
     gl.uniform1f(joiner.at('uShown'), shown)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
     gl.bindTexture(gl.TEXTURE_2D, shades)
     gl.generateMipmap(gl.TEXTURE_2D)
+  }
+  function bindShade(p: Program, unit: number) {
+    bindTexture(gl, unit, shades)
+    gl.uniform1i(p.at('uShade'), unit)
+    gl.uniform2fv(p.at('uShadeTo'), lie.towards)
+    gl.uniform4fv(p.at('uShadeStretch'), lie.stretch)
+  }
+  /** Rays ease in and out with the clouds. After a jump in time they start again from none. */
+  const airy = { haze: 0, under: clouds.base, roof: clouds.base + 1 }
+  function shine(soon: number) {
+    airy.haze += (HAZIEST * clouds.rays * Math.min(1, clouds.cover / 0.1) - airy.haze) * soon
+    airy.under += (clouds.base - airy.under) * soon
+    airy.roof += (clouds.base + 0.5 + 0.7 * clouds.spread + 0.1 * clouds.tall - airy.roof) * soon
+    if (!front.picture) return
     const m = lit()
-    rays.draw(shades, { lamp: m.lamp, beam: m.beam, ...airy })
+    rays.draw(shades, lie, { lamp: m.lamp, beam: m.beam, around: m.above.map((v, c) => 0.45 * v * now.sky[c]), usual: now.wide, ...airy }, front, pictures[newer].far)
   }
 
   const [, dial] = texture(3, 1, 1, gl.RGBA16F, false)
@@ -495,11 +518,17 @@ void main() {
   const bindOver = (p: Program) => {
     real.light.bind(p)
     const [a, b] = [pictures[older], pictures[newer]]
-    const units: [string, number, WebGLTexture][] = [['uOld', 10, a.colour], ['uNew', 11, b.colour], ['uShade', 12, shades], ['uRays', 13, shining], ['uShift', 14, moves], ['uFront', 15, front.picture ?? moves]]
+    const units: [string, number, WebGLTexture][] = [['uOld', 10, a.colour], ['uNew', 11, b.colour], ['uRays', 13, rays.whole], ['uShift', 14, moves], ['uFront', 15, front.picture ?? moves]]
     for (const [name, unit, t] of units) {
       bindTexture(gl, unit, t)
       gl.uniform1i(p.at(name), unit)
     }
+    // Nothing that shows the sky itself also asks for shadows on the sea, so these two can share a place.
+    if (p.at('uViewRays')) {
+      bindTexture(gl, 12, rays.front)
+      gl.uniform1i(p.at('uViewRays'), 12)
+    } else bindShade(p, 12)
+    rays.bind(p)
     gl.uniform4f(p.at('uFade'), shown, brighter(a), brighter(b), Math.log2(WHOLE.wide / 256))
     between?.bind(p)
     front.aim(p)
@@ -579,6 +608,7 @@ void main() {
   function pose() {
     moment = lit()
     pictures[wet].drift = [...wind.map]
+    pictures[wet].lie = lieOf(moment.lamp, passes())
     age = wind.age
     pictures[wet].raise = real.raise
     pictures[wet].glow = glow()
@@ -599,7 +629,7 @@ void main() {
     const m = lit()
     const falls = Math.max(0, m.lamp[1])
     between!.step({
-      shade: shades, shaded: SHADED, lamp: m.lamp, beam: m.beam, glow: glow(), dt,
+      bindShade, lamp: m.lamp, beam: m.beam, glow: glow(), dt,
       around: m.above.map((v, c) => v * now.sky[c] + (0.45 * m.beam[c] * falls * now.wide) / Math.PI) as Colour,
       bindClouds: (p) => bindClouds(p, m, wind.map, wind.age),
     })
@@ -764,6 +794,8 @@ void main() {
       gl.scissor(0, from, SHADOWS, to - from)
       shader!.use()
       bindClouds(shader!)
+      gl.uniform2fv(shader!.at('uTo'), target.lie.towards)
+      gl.uniform4fv(shader!.at('uStretch'), target.lie.stretch)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
       gl.disable(gl.SCISSOR_TEST)
       strip++
@@ -783,9 +815,10 @@ void main() {
         shown = fading
       }
       move()
-      shine(soon)
+      join()
       if (between) stepBetween(dt)
       drawFront(view)
+      shine(soon)
       if (strip === 0 || strip === Math.floor(strips / 2)) readMeter()
     },
   }

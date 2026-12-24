@@ -87,7 +87,7 @@ async function begin() {
   function frame(now: number) {
     if (stopped) return
     requestAnimationFrame(frame)
-    const dt = Math.min(0.1, (now - previous) / 1000) * pace
+    const dt = Math.min(0.1, Math.max(0, now - previous) / 1000) * pace
     previous = now
     t += dt
     render(t, dt, 4)

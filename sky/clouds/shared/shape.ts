@@ -3,6 +3,7 @@
 import { AIR } from '../../day-and-night/shared/air.ts'
 import type { Way } from './kinds.ts'
 import { BLOCK, MAP } from './field.ts'
+import { LEAST_RISE } from './shadows.ts'
 
 export const CLOUDS = /* glsl */ `
 precision highp sampler3D;
@@ -251,10 +252,10 @@ float highCloud(vec2 q, float lod) {
 }
 `
 
-/** Light lost between a place under the clouds and the lamp. */
+/** Light that gets from the lamp to a place on the sea. */
 export const SHADE = (way: Way) => /* glsl */ `
 float shadeAt(vec2 q) {
-  vec3 l = normalize(vec3(uLamp.x, max(uLamp.y, 0.012), uLamp.z));
+  vec3 l = normalize(vec3(uLamp.x, max(uLamp.y, ${LEAST_RISE}), uLamp.z));
   weatherAt(q);
   float high = rising(l, uHigh.y);
   float lost = highCloud(q + l.xz * high, 2.0) / max(l.y, 0.15);
@@ -265,10 +266,11 @@ ${way === 'flat' ? /* glsl */ `
       lost += cloud(vec3(q.x + l.x * t, LEVEL, q.y + l.z * t), 1.0, false) * DEEP;
     }` : /* glsl */ `
     float from = rising(l, LOWEST), to = rising(l, ROOF);
-    float part = (to - from) / 14.0;
-    for (int i = 0; i < 14; i++) {
+    int looks = clamp(int((to - from) / 0.15), 14, 48);
+    float part = (to - from) / float(looks), lod = clamp(log2(part * 7.0), 0.0, 3.0);
+    for (int i = 0; i < looks && lost < 9.0; i++) {
       float t = from + (float(i) + 0.5) * part;
-      lost += cloud(vec3(q.x + l.x * t, heightAt(l, t), q.y + l.z * t), 1.0, false) * THICK * part;
+      lost += cloud(vec3(q.x + l.x * t, heightAt(l, t), q.y + l.z * t), lod, false) * THICK * part;
     }`}
   }
   return exp(-min(lost, 30.0));

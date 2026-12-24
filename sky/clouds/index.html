@@ -75,8 +75,9 @@
           <dt>In every frame</dt><dd>The clouds in view are drawn from where they really are. Each frame does this for one pixel in every small block, a different one each time. The others come from the frame before, moved by exactly as far as the wind carried that cloud.</dd>
           <dt>No ghosts</dt><dd>Near clouds cross the sky faster than far ones, so every pixel remembers how far away its cloud is. Where a moved pixel does not fit the new ones around it, it is dropped. An earlier version moved one picture of the whole sky instead, and clouds showed double.</dd>
           <dt>In the sea</dt><dd>The sea also mirrors clouds behind you, so the whole sky is painted onto a second, coarse picture, a strip each frame. It also tells how much daylight comes through.</dd>
-          <dt>Light</dt><dd>Clouds take their colour from the real air of the first project. High clouds stay lit after the sun has set at sea. Clouds shade the water, dim the daylight, and hide the stars behind them.</dd>
-          <dt>Sunrays</dt><dd>Haze under the clouds is lit where the sun comes through a gap and dark where it does not. The shadows the clouds cast on the sea already tell where that is, so a ray only has to look there, and never goes through the clouds again. The moon makes rays too, but faint ones.</dd>
+          <dt>Light</dt><dd>Clouds take their colour from the real air of the first project. High clouds stay lit after the sun has set at sea. Clouds dim the daylight and hide the stars behind them.</dd>
+          <dt>Shadows on the sea</dt><dd>One picture holds the clouds’ shadows for 32 kilometres around, finest close to you. The water’s own blue is sunlight that went down and came back up, so in a shadow the sea turns dark and grey, and the sun’s glitter stops at its edge.</dd>
+          <dt>Sunrays</dt><dd>Haze under the clouds is lit where the sun comes through a gap and dark where it does not. Everything on one line towards the sun shares the same light, so the shadows on the sea tell for all the air above them. That light is added up beforehand, outwards from the sun, so the sunshine along any look is one number less another. It is exact, with no stripes or grain. Rays pass behind near clouds and in front of far ones, and their edges soften with distance, because the sun is half a degree wide. The moon makes rays too, but faint ones.</dd>
           <dt>High clouds</dt><dd>Wisps, veils and ripples are thin sheets of ice or drops, so both ways draw them flat. An ice veil puts a ring around the sun or moon.</dd>
         </dl>
         </section>
@@ -86,6 +87,7 @@
           <dt>Clouds</dt><dd>Nine ready-made skies, from clear to thunderheads.</dd>
           <dt>Drawn as</dt><dd>Flat or volumetric.</dd>
           <dt>Detail</dt><dd>Low, medium, high or very high. Automatic starts at medium, goes up if the computer keeps up easily, and steps down if it does not. Anything you pick yourself is left alone.</dd>
+          <dt>Stand</dt><dd>On deck, up the mast or 60 metres up. From a deck a shadow on the sea is only a thin band far off. From higher up you see its shape.</dd>
           <dt>Shape the clouds</dt><dd>How much low and high cloud, from an even sheet to separate heaps, how many are smooth and how many ragged, how high the lowest start, how much higher the others do, how tall they grow, how strong the sunrays are, and the wind up there.</dd>
           <dt>Everything from Day and night</dt><dd>Moment, hour, date, speed of time, place and sea.</dd>
         </dl>
@@ -118,12 +120,16 @@
             <figcaption>The same sky, all ragged. The ready-made skies mix both.</figcaption>
           </figure>
           <figure>
-            <img src="./pictures/rays.jpg" width="1280" height="720" loading="lazy" alt="Broad beams of light and shade fanning out from the sun below a broken sheet of cloud." />
-            <figcaption>Sunrays through gaps in a broken sheet, with the sun high.</figcaption>
+            <img src="./pictures/rays.jpg" width="1280" height="720" loading="lazy" alt="Beams of light and shade fanning out below tall clouds that hide the sun." />
+            <figcaption>Sunrays through gaps between tall heaps, with the sun high.</figcaption>
           </figure>
           <figure>
-            <img src="./pictures/rays-low-sun.jpg" width="1280" height="720" loading="lazy" alt="Light spilling upwards and sideways from behind dark clouds in front of a low sun." />
-            <figcaption>Sunrays from behind clouds, with the sun low.</figcaption>
+            <img src="./pictures/rays-low-sun.jpg" width="1280" height="720" loading="lazy" alt="Beams of light and shade spreading to the right from behind a broken sheet of cloud." />
+            <figcaption>Fainter sunrays from behind a broken sheet, with the sun lower.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/shadows.jpg" width="1280" height="720" loading="lazy" alt="Dark, soft-edged cloud shadow on a blue sea, seen from high up." />
+            <figcaption>The shadow of a broken sheet on the sea, from 60 metres up.</figcaption>
           </figure>
         </div>
         </section>
@@ -173,17 +179,17 @@
               <tr><th scope="col">Clouds</th><th scope="col">RTX 4060 Ti</th><th scope="col">Built-in AMD</th><th scope="col">Clouds drawn at</th><th scope="col">New in every frame</th></tr>
             </thead>
             <tbody>
-              <tr><th scope="row">Flat, low</th><td>0.3</td><td>1.4</td><td>640 by 360</td><td>1 pixel in 16</td></tr>
-              <tr><th scope="row">Volumetric, low</th><td>0.8</td><td>5.1</td><td>640 by 360</td><td>1 pixel in 16</td></tr>
-              <tr><th scope="row">Volumetric, medium</th><td>1.2</td><td>14</td><td>960 by 540</td><td>1 pixel in 9</td></tr>
-              <tr><th scope="row">Volumetric, high</th><td>1.3</td><td>29</td><td>960 by 540</td><td>1 pixel in 4</td></tr>
-              <tr><th scope="row">Volumetric, very high</th><td>2.8</td><td>92</td><td>1920 by 1080</td><td>1 pixel in 4</td></tr>
+              <tr><th scope="row">Flat, low</th><td>1.0</td><td>3.6</td><td>640 by 360</td><td>1 pixel in 16</td></tr>
+              <tr><th scope="row">Volumetric, low</th><td>1.5</td><td>7.2</td><td>640 by 360</td><td>1 pixel in 16</td></tr>
+              <tr><th scope="row">Volumetric, medium</th><td>2.1</td><td>18</td><td>960 by 540</td><td>1 pixel in 9</td></tr>
+              <tr><th scope="row">Volumetric, high</th><td>2.1</td><td>35</td><td>960 by 540</td><td>1 pixel in 4</td></tr>
+              <tr><th scope="row">Volumetric, very high</th><td>3.2</td><td>117</td><td>1920 by 1080</td><td>1 pixel in 4</td></tr>
             </tbody>
           </table>
         </div>
-        <p>These are the middle values once a sky has settled, with time at its real speed. Drawing clouds without ghosts costs a weak chip about twice what the earlier version did at low detail, and far more above that, so it should stay on low or Automatic.</p>
-        <p>Sunrays add about 0.4 milliseconds on the built-in chip, and too little to measure on the RTX.</p>
-        <p>Left on Automatic, the RTX goes up in detail by itself and stays at about 200 frames a second. The built-in chip settled on volumetric clouds at low detail, a simpler sea and fewer pixels, at 53 to 60. On that chip the sea and the rest of the picture cost far more than the clouds.</p>
+        <p>These are the middle values once a sky has settled, with time at its real speed. Cost climbs steeply with detail on a weak chip, so it should stay on low or Automatic.</p>
+        <p>Of those, sunrays take 1.3 milliseconds on the built-in chip at low detail and 2.3 at medium, and about 0.2 on the RTX.</p>
+        <p>Left on Automatic, the RTX goes up in detail by itself and stays at about 200 frames a second. The built-in chip settled on volumetric clouds at low detail, a simpler sea and fewer pixels, at about 54. On that chip the sea and the rest of the picture cost far more than the clouds.</p>
         </section>
         <section id="truth">
           <h2>How true it is</h2>
@@ -194,23 +200,24 @@
             </thead>
             <tbody>
               <tr><th scope="row">Sea in shadow, set to 30% cover</th><td>28%</td><td>30%</td></tr>
-              <tr><th scope="row">Sea in shadow, set to 50% cover</th><td>50%</td><td>50%</td></tr>
-              <tr><th scope="row">Sea in shadow, set to 70% cover</th><td>70%</td><td>70%</td></tr>
+              <tr><th scope="row">Sea in shadow, set to 50% cover</th><td>52%</td><td>50%</td></tr>
+              <tr><th scope="row">Sea in shadow, set to 70% cover</th><td>68%</td><td>70%</td></tr>
               <tr><th scope="row">Picture that is wrong while clouds drift 60 times too fast, at high detail</th><td>1%</td><td>0%</td></tr>
               <tr><th scope="row">The same at low detail, mostly from softer edges</th><td>4 to 5%</td><td>0%</td></tr>
               <tr><th scope="row">The same at low detail with time at its real speed</th><td>0%</td><td>0%</td></tr>
-              <tr><th scope="row">Light at midday under an overcast sky</th><td>About 13,000 lux</td><td>1,000 to 2,000 lux on a typical dull day</td></tr>
+              <tr><th scope="row">Light at midday under an overcast sky</th><td>About 10,000 lux</td><td>1,000 to 2,000 lux on a typical dull day</td></tr>
               <tr><th scope="row">Ring around the sun</th><td>22°</td><td>22°</td></tr>
             </tbody>
           </table>
         </div>
         <ul>
           <li>Our overcast is a thin one, so it lets through more light than a typical dull day. Raise its height and it gets darker.</li>
-          <li>Those three are small heaps, which come close to what you set. Tall clouds cover more, because their sides are in the way too.</li>
+          <li>The three shares of sea in shadow are for small heaps, which come close to what you set. Tall clouds cover more, because their sides are in the way too.</li>
           <li>Low clouds start at 2.4 kilometres by choice. Over the real sea most start below 1 kilometre.</li>
           <li>Light that bounces many times inside a cloud is estimated, not followed.</li>
           <li>Cloud guides call the edges of heaped clouds sharp, and ragged only sometimes. How many are ragged, and how smooth the others are, was judged by eye from photographs taken at sea.</li>
-          <li>Sunrays fall where the light really comes through, but their strength was chosen by eye. They are drawn stronger under a low sun and compared with the air close by, which makes them stand out more than haze alone would.</li>
+          <li>Sunrays fall where the light really comes through, but their strength was chosen by eye. Part of the even glow of far haze is left out, which makes them stand out more than they would in a photograph.</li>
+          <li>How much of the sea’s colour a shadow takes away was also chosen by eye.</li>
           <li>How thick cloud is, how bright its edges are and how billows look were chosen by eye. So was how fast clouds change.</li>
         </ul>
         </section>
@@ -222,7 +229,7 @@
           <li>You cannot fly through them. They are drawn for someone at sea level.</li>
           <li>Scrolled in close, or against a low sun, the thin edges of near clouds can look a little grainy.</li>
           <li>At low detail clouds are softer, more so while time is sped up or you turn quickly.</li>
-          <li>Sunrays show only in the air under the lowest clouds, not between clouds higher up, and not in front of the sea.</li>
+          <li>Sunrays show against the sky and the clouds, not in front of the sea, and not between clouds higher up.</li>
           <li>Clouds do not cast shadows on each other from one layer to the next.</li>
           <li>It has not been measured on a real laptop or phone.</li>
         </ul>

@@ -236,6 +236,10 @@ void main() {
   float through = pow(max(dot(-v, SUN), 0.0), 3.0) * crest * pow(max(0.5 - 0.5 * dot(SUN, n), 0.0), 2.0);
   vec3 body = SKYLIGHT * vec3(0.004, 0.022, 0.034) + vec3(0.012, 0.062, 0.062) * (SUNSHINE * shone * 0.42 * max(dot(n, SUN), 0.0) * mix(0.35, 1.0, sunny) + SKYLIGHT * 0.16 * crest)
             + SUNSHINE * shone * vec3(0.03, 0.22, 0.19) * through * 1.6;
+#ifdef SHADED
+  // Most of the sea's own blue is sunlight that went down and came back up. Without it, clouds would leave no shadow.
+  body += SUNLIGHT * 1.9 * max(SUN.y, 0.0) * vec3(0.0025, 0.0145, 0.033) * shone * mix(0.5, 1.0, sunny);
+#endif
 
   if (beside) {
     // The part of the hull under water, seen through it.

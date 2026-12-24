@@ -10,6 +10,7 @@
 import type { Context, Program } from '../../../fluid-dynamics/sea/shared/gl.ts'
 import { bindTexture, createProgram, FULLSCREEN } from '../../../fluid-dynamics/sea/shared/gl.ts'
 import type { Between, Lighting } from '../../clouds/shared/clouds.ts'
+import { LANDED } from '../../clouds/shared/shadows.ts'
 import { CLOUDS } from '../../clouds/shared/shape.ts'
 import type { Weather } from './weathers.ts'
 import { CLEAR } from './weathers.ts'
@@ -131,8 +132,7 @@ export function createVeil({ gl }: Context) {
   const program = createProgram(gl, FULLSCREEN, /* glsl */ `
 #define CHANGING
 ${CLOUDS}
-uniform sampler2D uShade;
-uniform float uShaded;
+${LANDED}
 uniform vec3 uBeam;
 uniform vec3 uAround;
 uniform vec4 uFalls[2];  // rain in mm an hour, how much it keeps to thick clouds, fog's loss of light in a kilometre, its height
@@ -188,7 +188,6 @@ void main() {
   float end = along ? part * part * part * ${FURTHEST}.0 : min(rising(d, roof), ${FURTHEST}.0);
   vec3 l = normalize(vec3(uLamp.x, max(uLamp.y, 0.03), uLamp.z));
   float c = dot(d, uLamp);
-  float usual = textureLod(uShade, vec2(0.5), 8.0).r;
   vec3 sum = vec3(0.0);
   float left = 1.0, lit = 0.0;
   int steps = along ? 14 : 24;
@@ -203,9 +202,7 @@ void main() {
     float rain = LOST(air.x);
     float loss = rain + air.y;
     if (loss < 0.0005) continue;
-    vec2 lands = (q - l.xz / l.y * height) / uShaded;
-    float rim = min(0.5 - abs(lands.x), 0.5 - abs(lands.y));
-    float sun = mix(usual, textureLod(uShade, lands + 0.5, 2.0).r, smoothstep(0.0, 0.05, rim));
+    float sun = landed(q - l.xz / l.y * height, 3.5);
     float here = exp(-loss * long_);
     lit += left * (1.0 - here) * sun * rain / loss;
     // Sunlight has fog and rain to cross before it gets here.
@@ -291,10 +288,8 @@ void main() {
         gl.viewport(0, 0, WIDE, HIGH)
         program.use()
         lighting.bindClouds(program)
-        bindTexture(gl, 3, lighting.shade)
-        gl.uniform1i(program.at('uShade'), 3)
+        lighting.bindShade(program, 3)
         gl.uniform1f(program.at('uTurn'), turn)
-        gl.uniform1f(program.at('uShaded'), lighting.shaded)
         gl.uniform3fv(program.at('uBeam'), lighting.beam)
         gl.uniform3fv(program.at('uAround'), lighting.around)
         gl.uniform4fv(program.at('uFalls[0]'), [...falls(from), ...falls(to)])
