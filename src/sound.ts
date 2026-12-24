@@ -124,12 +124,14 @@ for (const press of ['pointerdown', 'pointerup', 'keydown']) {
   })
 }
 // A page that reloads itself may go on making sound at once; one the browser reloads must wait for a press.
+// Caught before anything else sees the key, or the sound would start just to be cut off.
 window.addEventListener('keydown', (e) => {
   const reload = e.key === 'F5' ? !e.ctrlKey && !e.metaKey : e.key.toLowerCase() === 'r' && (e.ctrlKey || e.metaKey)
   if (!wanted || !reload || e.shiftKey || e.altKey) return
   e.preventDefault()
+  e.stopImmediatePropagation()
   location.reload()
-})
+}, { capture: true })
 
 export const sound = {
   /** Whether it can be heard: asked for, and allowed by the browser. */
