@@ -12,7 +12,7 @@
 
 import type { Gl, Program } from '../../../fluid-dynamics/sea/shared/gl.ts'
 import { bindTexture, createProgram, FULLSCREEN } from '../../../fluid-dynamics/sea/shared/gl.ts'
-import { AIM } from './front.ts'
+import { AIM, LOWEST_LOOK } from './front.ts'
 import type { Lie } from './shadows.ts'
 import { LANDED, LEAST_RISE, SHADOWS } from './shadows.ts'
 
@@ -211,7 +211,7 @@ void main() {
   vec2 p = gl_FragCoord.xy / uSize;
   vec3 d = normalize(uAim * vec3((p * 2.0 - 1.0) * uAimSpan, 1.0));
   if (d.y < -0.03) { colour = vec4(0.0, 0.0, 0.0, 1.0); return; }
-  d = normalize(vec3(d.x, max(d.y, 0.0), d.z));
+  d = normalize(vec3(d.x, max(d.y, ${LOWEST_LOOK}), d.z));
   // How much is hidden, over how far away that is, and over that squared.
   vec2 f = textureLod(uFar, p, 0.0).rg;
   float at = f.r > 0.0 ? f.g / f.r : 1e4;

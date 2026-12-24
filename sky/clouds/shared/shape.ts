@@ -325,7 +325,7 @@ ${way === 'flat' ? /* glsl */ `
       left *= pass;
     }
     }` : /* glsl */ `
-    float from = rising(d, LOWEST), to = min(rising(d, ROOF), 190.0);
+    float from = rising(d, LOWEST), to = min(rising(d, ROOF), max(190.0, from + 15.0));
     float t = from;
     // Steps grow with distance; empty air is crossed in bigger ones.
     float least = max((to - from) / ${steps.toFixed(1)}, 0.03);

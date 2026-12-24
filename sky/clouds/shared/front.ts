@@ -29,6 +29,12 @@ vec2 onScreen(vec3 d, mat3 aim, vec2 span) {
 }
 `
 
+/**
+ * The lowest looks at the sky. The ground is round, so from a deck the sea ends a little below eye level, and
+ * from 60 metres up a quarter of a degree below it. Binoculars show that.
+ */
+export const LOWEST_LOOK = -0.006
+
 interface Aim {
   turn: Float32Array
   span: [number, number]
@@ -207,7 +213,7 @@ void main() {
   vec2 at = floor(gl_FragCoord.xy) * uBlock.z + uBlock.xy;
   vec3 d = normalize(uAim * vec3((at / uWhole * 2.0 - 1.0) * uAimSpan, 1.0));
   if (d.y < -0.02) { hand(vec4(0.0), vec2(0.0)); return; }
-  d.y = max(d.y, 0.0006);
+  d.y = max(d.y, ${LOWEST_LOOK});
   // Every pixel starts by plain chance and then moves on evenly. A tidy pattern would show as stripes.
   uvec3 q = uvec3(gl_FragCoord.xy, 7u);
   uint n = q.x * 1597334677u ^ q.y * 3812015801u ^ q.z * 2798796415u;
