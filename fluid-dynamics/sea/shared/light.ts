@@ -62,6 +62,6 @@ vec3 finish(vec3 c) {
 
 export const lightOf = (context: Context): Light => context.light ?? { glsl: SKY, bind: () => undefined }
 
-const EARTH = 6_371_000 / (1 - 0.13)
+export const EARTH = 6_371_000 / (1 - 0.13)
 /** The curve of the Earth, so the horizon sits where it should. */
 export const CURVE = `(1.0 / ${(2 * EARTH).toFixed(1)})`

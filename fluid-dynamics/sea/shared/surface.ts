@@ -18,6 +18,8 @@ export interface Surface {
   setState(state: SeaState, seconds?: number): void
   /** Finishes a slow change within this many seconds, if the surface can. */
   hurry?(seconds: number): void
+  /** Reads the waves less sharply at a slant, which is much of the work on weak graphics. */
+  soften?(): void
   /** True if its GLSL also has surfaceBend and surfaceHeld, which foam needs. */
   foams?: boolean
   /** Gathers a big wave whose crest reaches this height at (x, z) at time t. */

@@ -67,19 +67,19 @@ uniform sampler2DArray uFoamBefore;
 uniform int uN;
 uniform int uGrid;
 uniform float uFade;
-layout(location = 0) out vec4 place;   // sideways x, height, sideways z, slope squared
+layout(location = 0) out vec4 place;   // sideways x, height, sideways z
 layout(location = 1) out vec4 change;  // slope x, slope z, squeeze x, squeeze z
-layout(location = 2) out vec4 foam;    // recent squeeze, its square, shear
+layout(location = 2) out vec4 foam;    // recent squeeze, its square, shear, slope squared
 
 void main() {
   ivec2 here = ivec2(gl_FragCoord.xy);
   vec4 a = texelFetch(uOne, here + ivec2(uGrid * uN, 0), 0);
   vec4 b = texelFetch(uTwo, here + ivec2(uGrid * uN, 0), 0);
-  place = vec4(a.x, a.z, a.y, dot(b.xy, b.xy));
+  place = vec4(a.x, a.z, a.y, 0.0);
   change = b;
   // Water squeezed together at a crest breaks; the foam it leaves fades over a few seconds.
   float now = max(-(b.z + b.w), texelFetch(uFoamBefore, ivec3(here, uGrid), 0).x * uFade);
-  foam = vec4(now, now * now, a.w, 1.0);
+  foam = vec4(now, now * now, a.w, dot(b.xy, b.xy));
 }`
 
 /** How the water shader reads this sea. */
@@ -110,9 +110,10 @@ void surfaceShape(vec2 p, out vec2 slope, out float lost, out vec2 squeeze) {
     vec3 at = vec3(p / uSizes[i] + 0.5 / uGridN, float(i));
     vec4 c = texture(uChange, at);
     total += c;
+    // Every read counts here: this runs for each pixel of water.
+    vec4 f = texture(uFoam, at);
     // Waves smaller than a pixel blur away; what is lost comes back as roughness.
-    lost += max(0.0, texture(uPlace, at).w - dot(c.xy, c.xy));
-    vec3 f = texture(uFoam, at).xyz;
+    lost += max(0.0, f.w - dot(c.xy, c.xy));
     shear += f.z;
     squeeze += vec2(f.x, max(0.0, f.y - f.x * f.x));
   }
@@ -216,6 +217,7 @@ export function createOcean(context: Context, state: SeaState, options: OceanOpt
     }),
   )
   let newest = 0
+  let softened = false
   const sizes = bandList.map((b) => b.size)
 
   return {
@@ -236,6 +238,14 @@ export function createOcean(context: Context, state: SeaState, options: OceanOpt
       waves.change(next, now, seconds, gathering)
     },
     hurry: (seconds) => waves.hurry(now, seconds),
+    soften() {
+      if (softened || !anisotropy) return
+      softened = true
+      for (const t of [change, ...foam]) {
+        bindTexture(gl, 0, t, gl.TEXTURE_2D_ARRAY)
+        gl.texParameterf(gl.TEXTURE_2D_ARRAY, anisotropy.ext.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(4, anisotropy.most))
+      }
+    },
     send(x, z, t, height) {
       gathering = { x, z, t, height }
       waves.change(current, now, 2.5, gathering)

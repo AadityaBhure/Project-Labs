@@ -181,7 +181,22 @@ void main() {
   }
 }`
 
+/** Drops are looked after in rows of this many. */
+const ROW = 16
+
+/** Which rows have a drop in the air. */
+const BUSY = /* glsl */ `
+uniform sampler2D uPlaces;
+out vec4 busy;
+void main() {
+  ivec2 row = ivec2(gl_FragCoord.xy);
+  float any = 0.0;
+  for (int i = 0; i < ${ROW}; i++) any = max(any, step(0.0, texelFetch(uPlaces, ivec2(row.x * ${ROW} + i, row.y), 0).w));
+  busy = vec4(any);
+}`
+
 const DRAW_VERTEX = /* glsl */ `
+layout(location = 0) in uint aRow;
 ${RANDOM}
 ${KINDS}
 uniform sampler2D uPlaces;
@@ -194,7 +209,8 @@ flat out vec4 vKind; // chance, strength, tear, 1 for mist
 out vec3 vWay;
 void main() {
   int across = textureSize(uPlaces, 0).x;
-  ivec2 cell = ivec2(gl_InstanceID % across, gl_InstanceID / across);
+  int drop = int(aRow) * ${ROW} + gl_InstanceID % ${ROW};
+  ivec2 cell = ivec2(drop % across, drop / across);
   vec4 place = texelFetch(uPlaces, cell, 0);
   vec4 speed = texelFetch(uSpeeds, cell, 0);
   vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0;
@@ -295,6 +311,69 @@ export function createBreakers(context: Context, options: { cells: number; drops
     gl.clearBufferfv(gl.COLOR, 1, [0, 0, 0, 0])
   }
   const painter = createProgram(gl, DRAW_VERTEX, drawFragment(lit))
+
+  // Most drops are waiting for a crest to break, so only the rows in use are drawn. Asking the graphics card
+  // which those are takes a frame or two; a drop is still fading in by then.
+  const rowsWide = across / ROW
+  const every = Uint32Array.from({ length: rowsWide * across }, (_, i) => i)
+  const finder = across ? createProgram(gl, FULLSCREEN, BUSY) : null
+  const found = across ? createTarget(gl, rowsWide, across, gl.RGBA8) : null
+  const answer = new Uint8Array(every.length * 4)
+  const pockets = across ? [0, 1, 2, 3].map(() => ({ buffer: gl.createBuffer(), asked: null as WebGLSync | null, at: 0 })) : []
+  for (const { buffer } of pockets) {
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer)
+    gl.bufferData(gl.PIXEL_PACK_BUFFER, answer.length, gl.STREAM_READ)
+  }
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
+  const inUse = gl.createVertexArray()
+  const rowList = gl.createBuffer()
+  gl.bindVertexArray(inUse)
+  gl.bindBuffer(gl.ARRAY_BUFFER, rowList)
+  gl.bufferData(gl.ARRAY_BUFFER, every, gl.DYNAMIC_DRAW)
+  gl.enableVertexAttribArray(0)
+  gl.vertexAttribIPointer(0, 1, gl.UNSIGNED_INT, 0, 0)
+  gl.vertexAttribDivisor(0, ROW)
+  gl.bindVertexArray(null)
+  let rows = every.length
+  let heard = -1
+
+  function listRows(list: Uint32Array) {
+    rows = list.length
+    if (!rows) return
+    gl.bindBuffer(gl.ARRAY_BUFFER, rowList)
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, list)
+  }
+  function askRows() {
+    const free = pockets.find((p) => !p.asked)
+    if (!free) return
+    finder!.use()
+    bindTexture(gl, 0, flights[flight].textures[0])
+    gl.uniform1i(finder!.at('uPlaces'), 0)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, found!.frame)
+    gl.viewport(0, 0, rowsWide, across)
+    gl.drawArrays(gl.TRIANGLES, 0, 3)
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, free.buffer)
+    gl.readPixels(0, 0, rowsWide, across, gl.RGBA, gl.UNSIGNED_BYTE, 0)
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
+    free.asked = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+    free.at = steps
+  }
+  function hearRows() {
+    let best: (typeof pockets)[number] | null = null
+    for (const p of pockets) {
+      if (!p.asked || gl.clientWaitSync(p.asked, 0, 0) === gl.TIMEOUT_EXPIRED) continue
+      gl.deleteSync(p.asked)
+      p.asked = null
+      if (p.at > heard && p.at > (best?.at ?? -1)) best = p
+    }
+    if (best) {
+      heard = best.at
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, best.buffer)
+      gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, answer)
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
+      listRows(every.filter((i) => answer[i * 4] > 0))
+    } else if (steps - heard > 6 && rows < every.length) listRows(every)
+  }
   const empty = gl.createVertexArray()
   let roller: Program | null = null
   let flyer: Program | null = null
@@ -371,12 +450,15 @@ export function createBreakers(context: Context, options: { cells: number; drops
         gl.bindFramebuffer(gl.FRAMEBUFFER, flights[flight].frame)
         gl.viewport(0, 0, across, across)
         gl.drawArrays(gl.TRIANGLES, 0, 3)
+        askRows()
       }
       return { texture: rolls[latest].textures[0], x: corner[0], z: corner[1], size }
     },
     /** Last, over everything solid. */
     draw(view: View) {
       if (!across) return
+      hearRows()
+      if (!rows) return
       gl.enable(gl.DEPTH_TEST)
       gl.depthMask(false)
       gl.enable(gl.BLEND)
@@ -390,8 +472,9 @@ export function createBreakers(context: Context, options: { cells: number; drops
       gl.uniformMatrix4fv(painter.at('uView'), false, view.viewProjection)
       gl.uniform3f(painter.at('uLens'), view.height / view.width, 1 / Math.tan(view.halfAngle), view.height / 2)
       gl.uniform3fv(painter.at('uEye'), view.eye)
+      gl.bindVertexArray(inUse)
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, rows * ROW)
       gl.bindVertexArray(empty)
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, across * across)
       gl.depthMask(true)
       gl.disable(gl.BLEND)
     },
@@ -412,9 +495,14 @@ export function createBreakers(context: Context, options: { cells: number; drops
       return { roll, places: drops[0], speeds: drops[1] }
     },
     dispose() {
-      ;[...rolls, ...limits, ...flights].forEach((t) => t.dispose())
-      ;[roller, flyer, painter, balance].forEach((p) => p?.dispose())
-      gl.deleteVertexArray(empty)
+      ;[...rolls, ...limits, ...flights, found].forEach((t) => t?.dispose())
+      ;[roller, flyer, painter, balance, finder].forEach((p) => p?.dispose())
+      for (const { buffer, asked } of pockets) {
+        gl.deleteBuffer(buffer)
+        if (asked) gl.deleteSync(asked)
+      }
+      gl.deleteBuffer(rowList)
+      ;[empty, inUse].forEach((a) => gl.deleteVertexArray(a))
     },
   }
 }

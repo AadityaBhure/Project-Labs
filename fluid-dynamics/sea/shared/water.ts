@@ -4,7 +4,7 @@ import type { Context, Program } from './gl.ts'
 import { FULLSCREEN, bindTexture, createProgram } from './gl.ts'
 import { BEAM, LENGTH, SHAPE, TRACE } from './hull.ts'
 import type { Light } from './light.ts'
-import { CURVE, lightOf } from './light.ts'
+import { CURVE, EARTH, lightOf } from './light.ts'
 import { measuredFoam, measuredSlope } from './spectrum.ts'
 import type { Roll } from './breakers.ts'
 import type { FoamField } from './foam.ts'
@@ -363,6 +363,51 @@ export function buildMesh(rings: number, perSector: number) {
   return { points, index, perSector: rings * perSector * 6 }
 }
 
+/** Distances, m, between which water is checked against the view. */
+const REACHES = [0, 3, 12, 40, 150, 600, 3000, 16_500]
+
+/**
+ * Which directions have water in view. Each is cut into lengths, and a length counts as hidden only if all of it,
+ * with room to spare for the waves on it, lies outside one same edge of the picture.
+ */
+function sectorsInView({ viewProjection: m, eye, yaw, pitch, halfAngle, width, height }: View, waves: number): boolean[] {
+  // No water stands higher than this above the viewer's eyes. The lower corners of the picture reach lowest.
+  const steepest = Math.sin(Math.atan(0.4))
+  const tall = Math.tan(halfAngle)
+  if (Math.sin(pitch) - tall * Math.cos(pitch) > steepest * Math.hypot(1, tall, (tall * width) / height)) return Array(SECTORS).fill(false) as boolean[]
+  const room = 3 + 2 * waves
+  const half = Math.PI / SECTORS
+  // Looking well down, the ground underfoot comes into view on every side. Otherwise it is only what lies ahead.
+  const steep = Math.abs(pitch) + halfAngle
+  const across = Math.atan((tall * width) / height) / Math.cos(Math.min(1.2, steep))
+  const aside = steep > 1.1 ? SECTORS : (across + 0.1) / (2 * half) + 1
+  /** Whether some water between two distances is on the inner side of an edge. */
+  const inside = (sector: number, near: number, far: number, row: number, sign: number) => {
+    const [a, b, c, d] = [m[3] + sign * m[row], m[7] + sign * m[4 + row], m[11] + sign * m[8 + row], m[15] + sign * m[12 + row]]
+    for (const r of [near, far]) {
+      // Water stays below the viewer's eyes close by, and no wave is steep enough to rise faster than this further out.
+      const level = b > 0 ? Math.min(room, eye[1] + 0.35 * r) : -room - (r * r) / (2 * EARTH)
+      // Waves also carry water sideways, compared with the water below the viewer.
+      const spare = Math.min(room, r + 1.5) * Math.hypot(a, c)
+      for (const angle of [2 * sector * half, 2 * (sector + 1) * half]) {
+        // Straight lines between two directions cut the corner of a circle, so the far side is moved out a little.
+        const out = r / Math.cos(half)
+        if (a * (eye[0] + out * Math.sin(angle)) + b * level + c * (eye[2] - out * Math.cos(angle)) + d + spare > 0) return true
+      }
+    }
+    return false
+  }
+  return Array.from({ length: SECTORS }, (_, s) => {
+    const from = s + 0.5 + yaw / (2 * half)
+    return Math.abs(from - SECTORS * Math.round(from / SECTORS)) < aside && REACHES.some((far, i) => {
+      if (!i) return false
+      const near = REACHES[i - 1]
+      // The left, right, bottom and top edges, then the plane of the viewer's eyes.
+      return inside(s, near, far, 0, 1) && inside(s, near, far, 0, -1) && inside(s, near, far, 1, 1) && inside(s, near, far, 1, -1) && inside(s, near, far, 0, 0)
+    })
+  })
+}
+
 /** How many standard deviations above average leaves this share of a bell curve. */
 export function tail(share: number): number {
   const p = Math.min(0.5, Math.max(1e-7, share))
@@ -427,17 +472,16 @@ export function createWater(context: Context, detail: 'high' | 'low') {
       }
       gl.bindVertexArray(array)
 
-      const halfAcross = Math.atan((Math.tan(view.halfAngle) * view.width) / view.height)
-      const steep = Math.abs(view.pitch) + view.halfAngle
-      const sector = (2 * Math.PI) / SECTORS
-      // Looking well down, the ground underfoot comes into view on every side.
-      const reach = steep > 1.1 ? SECTORS / 2 : Math.ceil((halfAcross / Math.cos(Math.min(1.2, steep)) + 0.1) / sector) + 1
-      const middle = Math.floor((-view.yaw / sector) % SECTORS)
-      const total = Math.min(SECTORS, reach * 2 + 1)
-      const first = (((middle - Math.floor(total / 2)) % SECTORS) + SECTORS) % SECTORS
-      const one = Math.min(total, SECTORS - first)
-      gl.drawElements(gl.TRIANGLES, one * mesh.perSector, gl.UNSIGNED_INT, first * mesh.perSector * 4)
-      if (total > one) gl.drawElements(gl.TRIANGLES, (total - one) * mesh.perSector, gl.UNSIGNED_INT, 0)
+      const seen = sectorsInView(view, surface.waveHeight)
+      let total = 0
+      for (let from = 0; from < SECTORS; from++) {
+        if (!seen[from]) continue
+        let to = from + 1
+        while (to < SECTORS && seen[to]) to++
+        gl.drawElements(gl.TRIANGLES, (to - from) * mesh.perSector, gl.UNSIGNED_INT, from * mesh.perSector * 4)
+        total += to - from
+        from = to
+      }
       gl.bindVertexArray(empty)
       return ((total * mesh.perSector) / 3) | 0
     },

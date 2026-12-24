@@ -62,7 +62,7 @@ export function createWholeSea(context: Context, timer: ReturnType<typeof create
       foam?.unsettle()
       breakers?.unsettle()
     },
-    /** Simpler foam and crests; false if there is nothing left to simplify. */
+    /** Simpler foam and crests, and softer ripples far away; false if there is nothing left to simplify. */
     lighten(): boolean {
       if (!foam || detail <= 512) return false
       detail = 512
@@ -79,6 +79,7 @@ export function createWholeSea(context: Context, timer: ReturnType<typeof create
       const here: [number, number] = [view.eye[0], view.eye[2]]
       let field: FoamField | null = null
       let roll: Roll | null = null
+      if (detail <= 512) surface.soften?.()
       if (surface.foams) {
         foam ??= createFoam(context, detail, 0.45)
         timer.measure('foam', () => (field = foam!.step(surface, dt, here, {
