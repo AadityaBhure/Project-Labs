@@ -12,7 +12,7 @@ const metres = (km: number) => (km < 1 ? `${Math.round(km * 100) * 10} m` : `${k
 const share = (v: number) => `${Math.round(v * 100)}%`
 /** Places to stand, and how many metres above the water. */
 const STANDS: [string, number][] = [['On deck, 3 m up', 3], ['Up the mast, 15 m', 15], ['High above, 60 m', 60]]
-const KEYS = ['cover', 'base', 'spread', 'tall', 'lumpy', 'ragged', 'rays', 'high', 'highBase', 'kind'] as const
+const KEYS = ['cover', 'grouped', 'base', 'spread', 'tall', 'lumpy', 'ragged', 'rays', 'high', 'highBase', 'kind'] as const
 
 export function show(title: string, usual: Way): void {
   showSky(title, (context) => {
@@ -85,6 +85,7 @@ export function show(title: string, usual: Way): void {
         }
         fold('Shape the clouds', false, () => {
           setting('cover', 'Low cloud', 0, 1, 0.01, () => (clouds.cover < 0.01 ? 'none' : share(clouds.cover)))
+          setting('grouped', 'From spread out to grouped', 0, 1, 0.05, () => (clouds.grouped < 0.1 ? 'the same everywhere' : clouds.grouped < 0.4 ? 'nearly even' : clouds.grouped < 0.75 ? 'in groups' : 'big gaps'))
           setting('lumpy', 'From sheet to heaps', 0, 1, 0.05, () => (clouds.lumpy < 0.25 ? 'a sheet' : clouds.lumpy < 0.5 ? 'rolls' : clouds.lumpy < 0.8 ? 'lumps' : 'heaps'))
           setting('ragged', 'From smooth to ragged', 0, 1, 0.05, () => (clouds.ragged < 0.05 ? 'all smooth' : clouds.ragged < 0.4 ? 'mostly smooth' : clouds.ragged < 0.65 ? 'mixed' : clouds.ragged < 0.95 ? 'mostly ragged' : 'all ragged'))
           setting('base', 'Underside of the lowest', 0.3, 4, 0.1, () => metres(clouds.base))

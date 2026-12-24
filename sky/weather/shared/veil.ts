@@ -150,7 +150,7 @@ vec2 airAt(vec2 q, float height, vec2 wide) {
   vec2 above = q - uSlant * max(uAbout.x - height, 0.0);
   weatherAt(above);
   float field = lowField(above, clamp(log2(wide.x * 8.0), 1.5, 5.0));
-  float inside = within(field, uLow.x, 0.4);
+  float inside = within(field, crowd, 0.4);
   brightness = mix(1.2, 0.55, smoothstep(0.1, 1.5, inside));
   // It thins out towards the cloud, and gently, or far rain would show stripes.
   float soft = max(0.16, 0.8 * wide.y);

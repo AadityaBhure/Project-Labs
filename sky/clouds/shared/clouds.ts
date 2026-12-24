@@ -16,7 +16,7 @@ import { luminance } from '../../day-and-night/shared/air.ts'
 import type { Heavens } from '../../day-and-night/shared/heavens.ts'
 import type { Sky } from '../../day-and-night/shared/skies.ts'
 import { createRealSky } from '../../day-and-night/shared/skies.ts'
-import { createField, MAP } from './field.ts'
+import { createField, MAP, REGIONS } from './field.ts'
 import { AIM, createFront } from './front.ts'
 import type { CloudSettings, Detail, Turning, Way } from './kinds.ts'
 import { scalesOf } from './kinds.ts'
@@ -355,6 +355,14 @@ void main() { colour = vec4(shadeAt(fromShade(gl_FragCoord.xy / ${SHADOWS}.0, uT
   // Heaps are carved to a little less than their place on the map. This makes up for it.
   const filled = ({ cover, lumpy }: CloudSettings) => cover + 0.25 * lumpy * cover * (1 - cover)
   const lowOf = (c: CloudSettings): Four => [filled(c), c.base, c.tall, c.lumpy]
+  /** The cover where it is most crowded, and between which regions the sky fills up, so that the whole comes to the same. */
+  const crowdOf = (c: CloudSettings): [number, number, number] => {
+    const cover = filled(c)
+    const most = cover + 0.4 * c.grouped * (1 - cover)
+    const empty = 1 - cover / most
+    const soft = Math.max(0.001, Math.min(0.24, empty, 1 - empty))
+    return [most, empty - soft, empty + soft]
+  }
   const riseOf = (c: CloudSettings): [number, number] => [c.spread, Math.min(0.45 * c.tall, 0.6 * c.spread)]
   const highOf = (c: CloudSettings): Four => [c.high, c.highBase, c.kind, c.ragged]
 
@@ -369,6 +377,7 @@ void main() { colour = vec4(shadeAt(fromShade(gl_FragCoord.xy / ${SHADOWS}.0, uT
       const { clouds: both, heading, come, soft, most, least } = turning
       gl.uniform4fv(p.at('uLows[0]'), both.flatMap(lowOf))
       gl.uniform2fv(p.at('uRises[0]'), both.flatMap(riseOf))
+      gl.uniform3fv(p.at('uCrowds[0]'), both.flatMap(crowdOf))
       gl.uniform4fv(p.at('uHighs[0]'), both.flatMap(highOf))
       gl.uniform4f(p.at('uScales'), ...turning.scales[0], ...turning.scales[1])
       gl.uniform4f(p.at('uTurning'), ...heading, come, soft)
@@ -382,6 +391,7 @@ void main() { colour = vec4(shadeAt(fromShade(gl_FragCoord.xy / ${SHADOWS}.0, uT
       gl.uniform2f(p.at('uScale'), ...scales())
       gl.uniform4f(p.at('uLow'), ...lowOf(clouds))
       gl.uniform2f(p.at('uRise'), ...riseOf(clouds))
+      gl.uniform3f(p.at('uCrowd'), ...crowdOf(clouds))
       gl.uniform4f(p.at('uHigh'), ...highOf(clouds))
     }
     gl.uniform2fv(p.at('uDrift'), drift)
@@ -628,7 +638,22 @@ void main() {
 
   function startAtGap() {
     const [near] = scales()
-    const to = field.gap.map((v) => (-v * MAP) / near)
+    // The gaps come back with every repeat of the map. Start from the one with the best view.
+    let [to, best] = [[0, 0], -Infinity]
+    const size = MAP / near
+    const repeats = Array.from({ length: Math.ceil(REGIONS / size) }, (_, i) => i)
+    for (const gap of field.gaps) {
+      for (const at of repeats.flatMap((i) => repeats.map((j) => [(gap[0] + i) * size, (gap[1] + j) * size]))) {
+        // Most visits begin facing south-west, where the sun is in the afternoon: a full side and an empty one look best.
+        const side = (way: number) => {
+          const looks = [8, 14, 22].flatMap((far) => [0.2, 0.5].map((turn) => field.crowded((at[0] + far * Math.sin(-2.36 + way * turn)) / REGIONS, (at[1] - far * Math.cos(-2.36 + way * turn)) / REGIONS)))
+          return looks.reduce((a, b) => a + b) / looks.length
+        }
+        const [left, right] = [side(-1), side(1)]
+        const score = Math.abs(left - right) - 2 * Math.abs((left + right) / 2 - 0.47) - 0.3 * Math.abs(field.crowded(at[0] / REGIONS, at[1] / REGIONS) - 0.5)
+        if (score > best) [to, best] = [at.map((v) => -v), score]
+      }
+    }
     // Pictures already painted move along, so they stay where they are seen.
     for (const p of pictures) p.drift = [p.drift[0] + to[0] - wind.map[0], p.drift[1] + to[1] - wind.map[1]]
     wind.map = [to[0], to[1]]

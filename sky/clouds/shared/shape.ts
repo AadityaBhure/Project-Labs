@@ -2,7 +2,7 @@
 
 import { AIR } from '../../day-and-night/shared/air.ts'
 import type { Way } from './kinds.ts'
-import { BLOCK, MAP } from './field.ts'
+import { BLOCK, MAP, REGIONS } from './field.ts'
 import { LEAST_RISE } from './shadows.ts'
 
 export const CLOUDS = /* glsl */ `
@@ -12,10 +12,17 @@ ${AIR}
 uniform sampler2DArray uMap; // for low cloud, for high cloud
 uniform sampler3D uBillows;
 uniform vec2 uDrift;   // how far the wind has carried the clouds, shape and all
+/** Where clouds crowd together and where the sky stays empty, 0 to 1, each value equally common. */
+float regionAt(vec2 q) { return textureLod(uMap, vec3((q - uDrift) / ${REGIONS}.0, 1.0), 0.0).r; }
+/** Takes the cover where it is most crowded, and between which values of a region the sky fills up. */
+float crowdOf(float region, vec3 c) { return mix(-0.25, c.x, smoothstep(c.y, c.z, region)); }
+/** Set while looking about close by: regions, and the weather, only change over kilometres. */
+bool nearby = false;
 #ifdef CHANGING
 // One weather turning into another. Both are known everywhere, and how far each place has turned is too.
 uniform vec4 uLows[2];
 uniform vec2 uRises[2];
+uniform vec3 uCrowds[2];
 uniform vec4 uHighs[2];
 uniform vec4 uScales;   // how much finer than drawn, in the first and in the second
 uniform vec4 uTurning;  // where the change is heading, how far it has come, how gradual it is: 0 if the same everywhere
@@ -24,6 +31,8 @@ uniform vec2 uBounds;   // nothing of the low cloud is below or above these
 uniform vec3 uAbout;    // lowest underside, spread and height of clouds near the viewer
 vec4 uLow, uHigh;
 vec2 uRise;
+/** Share of the sky that low cloud covers around here. */
+float crowd;
 /** How far this place has turned to the second weather. */
 float turned;
 float turnedAt(vec2 q) {
@@ -34,7 +43,10 @@ float turnedAt(vec2 q) {
   return max(uEdges.x * smoothstep(-uTurning.w, uTurning.w, uTurning.z - along + bends), uEdges.y);
 }
 void weatherAt(vec2 q) {
+  if (nearby) return;
   turned = turnedAt(q);
+  float region = regionAt(q);
+  crowd = mix(crowdOf(region, uCrowds[0]), crowdOf(region, uCrowds[1]), turned);
   uLow = mix(uLows[0], uLows[1], turned);
   uRise = mix(uRises[0], uRises[1], turned);
   uHigh = mix(uHighs[0], uHighs[1], turned);
@@ -50,7 +62,9 @@ uniform vec4 uLow;     // cover, lowest underside, height, lumpiness
 uniform vec2 uRise;    // how much higher the highest clouds start, and how much less they reach up from there
 uniform vec4 uHigh;    // cover, height, kind; share of low clouds that are ragged
 uniform vec2 uScale;   // how much finer than drawn: small clouds stand close together, tall ones far apart
-#define weatherAt(q)
+uniform vec3 uCrowd;
+float crowd;
+void weatherAt(vec2 q) { if (!nearby) crowd = crowdOf(regionAt(q), uCrowd); }
 #define LOWEST uLow.y
 /** Nothing of the low cloud is above this. */
 #define ROOF (uLow.y + uLow.z + max(0.0, uRise.x - uRise.y))
@@ -157,11 +171,11 @@ float cloud(vec3 p, float lod, bool fine) {
   weatherAt(p.xz);
   if (p.y <= uLow.y) return 0.0;
 #endif
-  if (uLow.x < 0.01) return 0.0;
+  if (uLow.x < 0.01 || crowd < -0.22) return 0.0;
   float l = uLow.w;
   // Wind differs with height and bends them a little, so no side stands straight up.
   float bend = 4.5 * p.y / (0.4 + 0.3 * uLow.z);
-  float u = within(lowField(p.xz + 0.045 * uLow.z * vec2(sin(bend), cos(1.37 * bend)), lod), uLow.x, mix(0.5, 0.36, l));
+  float u = within(lowField(p.xz + 0.045 * uLow.z * vec2(sin(bend), cos(1.37 * bend)), lod), crowd, mix(0.5, 0.36, l));
 #ifdef FLAT
   float h = 0.35;
   u -= mine();
@@ -345,7 +359,8 @@ ${way === 'flat' ? /* glsl */ `
       float lod = clamp(log2(t * 0.025), 0.0, 5.0);
       if (!inside) {
         // Feel ahead for cloud; on touching it, step back and go carefully.
-        if (cloud(p, lod, false) <= 0.0) { t += once * 1.9; continue; }
+        // Around empty regions there is a good distance without any.
+        if (cloud(p, lod, false) <= 0.0) { t += once * (crowd < -0.2 ? 3.2 : 1.9); continue; }
         inside = outside = true;
         part = once;
         t -= once * 0.95;
@@ -356,6 +371,7 @@ ${way === 'flat' ? /* glsl */ `
         if (outside) {
           // Just gone in: find where, or the light would depend on where the steps happened to fall.
           outside = false;
+          nearby = true;
           float back = 0.5 * once;
           for (int j = 0; j < 3; j++) {
             float before = t - back;
@@ -369,6 +385,7 @@ ${way === 'flat' ? /* glsl */ `
           height = heightAt(d, t);
           p = vec3(d.x * t, height, d.z * t);
           here = max(cloud(p, lod, true), 0.02);
+          nearby = false;
           stale = 0;
         }
         // Where in its own cloud this is, before the looks towards the sun ask about others.
@@ -378,6 +395,7 @@ ${way === 'flat' ? /* glsl */ `
         part = clamp((0.6 + 1.2 * fract(chance + 0.61803399 * float(i))) / (here * THICK), 0.15 * once, once);
         if (stale-- <= 0) {
         stale = 1;
+        nearby = true;
         float lost = 0.0;
         float stride = 0.07 + 0.016 * uLow.z;
         float s = -0.2 * stride;
@@ -390,6 +408,7 @@ ${way === 'flat' ? /* glsl */ `
         cloud(p - vec3(0.0, 0.3 * HANG, 0.0), lod + 0.5, false);
         open = 1.08 - 0.4 * smoothstep(0.0, 1.1, fullness);
         beam = lampAt(p) * passed(lost * THICK, c);
+        nearby = false;
         }
         vec3 source = beam + allRound(over, h, open);
         float pass = exp(-here * THICK * part);

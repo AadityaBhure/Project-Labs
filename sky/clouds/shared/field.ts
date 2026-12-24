@@ -2,6 +2,7 @@
  * Where clouds are and what they are carved from. Both ways of drawing clouds read the same two
  * tables, so they show the same sky:
  *
+ * - a map of regions, 256 km square: where clouds crowd together and where the sky stays empty.
  * - a map, 64 km square, made here: separate cells, even patches, wisps and ripples, and how high each
  *   cloud starts. All but the last are evened out
  *   so that any height above it covers exactly that share of the map, and "40% cover" means 40%.
@@ -14,6 +15,8 @@ import { createProgram, FULLSCREEN } from '../../../fluid-dynamics/sea/shared/gl
 /** Side of the map, and of the block of billows, in kilometres. The second fits the first a whole number of times. */
 export const MAP = 64
 export const BLOCK = 8
+/** Side of the map of regions. Small clouds shrink the other map, and its repeats would show; these are too far apart. */
+export const REGIONS = 256
 const N = 512
 const DEEP = 128
 
@@ -125,10 +128,23 @@ export function createField({ gl }: Context) {
   }
   for (let c = 0; c < 4; c++) even(data, c)
 
-  // A gap between the heaps with plenty of them around it, to start a sky from.
+  // Over the open sea clouds gather in patches and bands tens of kilometres across, with clear sky between them.
+  const crowds = new Float32Array(N * N * 4)
+  for (let y = 0, o = 0; y < N; y++) {
+    for (let x = 0; x < N; x++, o += 4) {
+      const [u, v] = [(x + 0.5) / N, (y + 0.5) / N]
+      const [a, b] = [u + 0.05 * rough(u, v, 7, 7, 2, 101), v + 0.05 * rough(u, v, 7, 7, 2, 105)]
+      // Bands: the crests between slow hills, bent.
+      const band = 1 - Math.abs(2 * rough(a, b, 6, 6, 2, 111) - 1) * 2.2
+      crowds[o] = 0.62 * rough(a, b, 8, 8, 4, 121) + 0.2 * band + 0.1 * rough(u, v, 40, 40, 2, 131)
+    }
+  }
+  even(crowds, 0)
+
+  // Gaps between the heaps with plenty of them around, to start a sky from.
   const GRID = 32
   const step = N / GRID
-  let [gap, least] = [[0, 0] as [number, number], Infinity]
+  const places: { at: [number, number]; score: number }[] = []
   for (let j = 0; j < GRID; j++) {
     for (let i = 0; i < GRID; i++) {
       const mean = (reach: number) => {
@@ -139,16 +155,23 @@ export function createField({ gl }: Context) {
         return sum / (2 * reach + 1) ** 2
       }
       const score = mean(1) + 3 * Math.max(0, 0.6 - mean(5))
-      if (score < least) [gap, least] = [[(i * step) / N, (j * step) / N], score]
+      places.push({ at: [(i * step) / N, (j * step) / N], score })
     }
   }
+  const gaps: [number, number][] = []
+  for (const { at } of places.sort((a, b) => a.score - b.score)) {
+    const apart = (a: number, b: number) => Math.min(wrap(a - b, 1), wrap(b - a, 1))
+    if (gaps.length < 8 && gaps.every((g) => Math.hypot(apart(g[0], at[0]), apart(g[1], at[1])) > 0.15)) gaps.push(at)
+  }
 
-  // Low cloud has its heights where high cloud has its wisps, so each needs only one look.
+  // Low cloud has its heights where high cloud has its wisps, so each needs only one look. High cloud has no use for heaps, so the regions go there.
   const map = gl.createTexture()
   gl.bindTexture(gl.TEXTURE_2D_ARRAY, map)
   gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 8, gl.RGBA16F, N, N, 2)
+  const heaps = data.filter((_, i) => i % 4 === 0)
+  for (let i = 0; i < heights.length; i++) data[4 * i] = crowds[4 * i]
   gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, 1, N, N, 1, gl.RGBA, gl.FLOAT, data)
-  for (let i = 0; i < heights.length; i++) data[4 * i + 2] = heights[i]
+  for (let i = 0; i < heights.length; i++) [data[4 * i], data[4 * i + 2]] = [heaps[i], heights[i]]
   gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, 0, N, N, 1, gl.RGBA, gl.FLOAT, data)
   gl.generateMipmap(gl.TEXTURE_2D_ARRAY)
   gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
@@ -217,5 +240,7 @@ void main() {
   carve.dispose()
   gl.bindTexture(gl.TEXTURE_3D, billows)
   gl.generateMipmap(gl.TEXTURE_3D)
-  return { map, billows, gap }
+  /** How crowded a place on the map of regions is, 0 to 1. */
+  const crowded = (u: number, v: number) => crowds[4 * (wrap(Math.floor(v * N), N) * N + wrap(Math.floor(u * N), N))]
+  return { map, billows, gaps, crowded }
 }
