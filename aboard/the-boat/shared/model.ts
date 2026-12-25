@@ -27,6 +27,8 @@ export interface Part {
   /** The box around it, from `at`. */
   low: Vector
   high: Vector
+  /** For things that can be picked up: kilograms, what they are made of, and a rough shape to fall and roll with. */
+  body?: { mass: number; feel: string; pieces: unknown[] }
 }
 
 /** Which blocks of the boat can be seen from each of the cubes that the space on board is cut into (blender/sight.py). */

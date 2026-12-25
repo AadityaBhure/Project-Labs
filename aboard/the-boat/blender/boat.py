@@ -9,6 +9,7 @@ the lamps reaches every place. `quick` makes a rough version of the light in muc
 Everything a person can stand on, bump into or use is where it is in the simple boat of Walking on deck, so
 the same walking and the same things work on both. The names mean the same as there:
   part-*    moves or can be used; its origin is what it turns around
+  loose-*   can be picked up and falls about; made with loose(), which says what it weighs and its rough shape
   solid-*   a box that stops a person, or carries them; not drawn
   use-*     a box to aim at, for things that are not parts, such as seats
   spot-*    a place to stand, sit or put a lamp
@@ -24,7 +25,7 @@ from mathutils import Matrix, Vector
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.dont_write_bytecode = True
-from kit import AHEAD, UP, V, X, Shape, chance, circle, curve, rounded  # noqa: E402
+from kit import AHEAD, UP, V, X, Shape, chance, circle, curve, rounded, vec  # noqa: E402
 
 LENGTH, BEAM = 14.0, 3.4
 
@@ -184,6 +185,20 @@ parts = []
 def part(name, origin):
     parts.append(Shape(name, origin))
     return parts[-1]
+
+
+def loose(name, origin, grams, feel, *pieces):
+    """
+    Something that nothing holds in its place. Its pieces are stand-ins to bump into things with:
+    ('box', middle, half sizes, three axes), ('round', middle, axis, radius, half length) or ('ball', middle, radius).
+    """
+    shape = part('loose-' + name, origin)
+    shape.body = weighs(grams, feel, *pieces)
+    return shape
+
+
+def weighs(grams, feel, *pieces):
+    return {'mass': grams / 1000, 'feel': feel, 'pieces': pieces}
 
 
 for piece in ('hull', 'deck', 'house', 'below', 'gear'):

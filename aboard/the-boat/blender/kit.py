@@ -58,6 +58,7 @@ class Shape:
         self.points, self.ways, self.spots, self.faces, self.names = [], [], [], [], []
         self.pieces, self.group = [], None  # where each piece starts
         self.wrapped = {}  # places on the light's sheet for round things, so that they are laid out in one piece
+        self.body = None  # what it weighs and its rough shape, if nothing holds it in its place
         self.thin = {}  # how thick wires and pipes are, which the page never draws thinner than it can show
 
     def piece_of(self, i):

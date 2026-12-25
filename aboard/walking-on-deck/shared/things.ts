@@ -18,6 +18,10 @@ export interface Target {
   /** What a press does, or what is there to read. */
   label: string
   act?(): void
+  /** How far off it is, m, whether it is a part of the boat, and whether that is small. */
+  far?: number
+  part?: string
+  small?: boolean
 }
 
 export interface Drive {
@@ -29,15 +33,24 @@ export interface Drive {
   throttle: number
   /** One engine ahead and one astern, to turn on the spot: 1 turns to port, -1 to starboard. */
   twist: number
+  /** How far the starboard lever is ahead of the port one, halved, if they were moved one by one. */
+  apart: number
   /** -1 to 1, positive to port. */
   wheel: number
   /** The heading that the autopilot holds, if it is on. */
   course: number | null
 }
 /** Where the two levers stand, port first. */
-export function levers({ throttle, twist }: Drive): [number, number] {
-  const both = throttle * (1 - Math.abs(twist))
-  return twist > 0 ? [both - 0.6 * twist, both + 0.42 * twist] : [both - 0.42 * twist, both + 0.6 * twist]
+export function levers({ throttle, twist, apart }: Drive): [number, number] {
+  const [both, more] = [throttle * (1 - Math.abs(twist)), apart * (1 - Math.abs(twist))]
+  const [port, starboard] = twist > 0 ? [both - 0.6 * twist, both + 0.42 * twist] : [both - 0.42 * twist, both + 0.6 * twist]
+  return [Math.max(-1, port - more), Math.min(1, starboard + more)]
+}
+/** How loud the radio is at each mark of its knob, and between them. */
+export function loudness(mark: number): number {
+  const marks = [0.12, 0.28, 0.55]
+  const i = Math.min(1, Math.max(0, Math.floor(mark)))
+  return marks[i] + (marks[i + 1] - marks[i]) * (mark - i)
 }
 /** Port and starboard: seconds of cranking before each engine runs. */
 const CRANK = [0.9, 2.3]
@@ -68,7 +81,7 @@ const BELONGS: Record<string, string | null> = {
 }
 const PUT = new Set(['table', 'shelf', 'counter', 'desk'])
 /** How far the wheel turns from the middle to hard over, radians. */
-const TURNS = 2.5 * Math.PI
+export const TURNS = 2.5 * Math.PI
 const FACE: Vector = [0, 0.8321, 0.5547]
 
 export function createThings(model: Pick<Model, 'parts' | 'boxes'>, ship: Pick<Ship, 'move' | 'hidden' | 'matrices' | 'paint'>, walker: Walker, sounds: Sounds) {
@@ -80,14 +93,16 @@ export function createThings(model: Pick<Model, 'parts' | 'boxes'>, ship: Pick<S
   const spots = new Map(model.boxes.filter((b) => b.kind === 'spot').map((b) => [b.name, b]))
   const spot = (name: string): Box => spots.get(name)!
 
-  const drive: Drive = { engine: false, since: 0, throttle: 0, twist: 0, wheel: 0, course: null }
+  const drive: Drive = { engine: false, since: 0, throttle: 0, twist: 0, apart: 0, wheel: 0, course: null }
   const going: Going = { heading: 0, knots: 0, hours: 12, rpm: [0, 0] }
-  /** How far open things are, 0 to 1, and how far they should be. */
-  const open = new Map<string, { now: number; to: number }>(
+  /** How far open things are, 0 to 1, and how far they should be. Free ones are moved by something else. */
+  const open = new Map<string, { now: number; to: number; free?: boolean }>(
     ['door-port', 'door-starboard', 'hatch', 'cupboard-1', 'cupboard-2', 'drawer'].map((n) => [n, { now: 0, to: 0 }]),
   )
   const lights = { cabin: false, deck: false, nav: false }
   const radio = { on: false, loud: 1 }
+  /** Things that someone else takes care of. */
+  const skip = new Set<string>()
   const kettle = { heat: 0, on: false }
   const mug = { at: [...model.parts.find((p) => p.name === 'part-mug')!.at] as Vector, held: false, tea: 0 }
   /** The simple boat has one lever and one needle for both engines. */
@@ -98,6 +113,8 @@ export function createThings(model: Pick<Model, 'parts' | 'boxes'>, ship: Pick<S
   /** Eyes move smoothly from where they were when someone sits, stands or climbs. */
   let glide: { from: Vector; done: number; secs: number } | null = null
   let eye: Vector = [0, 0, 0]
+  /** Where switches and levers are seen to be. */
+  const shown = new Map<string, number>()
 
   function glideFrom(secs: number) {
     glide = { from: [...eye], done: 0, secs }
@@ -130,6 +147,7 @@ export function createThings(model: Pick<Model, 'parts' | 'boxes'>, ship: Pick<S
   function toggle(name: string) {
     const it = open.get(name)!
     it.to = 1 - it.to
+    if (it.free) return
     sounds[name.startsWith('door') || name === 'drawer' ? 'slide' : 'thud']()
   }
 
@@ -159,14 +177,15 @@ export function createThings(model: Pick<Model, 'parts' | 'boxes'>, ship: Pick<S
       case 'engine':
         return say(`${drive.engine ? 'Stop' : 'Start'} the engines`, () => {
           drive.engine = !drive.engine
-          Object.assign(drive, { since: 0, throttle: 0, twist: 0, course: null })
+          Object.assign(drive, { since: 0, throttle: 0, twist: 0, apart: 0, course: null })
           sounds.click()
           if (drive.engine) CRANK.forEach((until, i) => sounds.crank(i ? CRANK[0] + 0.5 : 0.15, until))
         })
       case 'throttle':
         if (!drive.engine) return say('The engines are off')
-        return say(drive.throttle ? 'Bring the levers back' : 'Push the levers forward', () => {
-          drive.throttle = drive.throttle ? 0 : 0.4
+        return say(drive.throttle || drive.apart ? 'Bring the levers back' : 'Push the levers forward', () => {
+          drive.throttle = drive.throttle || drive.apart ? 0 : 0.4
+          drive.apart = 0
           sounds.click()
         })
       case 'horn':
@@ -186,8 +205,8 @@ export function createThings(model: Pick<Model, 'parts' | 'boxes'>, ship: Pick<S
           sounds.click()
         })
       case 'volume':
-        return say(radio.loud === 2 ? 'Turn it down' : 'Turn it up', () => {
-          radio.loud = (radio.loud + 1) % 3
+        return say(radio.loud > 1.9 ? 'Turn it down' : 'Turn it up', () => {
+          radio.loud = (Math.round(radio.loud) + 1) % 3
           sounds.click()
         })
       case 'kettle':
@@ -230,24 +249,24 @@ export function createThings(model: Pick<Model, 'parts' | 'boxes'>, ship: Pick<S
   function aim(from: Vector, way: Vector): Target | null {
     if (person.doing === 'scope' || glide) return null
     const blocked = walker.sight(from, way) + 0.12
-    const found: { score: number; far: number; name: string }[] = []
-    const consider = (far: number, name: string, small: boolean) => {
+    const found: { score: number; far: number; name: string; part?: string; small: boolean }[] = []
+    const consider = (far: number, name: string, small: boolean, part?: string) => {
       // Small things win from what they stand on, and a wheel is mostly air: what is behind it can be reached.
-      if (far < REACH && far < blocked) found.push({ score: far + (small ? -0.25 : name.startsWith('wheel') ? 0.3 : 0), far, name })
+      if (far < REACH && far < blocked) found.push({ score: far + (small ? -0.25 : name.startsWith('wheel') ? 0.3 : 0), far, name, part, small })
     }
     for (const { part, target } of parts) {
-      if (target === 'mug' && mug.held) continue
+      if ((target === 'mug' && mug.held) || skip.has(target)) continue
       const m = ship.matrices.get(part.name)!
       const off = [from[0] - m[12], from[1] - m[13], from[2] - m[14]]
       const back = (v: number[]) => [0, 4, 8].map((c) => m[c] * v[0] + m[c + 1] * v[1] + m[c + 2] * v[2]) as Vector
       const small = part.high.every((h, i) => h - part.low[i] < 0.3)
-      consider(enter(back(off), back(way), part.low.map((v) => v - SPARE) as Vector, part.high.map((v) => v + SPARE) as Vector), target, small)
+      consider(enter(back(off), back(way), part.low.map((v) => v - SPARE) as Vector, part.high.map((v) => v + SPARE) as Vector), target, small, part.name.includes('glass') ? `part-${target}` : part.name)
     }
     for (const box of uses) consider(enterBox(from, way, box), box.name, false)
     found.sort((a, b) => a.score - b.score)
-    for (const { name, far } of found) {
+    for (const { name, far, part, small } of found) {
       const target = describe(name, from.map((v, i) => v + way[i] * far) as Vector)
-      if (target) return target
+      if (target) return { ...target, far, part, small }
     }
     if (mug.held && mug.tea) {
       return {
@@ -262,8 +281,8 @@ export function createThings(model: Pick<Model, 'parts' | 'boxes'>, ship: Pick<S
 
   function step(dt: number, wind: number) {
     for (const [name, it] of open) {
-      it.now += Math.sign(it.to - it.now) * Math.min(Math.abs(it.to - it.now), dt / (name.startsWith('door') ? 0.55 : 0.7))
-      const e = it.now * it.now * (3 - 2 * it.now)
+      if (!it.free) it.now += Math.sign(it.to - it.now) * Math.min(Math.abs(it.to - it.now), dt / (name.startsWith('door') ? 0.55 : 0.7))
+      const e = it.free ? it.now : it.now * it.now * (3 - 2 * it.now)
       if (name.startsWith('door')) {
         const side = name.slice(5)
         const shift: Vector = [0, 0, 0.74 * e]
@@ -285,12 +304,21 @@ export function createThings(model: Pick<Model, 'parts' | 'boxes'>, ship: Pick<S
     ship.move('part-wheel', { axis: [0, 0, 1], angle: drive.wheel * TURNS })
     ship.move('part-wheel-out', { axis: [0, 0, 1], angle: drive.wheel * TURNS })
     const [port, starboard] = levers(drive)
-    ship.move('part-throttle', { axis: [1, 0, 0], angle: -0.75 * (twin ? port : drive.throttle) })
-    if (twin) ship.move('part-throttle-2', { axis: [1, 0, 0], angle: -0.75 * starboard })
-    ship.move('part-engine', { shift: FACE.map((v) => (drive.engine ? -0.01 * v : 0)) as Vector })
-    for (const which of ['cabin', 'deck', 'nav'] as const) ship.move(`part-switch-${which}`, { axis: [1, 0, 0], angle: lights[which] ? -0.8 : 0 })
-    ship.move('part-volume', { axis: [0, 0, 1], angle: 0.9 - radio.loud * 0.9 })
-    ship.move('part-radio', { shift: [0, 0, radio.on ? 0.009 : 0] })
+    // Nothing jumps from one place to another: a finger or a hand takes a moment.
+    const soon = 1 - Math.exp(-dt / 0.045)
+    const eased = (what: string, to: number) => {
+      const was = shown.get(what) ?? to
+      const now = Math.abs(to - was) < 1e-3 ? to : was + (to - was) * soon
+      shown.set(what, now)
+      return now
+    }
+    ship.move('part-throttle', { axis: [1, 0, 0], angle: -0.75 * eased('port', twin ? port : drive.throttle) })
+    if (twin) ship.move('part-throttle-2', { axis: [1, 0, 0], angle: -0.75 * eased('starboard', starboard) })
+    const engine = eased('engine', drive.engine ? 1 : 0)
+    ship.move('part-engine', { shift: FACE.map((v) => -0.01 * v * engine) as Vector })
+    for (const which of ['cabin', 'deck', 'nav'] as const) ship.move(`part-switch-${which}`, { axis: [1, 0, 0], angle: -0.8 * eased(which, lights[which] ? 1 : 0) })
+    ship.move('part-volume', { axis: [0, 0, 1], angle: 0.9 - eased('volume', radio.loud) * 0.9 })
+    ship.move('part-radio', { shift: [0, 0, 0.009 * eased('radio', radio.on ? 1 : 0)] })
     ship.move('part-needle-speed', { axis: FACE, angle: 2.1 - Math.min(1, Math.abs(going.knots) / 12) * 4.2 })
     const dial = (rpm: number) => 2.1 - (rpm / 2400) * 3.8
     ship.move('part-needle-engine', { axis: FACE, angle: dial(going.rpm[0]) })
@@ -325,7 +353,7 @@ export function createThings(model: Pick<Model, 'parts' | 'boxes'>, ship: Pick<S
 
   person.yaw = spot('start').turn
   return {
-    person, drive, going, lights, radio, kettle, open, aim, step, leave, mug,
+    person, drive, going, lights, radio, kettle, open, aim, step, leave, mug, skip,
     /** Goes back to where everyone starts. */
     restart() {
       leave()
@@ -341,3 +369,4 @@ export function createThings(model: Pick<Model, 'parts' | 'boxes'>, ship: Pick<S
     },
   }
 }
+export type Things = ReturnType<typeof createThings>

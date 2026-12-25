@@ -41,7 +41,14 @@ for a, b in zip(stops, stops[1:]):
             solid(-w0, -cut, middle - 0.1, middle, f0, f1)
             solid(cut, w0, middle - 0.1, middle, f0, f1)
         else:
-            solid(-low, low, middle - 0.1, middle, f0, f1)
+            # the opening below the hatch
+            spans = [(f0, f1, 0)] if f1 <= 4.02 or f0 >= 4.68 else [(f0, 4.02, 0), (max(f0, 4.02), min(f1, 4.68), 0.33), (4.68, f1, 0)]
+            for g0, g1, gap in spans:
+                if g1 - g0 > 0.01 and gap:
+                    solid(-low, -gap, middle - 0.1, middle, g0, g1)
+                    solid(gap, low, middle - 0.1, middle, g0, g1)
+                elif g1 - g0 > 0.01:
+                    solid(-low, low, middle - 0.1, middle, g0, g1)
 
 edge = lambda f, out=0.0, up=0.0: (deck_half(at(f)) + out, deck(at(f)) + up, f)  # noqa: E731
 mirror = lambda p, side: (side * p[0], p[1], p[2])  # noqa: E731

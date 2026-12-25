@@ -132,12 +132,12 @@ use('bow-sofa', -1.1, 1.1, LOW + 0.2, 0.25, 4.25, 5.9)
 spot('bow-sofa', 0.62, LOW + 0.42, 4.75, 140)
 spot('bow-sofa-stand', 0, LOW, 4.0, 0)
 u, v = tilt(0.12)
-boat.pillow((-0.2, 0.0, 5.66), -u, v - AHEAD * 0.3, 0.38, 0.36, 0.14, 'print', CURTAIN)
+cushion('cushion-4', (-0.2, 0.0, 5.66), -u, v - AHEAD * 0.3, 0.38, 0.36, 0.14, 'print', CURTAIN)
 u, v = tilt(-0.2)
-boat.pillow((0.12, -0.02, 5.56), -u, v - AHEAD * 0.36, 0.36, 0.34, 0.14, 'print', FLORAL)
+cushion('cushion-5', (0.12, -0.02, 5.56), -u, v - AHEAD * 0.36, 0.36, 0.34, 0.14, 'print', FLORAL)
 wheel(None, 0, 0.72, 5.975, 0.105, 0.5)  # an old boat's wheel, hung up for show
 start = V(-half_at(at(5.08), 0.62) + 0.085, 0.594, 5.0)
-books(start, V((half_at(at(5.0), 0.62) - half_at(at(5.25), 0.62)) / 0.25, 0, 1), X, [(0.17 + 0.02 * (i % 3), 0.022 + 0.005 * (i % 2), 0.10) for i in range(8)], 3)
+books('bow', start, V((half_at(at(5.0), 0.62) - half_at(at(5.25), 0.62)) / 0.25, 0, 1), X, [(0.17 + 0.02 * (i % 3), 0.022 + 0.005 * (i % 2), 0.10) for i in range(8)], 3)
 
 # galley to port
 GALLEY = (2.55, 4.0)
@@ -203,8 +203,11 @@ kettle.lathe(k + UP * 0.136, UP, [(0.008, 0), (0.007, 0.008), (0.013, 0.014), (0
 kettle.tube(curve([k + UP * 0.05 + AHEAD * 0.08, k + UP * 0.075 + AHEAD * 0.115, k + UP * 0.115 + AHEAD * 0.135, k + UP * 0.128 + AHEAD * 0.15], 4), [0.021 - 0.0085 * i / 12 for i in range(13)], 'chrome', 14)
 kettle.tube(curve([k + UP * 0.1 + AHEAD * 0.068, k + UP * 0.17 + AHEAD * 0.082, k + UP * 0.222 + AHEAD * 0.05, k + UP * 0.232, k + UP * 0.222 - AHEAD * 0.05, k + UP * 0.17 - AHEAD * 0.082, k + UP * 0.1 - AHEAD * 0.068], 4), 0.005, 'chrome', 8)
 kettle.tube([k + UP * 0.2295 + AHEAD * 0.04, k + UP * 0.234 + AHEAD * 0.02, k + UP * 0.2345, k + UP * 0.234 - AHEAD * 0.02, k + UP * 0.2295 - AHEAD * 0.04], [0.009, 0.0115, 0.012, 0.0115, 0.009], 'black', 12)
+k = V(-0.62, COUNTER + 0.048, 2.99)
+kettle.body = weighs(1300, 'metal', ('round', k + UP * 0.05, UP, 0.092, 0.05), ('round', k + UP * 0.118, UP, 0.052, 0.018), ('box', k + UP * 0.226, (0.012, 0.007, 0.05), (X, UP, AHEAD)))
 mug = part('part-mug', (-0.56, COUNTER, 3.82))
 m = V(-0.56, COUNTER, 3.82)
+mug.body = weighs(340, 'china', ('round', m + UP * 0.0453, UP, 0.0405, 0.0453), ('box', m + UP * 0.048 + AHEAD * 0.055, (0.006, 0.026, 0.014), (X, UP, AHEAD)))
 mug.lathe(m, UP, [(0, 0.002), (0.028, 0.002), (0.030, 0), (0.034, 0.004), (0.039, 0.02), (0.040, 0.05), (0.0405, 0.088), (0.0395, 0.0905), (0.0375, 0.089), (0.037, 0.05), (0.035, 0.02)], 'glazed', 32)
 mug.lathe(m, UP, [(0.0408, 0.072), (0.0412, 0.073), (0.0412, 0.079), (0.0408, 0.08)], 'cobalt', 32)
 mug.lathe(m, UP, [(0.0372, 0.074), (0.02, 0.0738), (0, 0.0738)], 'drink', 28)
@@ -224,12 +227,14 @@ for x in (-0.96, -1.04):
 boat.box(-0.69, -0.12, 0.80, 0.815, 2.455, 2.56, 'mahogany', 0.005)
 boat.box(-0.69, -0.12, 0.815, 0.84, 2.548, 2.56, 'mahogany', 0.004)
 for i, x in enumerate((-0.62, -0.53, -0.44)):  # jars
-    boat.lathe((x, 0.8155, 2.505), UP, [(0, 0), (0.032, 0.0), (0.034, 0.004), (0.034, 0.07), (0.028, 0.08)], ('glazed', 'cobalt', 'glazed')[i], 22)
-    boat.lathe((x, 0.8955, 2.505), UP, [(0.031, 0), (0.031, 0.014), (0.028, 0.018), (0, 0.018)], 'honey', 20)
-for x, f, name, tall in ((-1.18, 3.2, 'bottle', 0.27), (-1.2, 3.29, 'amber', 0.23)):
-    boat.lathe((x, COUNTER, f), UP, [(0, 0.001), (0.032, 0.0), (0.036, 0.005), (0.036, tall * 0.55), (0.033, tall * 0.64), (0.015, tall * 0.78), (0.0135, tall * 0.94), (0.0155, tall * 0.945), (0.0155, tall), (0, tall)], name, 24)
+    jar = loose(f'jar-{i + 1}', (x, 0.863, 2.505), 380, 'china', ('round', (x, 0.8645, 2.505), UP, 0.0345, 0.0488))
+    jar.lathe((x, 0.8155, 2.505), UP, [(0, 0), (0.032, 0.0), (0.034, 0.004), (0.034, 0.07), (0.028, 0.08)], ('glazed', 'cobalt', 'glazed')[i], 22)
+    jar.lathe((x, 0.8955, 2.505), UP, [(0.031, 0), (0.031, 0.014), (0.028, 0.018), (0, 0.018)], 'honey', 20)
+for x, f, name, tall in ((-1.11, 3.2, 'bottle', 0.27), (-1.12, 3.29, 'amber', 0.23)):
+    bottle = loose(name, (x, COUNTER + tall * 0.4, f), 900 if name == 'bottle' else 650, 'glassy', ('round', (x, COUNTER + tall * 0.32, f), UP, 0.0362, tall * 0.32), ('round', (x, COUNTER + tall * 0.82, f), UP, 0.0155, tall * 0.18))
+    bottle.lathe((x, COUNTER, f), UP, [(0, 0.001), (0.032, 0.0), (0.036, 0.005), (0.036, tall * 0.55), (0.033, tall * 0.64), (0.015, tall * 0.78), (0.0135, tall * 0.94), (0.0155, tall * 0.945), (0.0155, tall), (0, tall)], name, 24)
     face_band = [(0.0364, tall * 0.18), (0.0364, tall * 0.44)]
-    boat.lathe((x, COUNTER, f), UP, face_band, 'linen', 24)
+    bottle.lathe((x, COUNTER, f), UP, face_band, 'linen', 24)
 # plates and bowls in an open rack behind the sink
 boat.box(-1.36, -1.14, 0.5, 0.515, 3.2, 3.95, 'mahogany', 0.005, 'l')
 boat.box(-1.152, -1.14, 0.515, 0.545, 3.2, 3.95, 'mahogany', 0.004)
@@ -238,7 +243,8 @@ for i in range(6):
 for i in range(4):
     boat.lathe((-1.235, 0.5155 + 0.014 * i, 3.6), UP, [(0.028, 0), (0.03, 0.004), (0.052, 0.02), (0.064, 0.044), (0.0625, 0.045), (0.048, 0.022), (0, 0.008)], 'glazed', 28)
 for i in range(3):
-    boat.lathe((-1.215, 0.5155, 3.74 + 0.08 * i), UP, [(0, 0.004), (0.025, 0.0), (0.03, 0.01), (0.033, 0.06), (0.0315, 0.061), (0.028, 0.02), (0, 0.012)], ('cobalt', 'glazed', 'cobalt')[i], 22)
+    x = -0.35 + 0.08 * i
+    loose(f'cup-{i + 1}', (x, 0.843, 2.505), 190, 'china', ('round', (x, 0.8462, 2.505), UP, 0.0325, 0.0305)).lathe((x, 0.8155, 2.505), UP, [(0, 0.004), (0.025, 0.0), (0.03, 0.01), (0.033, 0.06), (0.0315, 0.061), (0.028, 0.02), (0, 0.012)], ('cobalt', 'glazed', 'cobalt')[i], 22)
 # a tea towel over the cooker's rail
 boat.sheet(lambda u, v: (-0.4175 + 0.004 * math.sin(9 * u) * v + (0.0 if v > 0.08 else -0.012 * (1 - v / 0.08)), COUNTER - 0.097 - 0.25 * v, 2.82 + 0.17 * u + 0.004 * math.sin(6 * v)), 10, 8, 'print', True, X, (1, 1))
 n = 11 * 9
@@ -263,7 +269,8 @@ boat.picture(V(0.575, 0.1732, 3.92), -AHEAD, X, 0.64, 0.48, CHART)
 for a, b in (((0.72, 3.62), (0.80, 3.52)), ((0.72, 3.62), (0.835, 3.56))):  # dividers
     boat.sweep([(a[0], 0.182, a[1]), ((a[0] + b[0]) / 2, 0.179, (a[1] + b[1]) / 2), (b[0], 0.174, b[1])], rounded(0.006, 0.004, 0.0015, 2), 'brass', sizes=[1.2, 1, 0.25])
 boat.ball((0.72, 0.182, 3.62), 0.0075, 'brass', 12, 6)
-boat.lathe((0.93, 0.1785, 3.40), V(0.4, 0, 0.9), [(0, 0), (0.0028, 0.008), (0.0037, 0.018), (0.0037, 0.15), (0, 0.15)], 'signal', 6)
+q = V(0.93, 0.1785, 3.40) + V(0.4, 0, 0.9).normalized() * 0.076
+loose('pencil', q, 7, 'wood', ('round', q, V(0.4, 0, 0.9), 0.0038, 0.075)).lathe((0.93, 0.1785, 3.40), V(0.4, 0, 0.9), [(0, 0), (0.0028, 0.008), (0.0037, 0.018), (0.0037, 0.15), (0, 0.15)], 'signal', 6)
 for x in (-0.034, 0.034):  # parallel ruler
     boat.block(V(0.98 + x, 0.1725, 3.66), (V(0.95, 0, 0.3), UP, V(-0.3, 0, 0.95)), (0.055, 0.003, 0.2), 'black', 0.001)
 boat.tube(curve([(1.2, 0.17, 3.25), (1.2, 0.36, 3.25), (1.17, 0.46, 3.29), (1.08, 0.49, 3.38), (1.0, 0.45, 3.46)], 5), 0.0055, 'brass', 10)  # a lamp on a bent arm
@@ -348,11 +355,11 @@ boat.sheet(throw, 44, 14, 'print', out=UP)
 for i in range(len(boat.points) - 45 * 15, len(boat.points)):
     u, v = boat.spots[i]
     boat.spots[i] = (BLANKET[0] + (0.04 + 0.92 * u) * (BLANKET[2] - BLANKET[0]), BLANKET[1] + (0.04 + 0.92 * v) * (BLANKET[3] - BLANKET[1]))
-for x, a in ((-0.35, 0.03), (0.35, -0.05)):
+for i, (x, a) in enumerate(((-0.35, 0.03), (0.35, -0.05))):
     u, v = tilt(0)
-    boat.pillow((x, 0.36, -5.10), X + AHEAD * a, -AHEAD * 0.93 + UP * 0.36, 0.62, 0.42, 0.17, 'linen', None, 14)
+    cushion(f'pillow-{i + 1}', (x, 0.36, -5.10), X + AHEAD * a, -AHEAD * 0.93 + UP * 0.36, 0.62, 0.42, 0.17, 'linen', None, 14)
 u, v = tilt(0.06)
-boat.pillow((0.02, 0.43, -4.88), u, -AHEAD * 0.55 + UP * 0.8, 0.38, 0.36, 0.13, 'print', FLORAL)
+cushion('cushion-6', (0.02, 0.43, -4.88), u, -AHEAD * 0.55 + UP * 0.8, 0.38, 0.36, 0.13, 'print', FLORAL)
 solid(-0.72, 0.72, DEEP, 0.28, -5.4, -3.45)
 use('bed', -0.72, 0.72, 0.13, 0.4, -5.38, -3.46)
 spot('bed', 0.3, 0.28, -5.0, 0)
@@ -403,10 +410,11 @@ for side in (-1, 1):  # lockers along the sides: doors with light panels, a shel
             for i in range(len(boat.points) - 33 * 6, len(boat.points)):
                 u, v = boat.spots[i]
                 boat.spots[i] = (CURTAIN[0] + (0.02 + 0.96 * u) * (CURTAIN[2] - CURTAIN[0]), CURTAIN[1] + (0.02 + 0.96 * v) * (CURTAIN[3] - CURTAIN[1]))
-books((1.3, 0.301, -4.75), AHEAD, -X, [(0.18 + 0.02 * (i % 3), 0.024 + 0.006 * (i % 2), 0.12) for i in range(7)], 1)
-books((-1.2, 0.301, -2.35), -AHEAD, X, [(0.16 + 0.02 * (i % 4), 0.021 + 0.005 * (i % 3), 0.11) for i in range(6)], 6)
-boat.lathe((1.2, 0.30, -2.45), UP, [(0, 0), (0.05, 0), (0.052, 0.008), (0.04, 0.016), (0.012, 0.03), (0.011, 0.06), (0.02, 0.066), (0.021, 0.075), (0.012, 0.078)], 'brass', 24)
-boat.lathe((1.2, 0.372, -2.45), UP, [(0.0115, 0), (0.0115, 0.11), (0.009, 0.113), (0, 0.112)], 'linen', 16)
+books('starboard', (1.3, 0.301, -4.75), AHEAD, -X, [(0.18 + 0.02 * (i % 3), 0.024 + 0.006 * (i % 2), 0.12) for i in range(7)], 1)
+books('bed', (-1.2, 0.301, -2.35), -AHEAD, X, [(0.16 + 0.02 * (i % 4), 0.021 + 0.005 * (i % 3), 0.11) for i in range(6)], 6)
+candle = loose('candle', (1.2, 0.33, -2.45), 420, 'metal', ('round', (1.2, 0.306, -2.45), UP, 0.051, 0.006), ('round', (1.2, 0.397, -2.45), UP, 0.0165, 0.086))
+candle.lathe((1.2, 0.30, -2.45), UP, [(0, 0), (0.05, 0), (0.052, 0.008), (0.04, 0.016), (0.012, 0.03), (0.011, 0.06), (0.02, 0.066), (0.021, 0.075), (0.012, 0.078)], 'brass', 24)
+candle.lathe((1.2, 0.372, -2.45), UP, [(0.0115, 0), (0.0115, 0.11), (0.009, 0.113), (0, 0.112)], 'linen', 16)
 # lamps on the wall at the head of the bed
 for x in (-0.62, 0.62):
     p = V(x, 0.86, end + 0.012)

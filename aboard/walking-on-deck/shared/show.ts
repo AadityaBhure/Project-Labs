@@ -26,11 +26,15 @@ import type { Model, Vector } from './model.ts'
 import { loadModel } from './model.ts'
 import type { Ship } from './ship.ts'
 import { createShip } from './ship.ts'
+import type { Sounds } from './sounds.ts'
 import { createSounds } from './sounds.ts'
 import { PATH, TESTS } from './tests.ts'
 import type { Target } from './things.ts'
-import { bearing, createThings, levers, running } from './things.ts'
+import type { Things } from './things.ts'
+import { bearing, createThings, levers, loudness, running } from './things.ts'
+import type { Walker } from './walker.ts'
 import { createWalker } from './walker.ts'
+import type { Yacht } from './yacht.ts'
 import { createYacht } from './yacht.ts'
 
 /** Wider than looking out to sea, because rooms are small. */
@@ -56,6 +60,7 @@ type Afloat = Omit<Ship, 'castShadow'> & {
   castShadow(eye?: Vector): void
   lighten?(): boolean
   drawn?: number
+  elsewhere?: Map<string, Float32Array>
 }
 /** What a page's own controls can be made with. */
 export interface Tools {
@@ -80,7 +85,50 @@ export interface Looks {
   key?(code: string): boolean
   keys?: [string, string][]
 }
+/** Where someone looks from and which ways, in the boat's own directions. */
+export interface Gaze {
+  eye: Vector
+  ahead: Vector
+  right: Vector
+  up: Vector
+}
+/** Hands that do more than press: they pull, carry and throw. */
+export interface Hands {
+  /** What is looked at along a line, given what the page itself found there. */
+  aim(from: Vector, way: Vector, other: Target | null): Target | null
+  /** Whether a press on this holds on to it, so that moving the mouse pulls it. */
+  pulls(target: Target | null): boolean
+  /** True if there is nothing left for the page to do. */
+  press(target: Target | null): boolean
+  release(): void
+  /** The mouse moved by so many radians. True if it moved a thing and not the eyes. */
+  move(right: number, down: number): boolean
+  wheel(up: number): boolean
+  throws(): void
+  key(code: string, down: boolean): boolean
+  step(dt: number, gaze: Gaze): void
+  /** How much closer things are brought by glasses held to the eyes, or null. */
+  readonly closer: number | null
+  /** Whether they hold the wheel, which then does not turn back by itself. */
+  readonly steers: boolean
+  buttons: [string, () => void][]
+  keys: [string, string][]
+  details(): string[]
+}
+/** What such hands work with. */
+export interface Bench {
+  model: Boat
+  ship: Afloat
+  walker: Walker
+  things: Things
+  sounds: Sounds
+  body: Yacht
+  /** Height of the sea at a place in the world, and how it blows. */
+  water(x: number, z: number): number
+  wind(): { x: number; z: number }
+}
 export interface Choices {
+  hands?(bench: Bench): Hands
   looks?(context: Context): Looks
   tests: Test[]
   path: [string, string][]
@@ -96,7 +144,7 @@ const SIMPLE: Choices = {
   },
 }
 
-export async function show(title: string, { tests, path, load, looks: other }: Choices = SIMPLE): Promise<void> {
+export async function show(title: string, { tests, path, load, looks: other, hands: able }: Choices = SIMPLE): Promise<void> {
   document.body.innerHTML = `
     <canvas aria-label="${title}: a walk around a small yacht at sea, seen through the eyes of someone on board."></canvas>
     <p class="aim" aria-live="polite" hidden></p><i class="dot" hidden></i><p class="helm" hidden></p>
@@ -152,6 +200,7 @@ export async function show(title: string, { tests, path, load, looks: other }: C
   const start = Math.atan2(-now.sun[0], -now.sun[2]) + 0.5
   const afloat = createYacht({ x: 0, z: 0, heading: start })
   const { body } = afloat
+  const hands = able?.({ model, ship, walker, things, sounds, body, water: (x, z) => surface.height(x, z, t), wind: () => ({ x: Math.cos(state.windAngle) * state.wind, z: Math.sin(state.windAngle) * state.wind }) })
   const hull: Hull & { depths: Float32Array } = { x: 0, z: 0, dx: 0, dz: -1, length: HULL.length, beam: HULL.beam, speed: 0, slam: 0, depths: new Float32Array(STATIONS) }
 
   // ---------------------------------------------------------------- keys, mouse and touch
@@ -172,6 +221,7 @@ export async function show(title: string, { tests, path, load, looks: other }: C
     person.pitch = Math.min(1.45, Math.max(-1.45, person.pitch - dy))
   }
   function use() {
+    if (hands?.press(target)) return
     if (target?.act) target.act()
     else if (person.doing === 'scope') things.leave()
   }
@@ -194,10 +244,14 @@ export async function show(title: string, { tests, path, load, looks: other }: C
     locked = document.pointerLockElement === canvas
     caught ||= locked
     held.clear()
+    hands?.release()
     pointer = [0, 0]
     document.body.classList.toggle('locked', locked)
   })
-  window.addEventListener('blur', () => held.clear())
+  window.addEventListener('blur', () => {
+    held.clear()
+    hands?.release()
+  })
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || !started) return
     const typing = e.target instanceof HTMLSelectElement || e.target instanceof HTMLInputElement
@@ -207,6 +261,7 @@ export async function show(title: string, { tests, path, load, looks: other }: C
       // Walking off is the natural way to get up.
       if (person.doing === 'seat' && !e.repeat && !e.code.startsWith('Shift')) things.leave()
     } else if (e.repeat) return
+    else if (hands?.key(e.code, true)) return e.preventDefault()
     else if (e.code === 'KeyE') use()
     else if (e.code === 'Space') things.leave()
     else if (e.code === 'KeyM') mute(!sounds.muted)
@@ -214,13 +269,24 @@ export async function show(title: string, { tests, path, load, looks: other }: C
     else if (!looks?.key?.(e.code)) return
     e.preventDefault()
   })
-  window.addEventListener('keyup', (e) => held.delete(KEYS[e.code]))
+  window.addEventListener('keyup', (e) => {
+    held.delete(KEYS[e.code])
+    if (!hands?.key(e.code, false) && e.code === 'KeyE') hands?.release()
+  })
   document.addEventListener('mousemove', (e) => {
     if (!locked) return
     // Some systems report one huge jump as the pointer is caught.
     if (Math.abs(e.movementX) > 400 || Math.abs(e.movementY) > 400) return
-    look((e.movementX * 0.0022) / person.closer, (e.movementY * 0.0022) / person.closer)
+    const [dx, dy] = [e.movementX, e.movementY].map((v) => (v * 0.0022) / (hands?.closer ?? person.closer))
+    if (!hands?.move(dx, dy)) look(dx, dy)
   })
+  /** A finger or the free pointer pulls something. */
+  let pulling: { id: number; x: number; y: number } | null = null
+  if (hands) {
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault())
+    document.addEventListener('mousedown', (e) => locked && e.button === 2 && hands.throws())
+    document.addEventListener('mouseup', (e) => e.button === 0 && hands.release())
+  }
   let finger: { id: number; x: number; y: number; far: number } | null = null
   const share = (e: PointerEvent): [number, number] => [(e.clientX / canvas.clientWidth) * 2 - 1, 1 - (e.clientY / canvas.clientHeight) * 2]
   canvas.addEventListener('pointerdown', (e) => {
@@ -228,13 +294,23 @@ export async function show(title: string, { tests, path, load, looks: other }: C
     if (locked) return use()
     if (!started) return
     canvas.setPointerCapture(e.pointerId)
-    finger = { id: e.pointerId, x: e.clientX, y: e.clientY, far: 0 }
     pointer = share(e)
+    if (hands) {
+      aim()
+      if (hands.pulls(target)) {
+        pulling = { id: e.pointerId, x: e.clientX, y: e.clientY }
+        return use()
+      }
+    }
+    finger = { id: e.pointerId, x: e.clientX, y: e.clientY, far: 0 }
   })
   canvas.addEventListener('pointermove', (e) => {
     if (locked) return
-    if (finger?.id === e.pointerId) {
-      const scale = (2 * view.halfAngle) / canvas.clientHeight
+    const scale = (2 * view.halfAngle) / canvas.clientHeight
+    if (pulling?.id === e.pointerId) {
+      hands!.move((e.clientX - pulling.x) * scale, (e.clientY - pulling.y) * scale)
+      pulling = { id: pulling.id, x: e.clientX, y: e.clientY }
+    } else if (finger?.id === e.pointerId) {
       const [dx, dy] = [e.clientX - finger.x, e.clientY - finger.y]
       finger = { id: finger.id, x: e.clientX, y: e.clientY, far: finger.far + Math.hypot(dx, dy) }
       // Dragging moves what is seen, as everywhere in Labs.
@@ -242,6 +318,10 @@ export async function show(title: string, { tests, path, load, looks: other }: C
     } else if (started && e.pointerType === 'mouse') pointer = share(e)
   })
   canvas.addEventListener('pointerup', (e) => {
+    if (pulling?.id === e.pointerId) {
+      pulling = null
+      return hands!.release()
+    }
     if (finger?.id !== e.pointerId) return
     const pressed = finger.far <= 5
     finger = null
@@ -249,9 +329,13 @@ export async function show(title: string, { tests, path, load, looks: other }: C
     aim()
     use()
   })
-  canvas.addEventListener('pointercancel', () => (finger = null))
+  canvas.addEventListener('pointercancel', () => {
+    finger = pulling = null
+    hands?.release()
+  })
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault()
+    if (hands?.wheel(-Math.sign(e.deltaY))) return
     if (person.doing === 'scope') person.closer = Math.min(40, Math.max(3, person.closer * Math.exp(-e.deltaY * 0.0014)))
   }, { passive: false })
 
@@ -314,6 +398,7 @@ export async function show(title: string, { tests, path, load, looks: other }: C
     return b
   }
   button('Back to the start', () => things.restart())
+  for (const [name, act] of hands?.buttons ?? []) button(name, act)
   const speaker = button('', () => mute(!sounds.muted))
   function mute(to: boolean) {
     sounds.muted = to
@@ -329,7 +414,7 @@ export async function show(title: string, { tests, path, load, looks: other }: C
   help.className = 'keys'
   const lines: [string, string][] = phone
     ? [['Drag', 'look around'], ['Tap', 'use what you tap']]
-    : [['W A S D', 'walk'], ['Shift', 'walk faster'], ['Mouse', 'look around'], ['Click or E', 'use what you look at'], ['Space', 'get up, or let go'], ['M', 'sound on or off'], ...(looks?.keys ?? []), ['Esc', 'free the mouse']]
+    : [['W A S D', 'walk'], ['Shift', 'walk faster'], ['Mouse', 'look around'], ['Click or E', 'use what you look at'], ...(hands?.keys ?? []), ['Space', 'get up, or let go'], ['M', 'sound on or off'], ...(looks?.keys ?? []), ['Esc', 'free the mouse']]
   for (const [key, does] of lines) help.append(Object.assign(document.createElement('dt'), { textContent: key }), Object.assign(document.createElement('dd'), { textContent: does }))
   form.append(help)
   if (!phone) {
@@ -359,7 +444,9 @@ export async function show(title: string, { tests, path, load, looks: other }: C
     const [cy, sy, cp, sp] = [Math.cos(view.yaw), Math.sin(view.yaw), Math.cos(view.pitch), Math.sin(view.pitch)]
     const way: Vector = [cy * px + sy * sp * py - sy * cp, cp * py + sp, -sy * px + cy * sp * py - cy * cp]
     const long = Math.hypot(...way)
-    target = started ? things.aim(things.eye, back(way.map((v) => v / long) as Vector)) : null
+    const to = back(way.map((v) => v / long) as Vector)
+    target = started ? things.aim(things.eye, to) : null
+    if (started && hands) target = hands.aim(things.eye, to, target)
   }
 
   let t = 20
@@ -379,7 +466,7 @@ export async function show(title: string, { tests, path, load, looks: other }: C
     if (body.slam > 0.25) sounds.slam(body.slam * (inside ? 1 : 0.7))
     const galley = 1 / (1 + (x + 0.6) ** 2 + (y - 0.4) ** 2 + (z + 3) ** 2)
     sounds.level('boil', things.kettle.on ? 0.1 * things.kettle.heat ** 2 * galley : 0, 0.7 + 0.5 * things.kettle.heat)
-    sounds.radio(things.radio.on, [0.12, 0.28, 0.55][things.radio.loud] / (1 + 0.5 * ((x - 0.6) ** 2 + (y - 1.5) ** 2 + (z - 1.5) ** 2)))
+    sounds.radio(things.radio.on, loudness(things.radio.loud) / (1 + 0.5 * ((x - 0.6) ** 2 + (y - 1.5) ** 2 + (z - 1.5) ** 2)))
     if (walker.walked - steps > 0.72) {
       steps = walker.walked
       if (person.doing === 'walk') sounds.step(inside)
@@ -409,6 +496,8 @@ export async function show(title: string, { tests, path, load, looks: other }: C
         stopped = 0.5
         sounds.click()
       }
+      // Levers that were moved one by one come together again.
+      if (ahead) drive.apart -= Math.sign(drive.apart) * Math.min(Math.abs(drive.apart), dt * 0.8)
     }
     const twist = twisting ? -right : 0
     drive.twist += Math.sign(twist - drive.twist) * Math.min(Math.abs(twist - drive.twist), dt * 2.5)
@@ -419,7 +508,7 @@ export async function show(title: string, { tests, path, load, looks: other }: C
       const off = Math.atan2(Math.sin(drive.course - body.heading), Math.cos(drive.course - body.heading))
       const wanted = Math.min(1, Math.max(-1, 2.2 * off - 3 * body.turning))
       drive.wheel += Math.sign(wanted - drive.wheel) * Math.min(Math.abs(wanted - drive.wheel), dt * 0.35)
-    } else drive.wheel -= Math.sign(drive.wheel) * Math.min(Math.abs(drive.wheel), dt * 0.4 * Math.min(1, Math.abs(body.speed) / 2.5))
+    } else if (!hands?.steers) drive.wheel -= Math.sign(drive.wheel) * Math.min(Math.abs(drive.wheel), dt * 0.4 * Math.min(1, Math.abs(body.speed) / 2.5))
 
     if (dt > 0) {
       const blowing = { x: Math.cos(state.windAngle) * state.wind, z: Math.sin(state.windAngle) * state.wind }
@@ -436,10 +525,15 @@ export async function show(title: string, { tests, path, load, looks: other }: C
     const strength = Math.min(1, Math.hypot(wind[0], wind[2]) / 8)
     ship.flap = [t * (0.6 + strength), 0.3 + strength]
     things.step(dt, Math.atan2(wind[0], wind[2]))
+    if (hands) {
+      const [a, b] = [body.heading + person.yaw, person.pitch]
+      const [sa, ca, sb, cb] = [Math.sin(a), Math.cos(a), Math.sin(b), Math.cos(b)]
+      hands.step(dt, { eye: things.eye, ahead: back([-sa * cb, sb, -ca * cb]), right: back([ca, 0, -sa]), up: back([sa * sb, cb, ca * sb]) })
+    }
     hear()
 
     const eye = turned(things.eye).map((v, i) => v + ship.pose.at[i]) as Vector
-    view = lookFrom(eye, body.heading + person.yaw, person.pitch, w, h, person.doing === 'scope' ? person.closer : WIDE)
+    view = lookFrom(eye, body.heading + person.yaw, person.pitch, w, h, person.doing === 'scope' ? person.closer : hands?.closer ?? WIDE)
     aim()
 
     const { cabin, deck, nav } = things.lights
@@ -457,7 +551,7 @@ export async function show(title: string, { tests, path, load, looks: other }: C
     timer.measure('shadow', () => ship.castShadow(things.eye))
     sea.draw(surface, state, view, t, dt, {
       patch,
-      before: () => ship.draw(view, target?.act ? `part-${target.name}` : null),
+      before: () => ship.draw(view, target?.act ? target.part ?? `part-${target.name}` : null),
       after() {
         stars.draw(view, now, sky.candelas, still ? 0 : t, ratio, view.halfAngle < 0.3 ? person.closer : 1)
         ship.drawGlass(view)
@@ -476,6 +570,7 @@ export async function show(title: string, { tests, path, load, looks: other }: C
     const engines = !drive.engine ? 'Engines off'
       : !running(drive)[1] ? 'Starting the engines'
       : Math.abs(drive.twist) > 0.2 ? `Turning to ${drive.twist > 0 ? 'port' : 'starboard'} with the engines`
+      : Math.abs(drive.apart) > 0.05 ? `Levers at ${levers(drive).map((v) => `${Math.round(v * 100)}%`).join(' and ')}`
       : power < 5 ? 'Out of gear' : `${drive.throttle < 0 ? 'Astern' : 'Ahead'} ${power}%`
     const steers = drive.course !== null ? `autopilot holds ${bearing(drive.course)}°` : angle ? `rudder ${angle}° ${afloat.rudder > 0 ? 'port' : 'starboard'}` : 'rudder amidships'
     const text = steering ? `${engines}, ${knots.toFixed(1)} knots, ${steers}, heading ${bearing(body.heading)}°` : ''
@@ -504,6 +599,7 @@ export async function show(title: string, { tests, path, load, looks: other }: C
       `Boat: ${Math.round(model.triangles.length / 3).toLocaleString('en')} triangles${ship.drawn ? `, ${ship.drawn.toLocaleString('en')} drawn in all` : ''}`,
       `Sea: ${surface.detail}`,
       ...(looks?.details() ?? []),
+      ...(hands?.details() ?? []),
     ]) reading.append(Object.assign(document.createElement('span'), { textContent: line }))
   }
   /** Something cheaper, one thing at a time. */
@@ -568,7 +664,7 @@ export async function show(title: string, { tests, path, load, looks: other }: C
     // For automated checks; not in the published site.
     Object.assign(window, {
       __aboard: {
-        things, walker, body, afloat, timer, ship, sky, model, drive, held, looks,
+        things, walker, body, afloat, timer, ship, sky, model, drive, held, looks, hands,
         get target() { return target },
         get view() { return view },
         begin() { started = true; board.hidden = true },

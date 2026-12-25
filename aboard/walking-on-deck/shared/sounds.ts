@@ -10,6 +10,12 @@ const CHORDS = [[64, 67], [60, 64], [65, 69], [62, 67], [62, 65], [60, 67], [65,
 const BEAT = 0.52
 const pitch = (midi: number) => 440 * 2 ** ((midi - 69) / 12)
 
+/** What things sound like when they are struck: pitch, length and loudness of the knock, then what rings and how long. */
+const STRUCK: Record<string, [number, number, number, number[], number]> = {
+  soft: [120, 0.14, 0.7, [], 0], fruit: [250, 0.07, 0.8, [], 0], paper: [1500, 0.09, 0.25, [], 0], book: [180, 0.1, 1.1, [], 0], rubber: [320, 0.07, 0.8, [], 0],
+  wood: [430, 0.07, 0.9, [], 0], china: [2300, 0.03, 0.5, [1950, 3120], 0.16], glassy: [2700, 0.03, 0.5, [2480, 4050], 0.3], metal: [1300, 0.05, 0.6, [870, 1510, 2330], 0.4],
+}
+
 export function createSounds() {
   let context: AudioContext | null = null
   let out: GainNode
@@ -48,6 +54,7 @@ export function createSounds() {
     steady.water = hiss(420, 0.5)
     steady.wind = hiss(240, 0.9)
     steady.boil = hiss(2600, 0.8)
+    steady.rub = hiss(900, 0.7)
 
     // Two diesels under the floor. Six cylinders fire three times in each turn; below that is the shaking of
     // the engine itself, above it the clatter. The two never run quite alike, so together they throb.
@@ -118,7 +125,16 @@ export function createSounds() {
     from.stop(now + long)
   }
 
+  /** Something of this stuff struck: `loud` counts how hard and how near. */
+  function strike(feel: string, loud: number) {
+    const [high, long, much, rings, lasts] = STRUCK[feel] ?? STRUCK.wood
+    const vary = 0.92 + Math.random() * 0.16
+    knock(high * vary, long, loud * much)
+    if (context && loud > 0.02) rings.forEach((f, i) => tone(context!.currentTime, f * vary, lasts, (loud * 0.2) / (1 + i), 'sine', out))
+  }
+
   let struck = 0
+  let horn: (() => void) | null = null
   return {
     /** Browsers only allow sound after a press. */
     open,
@@ -132,6 +148,44 @@ export function createSounds() {
     rest: () => void context?.suspend(),
     wake: () => void context?.resume(),
     level,
+    strike,
+    /** The horn for as long as it is pressed. */
+    blow(on: boolean) {
+      if (!context) return
+      if (!on) {
+        horn?.()
+        horn = null
+      } else if (!horn) {
+        const g = context.createGain()
+        const filter = context.createBiquadFilter()
+        filter.type = 'lowpass'
+        filter.frequency.value = 1400
+        g.gain.setValueAtTime(0, context.currentTime)
+        g.gain.linearRampToValueAtTime(0.16, context.currentTime + 0.07)
+        filter.connect(g).connect(out)
+        const pipes = [174.6, 220].map((f) => {
+          const o = context!.createOscillator()
+          o.type = 'sawtooth'
+          o.frequency.value = f
+          o.connect(filter)
+          o.start()
+          return o
+        })
+        horn = () => {
+          g.gain.setTargetAtTime(0, context!.currentTime, 0.06)
+          for (const o of pipes) o.stop(context!.currentTime + 0.4)
+        }
+      }
+    },
+    /** Something falling into the sea, 0 to 1. */
+    splash(loud: number) {
+      knock(520, 0.35, 0.9 * loud)
+      knock(1700, 0.6, 0.35 * loud)
+    },
+    pour() {
+      for (let i = 0; i < 5; i++) setTimeout(() => knock(900 + 160 * i, 0.3, 0.16), i * 170)
+    },
+    sip: () => knock(1900, 0.22, 0.09),
     /** One engine: turns a minute, how hard it works (0 to 1), and how loud it is where the listener stands. */
     diesel(side: 0 | 1, rpm: number, load: number, near: number) {
       if (!context) return

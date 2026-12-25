@@ -132,7 +132,7 @@ if 'look' in args:
 
 QUICK = 'quick' in args
 SIZE = 2048
-LOOSE = {'part-mug', 'part-kettle', 'part-telescope', 'part-wheel', 'part-wheel-out', 'part-flag', 'part-throttle', 'part-throttle-2', 'part-hour', 'part-minute', 'part-needle-speed', 'part-needle-engine', 'part-needle-engine-2'}
+LOOSE = {p.name for p in parts if p.body} | {'part-mug', 'part-kettle', 'part-telescope', 'part-wheel', 'part-wheel-out', 'part-flag', 'part-throttle', 'part-throttle-2', 'part-hour', 'part-minute', 'part-needle-speed', 'part-needle-engine', 'part-needle-engine-2'}
 panes = [t for t in built if 'glass' in t.name]
 lit = [t for t in built if t not in panes]
 scene = bpy.context.scene

@@ -2,6 +2,7 @@
  * The drawing for Aboard: a boat under way over a swell, from the side, with someone walking on it. The dyed
  * line is where their eyes have been. The boat turns about its middle, so the bow goes up and down most.
  * And the drawing for The boat: sunlight in the wheelhouse, on its way from wall to wall to someone's eye.
+ * And the one for Switches and objects: a table seen from on board, where it is not the table that leans, but down.
  */
 
 import type { Drawing, Stage } from './drawing.ts'
@@ -303,4 +304,192 @@ function bouncing(stage: Stage): Drawing {
   }
 }
 
-for (const tank of document.querySelectorAll<HTMLElement>('.flow')) mount(tank, tank.dataset.flow === 'light' ? bouncing : walking)
+/** The table: half its length, which fits the page, and the height of its raised edges, in metres. */
+const TABLE = { half: 0.62, edge: 0.03 }
+const LEMON = 0.042
+const MUG = { half: 0.05, tall: 0.1 }
+const BOTTLE = { half: 0.042, tall: 0.3 }
+
+function leaning(stage: Stage): Drawing {
+  let [width, high, scale] = [1, 1, 1]
+  let time = 0
+  /** How far down leans over, radians, and how long ago someone last held the line. */
+  let lean = 0
+  let since = 99
+  let moving = false
+  /** Where the bottle belongs. */
+  let stand = 0.36
+  const at: [number, number] = [0.5, 0.5]
+  const HANG = { up: 0.74, long: 0.33 }
+  const lemon = { x: 0.1, v: 0, turned: 0 }
+  const mug = { x: -0.3, v: 0 }
+  /** `fallen` is its angle, 0 upright. */
+  const bottle = { x: 0.36, v: 0, fallen: 0, spin: 0 }
+
+  const page = (x: number, y: number): [number, number] => [width * 0.5 + x * scale, high * 0.86 - y * scale]
+  const grip = handle(stage, 'The plumb line.', at, () => {
+    if (moving) return
+    const [x, y] = [(at[0] * width - width * 0.5) / scale, HANG.up - (high * 0.86 - at[1] * high) / scale]
+    lean = Math.max(-0.62, Math.min(0.62, Math.atan2(x, Math.max(0.05, y))))
+    since = 0
+    put()
+  })
+  grip.button.classList.add('handle--drawn')
+  function put() {
+    moving = true
+    const [x, y] = page(HANG.long * Math.sin(lean), HANG.up - HANG.long * Math.cos(lean))
+    ;[at[0], at[1]] = [x / width, y / high]
+    grip.fit(width, high, 44, 44)
+    moving = false
+  }
+  /** Something that slides: it stays put until down leans further than its grip allows. */
+  function slide(it: { x: number; v: number }, grip: number, dt: number) {
+    const [pull, rub] = [9.81 * Math.sin(lean), 9.81 * Math.cos(lean) * grip]
+    if (Math.abs(it.v) < 0.004 && Math.abs(pull) < rub) it.v = 0
+    else {
+      it.v += pull * dt
+      it.v -= Math.sign(it.v) * Math.min(Math.abs(it.v), rub * dt)
+    }
+    it.x += it.v * dt
+  }
+  function small(dt: number) {
+    slide(mug, 0.36, dt)
+    lemon.v += (5 / 7) * 9.81 * Math.sin(lean) * dt
+    lemon.v *= Math.exp(-0.7 * dt)
+    lemon.x += lemon.v * dt
+    // A bottle tips when down passes the edge that it stands on.
+    const side = Math.sign(bottle.fallen || lean)
+    if (Math.abs(bottle.fallen) < 1.57) {
+      const heavy = Math.sin(lean - side * (Math.atan(BOTTLE.half / (BOTTLE.tall / 2)) - Math.abs(bottle.fallen))) * side
+      if (bottle.fallen || heavy > 0) {
+        bottle.spin += (heavy * side * 9.81 * dt) / 0.24
+        bottle.fallen += bottle.spin * dt
+        if (bottle.fallen * side < 0) bottle.fallen = bottle.spin = 0
+        if (Math.abs(bottle.fallen) >= 1.57) {
+          bottle.fallen = side * 1.571
+          bottle.spin = 0
+        }
+      }
+    }
+    slide(bottle, 0.4, dt)
+    // The raised edges, and each other.
+    const all: { it: { x: number; v: number }; low: number; high: number }[] = [
+      { it: mug, low: MUG.half, high: MUG.half + 0.034 }, { it: lemon, low: LEMON, high: LEMON },
+      { it: bottle, low: bottle.fallen < -0.4 ? BOTTLE.half + BOTTLE.tall * Math.sin(-bottle.fallen) : BOTTLE.half, high: bottle.fallen > 0.4 ? BOTTLE.half + BOTTLE.tall * Math.sin(bottle.fallen) : BOTTLE.half },
+    ]
+    for (let round = 0; round < 3; round++) {
+      for (const { it, low, high: up } of all) {
+        if (it.x - low < -TABLE.half) Object.assign(it, { x: low - TABLE.half, v: Math.max(0, -0.2 * it.v) })
+        if (it.x + up > TABLE.half) Object.assign(it, { x: TABLE.half - up, v: Math.min(0, -0.2 * it.v) })
+      }
+      for (const [a, b] of [[all[0], all[1]], [all[1], all[2]], [all[0], all[2]]]) {
+        const over = a.it.x + a.high - (b.it.x - b.low)
+        if (over <= 0) continue
+        a.it.x -= over / 2
+        b.it.x += over / 2
+        const mean = (a.it.v + b.it.v) / 2
+        if (a.it.v > b.it.v) a.it.v = b.it.v = mean
+      }
+    }
+  }
+
+  return {
+    resize(w, h) {
+      ;[width, high] = [w, h]
+      scale = Math.min(w / 1.3, h / 0.92)
+      TABLE.half = Math.min(1.15, (w / scale) * 0.5 - 0.06)
+      stand = 0.55 * TABLE.half
+      if (since > 90) Object.assign(bottle, { x: stand })
+      put()
+    },
+    step(seconds) {
+      time += seconds
+      since += seconds
+      if (since > 1.5) {
+        // Left alone, she rolls gently.
+        const to = 0.13 * Math.sin(time * 1.35) + 0.05 * Math.sin(time * 0.6)
+        lean += (to - lean) * Math.min(1, seconds * 2.5)
+        // Somebody stands the bottle up again.
+        if (since > 5 && bottle.fallen) {
+          bottle.fallen -= Math.sign(bottle.fallen) * Math.min(Math.abs(bottle.fallen), seconds * 2.6)
+          bottle.spin = 0
+          if (Math.abs(bottle.x - stand) > 0.01) bottle.x += (stand - bottle.x) * Math.min(1, seconds * 3)
+        }
+        put()
+      }
+      const was = lemon.x
+      for (let left = seconds; left > 0; left -= 1 / 240) small(Math.min(left, 1 / 240))
+      lemon.turned += (lemon.x - was) / LEMON
+    },
+    draw(pen, { ink, stream, dye }) {
+      const line = (points: [number, number][], close = false) => {
+        pen.beginPath()
+        for (const p of points) pen.lineTo(...page(...p))
+        if (close) pen.closePath()
+        pen.stroke()
+      }
+      pen.lineJoin = pen.lineCap = 'round'
+      // The sea outside, square to down, through two windows.
+      pen.strokeStyle = stream
+      pen.lineWidth = 1
+      const far = TABLE.half - 0.04
+      for (const [low, up] of [[-far, -0.2], [0.2, far]]) {
+        pen.save()
+        pen.beginPath()
+        const [x0, y0] = page(low, 0.74)
+        pen.roundRect(x0, y0, (up - low) * scale, 0.36 * scale, 0.05 * scale)
+        pen.stroke()
+        pen.clip()
+        for (let i = 0; i < 6; i++) {
+          const y = 0.58 - 0.012 * i * (i + 3)
+          const wave = (x: number) => y - x * Math.tan(-lean) + 0.004 * i * Math.sin(x * 16 + time * 1.4 + i * 2)
+          pen.strokeStyle = i ? stream : ink
+          line(Array.from({ length: 49 }, (_, k): [number, number] => [-1.2 + k / 20, wave(-1.2 + k / 20)]))
+        }
+        pen.restore()
+      }
+
+      // The table.
+      pen.strokeStyle = ink
+      pen.lineWidth = 2
+      const { half, edge } = TABLE
+      line([[-half - 0.02, edge], [-half, edge], [-half, 0], [half, 0], [half, edge], [half + 0.02, edge], [half + 0.02, -0.035], [-half - 0.02, -0.035]], true)
+      line([[-0.6 * half, -0.035], [-0.6 * half, -0.2]])
+      line([[0.6 * half, -0.035], [0.6 * half, -0.2]])
+
+      // Mug, lemon and bottle.
+      const m = mug.x
+      line([[m - MUG.half, MUG.tall], [m - MUG.half * 0.86, 0.004], [m + MUG.half * 0.86, 0.004], [m + MUG.half, MUG.tall]], true)
+      line([[m + MUG.half, 0.08], [m + MUG.half + 0.032, 0.074], [m + MUG.half + 0.03, 0.036], [m + MUG.half * 0.93, 0.028]])
+      pen.beginPath()
+      pen.arc(...page(lemon.x, LEMON), LEMON * scale, 0, 2 * Math.PI)
+      pen.stroke()
+      const [a, b] = [Math.cos(lemon.turned), Math.sin(lemon.turned)]
+      line([[lemon.x + b * LEMON * 0.45, LEMON + a * LEMON * 0.45], [lemon.x + b * LEMON, LEMON + a * LEMON]])
+      const side = Math.sign(bottle.fallen) || 1
+      const [c, n] = [Math.cos(bottle.fallen), Math.sin(bottle.fallen)]
+      const foot = bottle.x + (bottle.fallen ? side * BOTTLE.half : 0)
+      const spot = ([x, y]: [number, number]): [number, number] => {
+        const dx = x - (bottle.fallen ? side * BOTTLE.half : 0)
+        return [foot + dx * c + y * n, 0.004 + y * c - dx * n]
+      }
+      const { half: r, tall } = BOTTLE
+      line(([[-r, 0], [-r, tall * 0.6], [-r * 0.34, tall * 0.76], [-r * 0.34, tall], [r * 0.34, tall], [r * 0.34, tall * 0.76], [r, tall * 0.6], [r, 0]] as [number, number][]).map(spot), true)
+      line(([[-r, tall * 0.48], [r, tall * 0.48]] as [number, number][]).map(spot))
+      line(([[-r, tall * 0.16], [r, tall * 0.16]] as [number, number][]).map(spot))
+
+      // Which way is down.
+      const end: [number, number] = [HANG.long * Math.sin(lean), HANG.up - HANG.long * Math.cos(lean)]
+      line([[-0.05, HANG.up], [0.05, HANG.up]])
+      pen.strokeStyle = pen.fillStyle = dye
+      pen.lineWidth = 3
+      line([[0, HANG.up], end])
+      pen.beginPath()
+      pen.arc(...page(...end), 9, 0, 2 * Math.PI)
+      pen.fill()
+    },
+  }
+}
+
+const DRAWINGS: Record<string, (stage: Stage) => Drawing> = { light: bouncing, down: leaning }
+for (const tank of document.querySelectorAll<HTMLElement>('.flow')) mount(tank, DRAWINGS[tank.dataset.flow ?? ''] ?? walking)

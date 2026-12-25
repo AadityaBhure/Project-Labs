@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Switches and objects, Vogelkop27 Labs</title>
+    <meta name="description" content="Does everything on board move, slide and fall as it would at sea? A yacht where doors are pulled, cups are carried and lemons roll." />
+    <meta name="theme-color" content="#101c21" />
+    <link rel="canonical" href="https://labs.vogelkop27.com/aboard/switches-and-objects/" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      if (localStorage.getItem('theme') === 'light') document.documentElement.dataset.theme = 'light'
+    </script>
+    <link rel="stylesheet" href="/src/labs.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="bar">
+        <nav class="path" aria-label="Where you are"><a href="/">Labs</a><a href="/aboard/">Aboard</a></nav>
+        <button class="theme" type="button" hidden>Light theme</button>
+      </div>
+      <div class="opening">
+        <div>
+          <h1>Switches and objects</h1>
+          <p>Does everything on board move, slide and fall as it would at sea? Doors, drawers and levers follow your hand here, and whatever is loose has its own weight.</p>
+          <p class="answer">So far: yes. 57 things can be picked up, carried, thrown and lost overboard. Lying across a gale, only the books topple. Turn tight circles in it at full speed, and the fruit bowl may end up on the floor.</p>
+          <p><a class="button" href="./hands-on/">Go and touch things</a></p>
+        </div>
+        <a href="./hands-on/" tabindex="-1" aria-hidden="true"><img src="./pictures/tea.jpg" width="1280" height="720" alt="" /></a>
+      </div>
+    </header>
+    <main class="body">
+      <nav class="contents" aria-label="On this page">
+        <a href="#tests">The test</a>
+        <a href="#answer">How it works</a>
+        <a href="#things">What there is to do</a>
+        <a href="#results">Results</a>
+        <a href="#truth">How true it is</a>
+        <a href="#limits">Not yet</a>
+        <a href="#sources">Sources</a>
+      </nav>
+      <div>
+        <section id="tests">
+          <h2>The test</h2>
+        <div class="tests">
+          <a href="./hands-on/">
+            <img src="./pictures/gale.jpg" width="1280" height="720" loading="lazy" alt="" />
+            <strong>Hands on</strong>
+            <span>Does everything on board move, slide and fall as it would at sea?</span>
+          </a>
+        </div>
+        <p>A click still opens, shuts, picks up and lets go. Hold the button and move the mouse to pull a door, a drawer, a lever or the wheel as far as you like. F or the right button throws what you hold, R turns it over, and the mouse wheel brings it nearer.</p>
+        </section>
+        <section id="answer">
+          <h2>How it works</h2>
+          <figure>
+            <div class="flow" data-flow="down"></div>
+            <figcaption>A table as you see it from on board. The table does not lean, but down does: the dyed line. Drag it to one side. The lemon rolls at once, the bottle tips over when the line passes the edge it stands on, and the mug slides last.</figcaption>
+          </figure>
+          <p>For someone on a boat, the cabin stands still and their own weight wanders about. The page works the same way. It takes how the yacht rolls, pitches, turns and heaves, and turns that into one thing: which way is down, and how heavy everything is, 120 times a second.</p>
+        <dl class="terms">
+          <dt>Rough shapes</dt><dd>Each thing is made of boxes, round pieces and balls, with its real weight. A bottle rolls on its side and a book does not.</dd>
+          <dt>Pushes and grip</dt><dd>Where two things touch, small pushes are shared out until neither sinks into the other. Each push allows only so much grip, so china slides sooner than a cushion.</dd>
+          <dt>What they lie on</dt><dd>Counters, shelves, the sink and the bed, with the low raised edges that real boats have for this reason.</dd>
+          <dt>Pulling</dt><dd>The page knows which way each part can go, and how that looks from where you stand. The mouse moves the spot you took hold of.</dd>
+          <dt>Doors with a mind of their own</dt><dd>Shut or fully open, a door is held by its catch. Anywhere between, it slides or swings as the boat leans, and bangs at the end.</dd>
+          <dt>Light</dt><dd>The light on board was worked out beforehand, with everything in its place. A thing that is moved takes on the light of where it is now.</dd>
+          <dt>Sound</dt><dd>Every knock is made on the spot, from what struck what, how hard, and how far away you are.</dd>
+        </dl>
+        </section>
+        <section id="things">
+          <h2>What there is to do</h2>
+        <div class="pair">
+          <figure>
+            <img src="./pictures/pour.jpg" width="1280" height="720" loading="lazy" alt="A steel kettle held over the galley counter, with a sink, two bottles and a blue sofa behind it." />
+            <figcaption>Light the cooker, wait for the kettle, carry it to the mug and pour. Tip the mug too far and the tea is gone.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/sea.jpg" width="1280" height="720" loading="lazy" alt="A lemon, a flowered cushion and a bottle afloat on blue water beside the yacht’s railing." />
+            <figcaption>What goes over the side is really gone. Cushions, lemons and bottles float away; mugs and books sink.</figcaption>
+          </figure>
+        </div>
+        <ul>
+          <li>The binoculars bring things seven times closer. Hold them and press E.</li>
+          <li>The two engine levers can be pulled one by one, and click into the middle.</li>
+          <li>The horn sounds for as long as you press it, and the radio’s knob turns smoothly.</li>
+          <li>Walk into something on the floor and your feet push it along.</li>
+          <li>Put everything back tidies the whole boat.</li>
+        </ul>
+        </section>
+        <section id="results">
+          <h2>Results</h2>
+        <p>How far down leans over in each sea, sideways, and what that did in about half a minute. Measured on 25 December 2026.</p>
+        <dl class="terms">
+          <dt>Calm morning</dt><dd>2°. Nothing moves.</dd>
+          <dt>Clean long swell</dt><dd>3°. A cupboard door that was left ajar swings.</dd>
+          <dt>Open ocean</dt><dd>12°. Books on the long shelf lean over.</dd>
+          <dt>Trade winds</dt><dd>13°. The same.</dd>
+          <dt>Gale, lying across it</dt><dd>15°. The books topple; everything else holds.</dd>
+          <dt>Gale, full speed ahead</dt><dd>18°. More books topple. In one run of two, two of them fell to the floor.</dd>
+          <dt>Gale, tight circles</dt><dd>22°, at full speed. In one run the fruit bowl, all three cups and the pencil landed on the floor, in another only the pencil.</dd>
+        </dl>
+        <ul>
+          <li>Working out what falls takes the processor 0.2 thousandths of a second for each picture when down leans 5°, and 1.4 when it leans 22° and nearly everything is on the move. Things at rest are left alone until the boat leans further than they have already withstood.</li>
+          <li>Nothing slipped through a wall or a floor when everything on board was thrown about at random for half a minute. One book went over the rail.</li>
+          <li>The rough shapes of all 57 things add 2 kilobytes to the boat’s files.</li>
+        </ul>
+        </section>
+        <section id="truth">
+          <h2>How true it is</h2>
+        <ul>
+          <li>Weights are those of real things, from a lemon of 110 grams to a kettle of over a kilogram. Grip is typical for each pair of materials, not measured.</li>
+          <li>Hands are stronger than yours at arm’s length, though not without limit. A thing you hold still bumps into walls.</li>
+          <li>Tea and kettle water have no weight and do not slosh.</li>
+          <li>Cushions are stiff blocks with a lot of grip. They do not dent.</li>
+          <li>The boat does not feel what lies on her: all of it together weighs about 23 kilograms.</li>
+          <li>The kettle boils in 14 seconds, because waiting ten minutes would be no test.</li>
+        </ul>
+        </section>
+        <section id="limits">
+          <h2>What it cannot do yet</h2>
+        <ul>
+          <li>Nothing breaks, and nothing gets wet or leaves a stain.</li>
+          <li>Something that falls into the sea makes a sound but no splash that you can see.</li>
+          <li>The cupboards open but have nothing inside, and the cooker shows no flame.</li>
+          <li>You see no hands.</li>
+          <li>Books cannot be opened.</li>
+          <li>It needs a mouse and a keyboard. On a phone you can look, open and pick up, but not walk.</li>
+        </ul>
+        </section>
+        <section id="sources">
+          <h2>Sources</h2>
+        <ul>
+          <li><a href="https://box2d.org/files/ErinCatto_IterativeDynamics_GDC2005.pdf">Iterative Dynamics with Temporal Coherence</a>, Erin Catto, 2005. How to share out the pushes between many things that touch.</li>
+          <li><a href="https://box2d.org/files/ErinCatto_ContactManifolds_GDC2007.pdf">Contact Manifolds</a>, Erin Catto, 2007. Where two boxes touch.</li>
+          <li><a href="/aboard/the-boat/">The boat</a> and <a href="/visuals/light-and-lens/">Light and lens</a>. The yacht and the finish of the picture, with their own sources.</li>
+        </ul>
+        </section>
+      </div>
+    </main>
+    <footer>
+      <p>© 2026 Aaditya Bhure</p>
+      <a href="https://github.com/AadityaBhure/Project-Labs">Source on GitHub</a>
+    </footer>
+    <script type="module" src="/src/contents.ts"></script>
+    <script type="module" src="/src/aboard-flow.ts"></script>
+    <script type="module" src="/src/theme.ts"></script>
+  </body>
+</html>

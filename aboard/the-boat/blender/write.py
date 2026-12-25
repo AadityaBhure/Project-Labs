@@ -105,6 +105,20 @@ for t in lit + panes:
         cells.append({'where': key[0], 'small': key[1][2], 'first': first, 'count': len(order) - first, 'low': [round(c, 3) for c in low], 'high': [round(c, 3) for c in high]})
     o = t.location
     sold.append({'name': t.name, 'at': [round(o.x, 4), round(o.z, 4), round(-o.y, 4)], 'first': part_first, 'count': len(order) - part_first, 'cells': cells})
+    body = next((p.body for p in parts if p.name == t.name), None)
+    if body:
+        way = lambda v, o=Vector(): [round(c, 5) for c in ((v - o).x, (v - o).z, -(v - o).y)]  # noqa: E731
+        shapes = []
+        for word, middle, *rest in body['pieces']:
+            piece = {'shape': word, 'at': way(vec(middle), o)}
+            if word == 'box':
+                piece |= {'half': [round(h, 5) for h in rest[0]], 'axes': [way(vec(a).normalized()) for a in rest[1]]}
+            elif word == 'round':
+                piece |= {'axis': way(vec(rest[0]).normalized()), 'radius': rest[1], 'half': rest[2]}
+            else:
+                piece['radius'] = rest[0]
+            shapes.append(piece)
+        sold[-1]['body'] = {'mass': body['mass'], 'feel': body['feel'], 'pieces': shapes}
 exec(compile(open(os.path.join(HERE, 'sight.py')).read(), 'sight.py', 'exec'))
 boxes = []
 for thing in bpy.data.objects:

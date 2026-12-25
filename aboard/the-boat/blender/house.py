@@ -444,9 +444,19 @@ use('sofa', AFT_WAY[1] + 0.05, INNER, 0.6, 1.36, -1.55, -1.0)
 spot('sofa', 0.35, 0.86, -1.24, 0)
 spot('sofa-stand', -0.6, FLOOR, -0.3, 0)
 tilt = lambda a: (X * math.cos(a) + UP * math.sin(a), UP * math.cos(a) - X * math.sin(a))  # noqa: E731
-for x, y, f, a, where, name in ((0.86, 1.04, -1.31, 0.2, FLORAL, 'print'), (-0.20, 1.035, -1.31, -0.13, CURTAIN, 'print'), (0.02, 1.0, -1.23, 0.32, None, 'linen')):
+
+
+def cushion(name, middle, u, v, wide, tall, thick, cloth, where, cells=10):
+    """A scatter cushion that can be picked up."""
+    u, v = vec(u).normalized(), vec(v).normalized()
+    v = (v - u * u.dot(v)).normalized()
+    it = loose(name, middle, 26000 * wide * tall * thick, 'soft', ('box', middle, (wide * 0.43, tall * 0.43, thick * 0.4), (u, v, u.cross(v))))
+    it.pillow(middle, u, v, wide, tall, thick, cloth, where, cells)
+
+
+for i, (x, y, f, a, where, name) in enumerate(((0.86, 1.04, -1.31, 0.2, FLORAL, 'print'), (-0.20, 1.035, -1.31, -0.13, CURTAIN, 'print'), (0.02, 1.0, -1.23, 0.32, None, 'linen'))):
     u, v = tilt(a)
-    boat.pillow((x, y, f), -u, v - AHEAD * 0.33, 0.4, 0.38, 0.15, name, where)
+    cushion(f'cushion-{i + 1}', (x, y, f), -u, v - AHEAD * 0.33, 0.4, 0.38, 0.15, name, where)
 
 boat.box(-0.24, 0.84, 1.135, 1.17, -0.88, -0.36, 'mahogany', 0.012)
 boat.box(-0.17, 0.77, 1.09, 1.136, -0.65, -0.59, 'mahogany', 0.006)
@@ -458,15 +468,24 @@ boat.box(-0.02, 0.62, FLOOR + 0.13, FLOOR + 0.19, -0.632, -0.608, 'mahogany', 0.
 solid(-0.24, 0.84, FLOOR, 1.17, -0.88, -0.36)
 use('table', -0.24, 0.84, 1.13, 1.18, -0.88, -0.36)
 # a bowl, a book lying open and a magazine on the table
-boat.lathe((0.50, 1.17, -0.66), UP, [(0.04, 0), (0.042, 0.006), (0.05, 0.012), (0.085, 0.035), (0.106, 0.062), (0.108, 0.064), (0.103, 0.062), (0.08, 0.036), (0.045, 0.016), (0, 0.013)], 'glazed', 36)
+walls = []
+for k in range(8):  # what holds the fruit in: a floor and eight sloping sides
+    a = 2 * math.pi * k / 8
+    out, side = V(math.cos(a), 0, math.sin(a)), V(-math.sin(a), 0, math.cos(a))
+    slope = (out * 0.048 + UP * 0.052).normalized()
+    walls.append(('box', V(0.50, 1.206, -0.66) + out * 0.081, (0.036, 0.0035, 0.034), (slope, side.cross(slope), side)))
+bowl_ = loose('bowl', (0.50, 1.19, -0.66), 420, 'china', ('round', (0.50, 1.177, -0.66), UP, 0.052, 0.007), *walls)
+bowl_.lathe((0.50, 1.17, -0.66), UP, [(0.04, 0), (0.042, 0.006), (0.05, 0.012), (0.085, 0.035), (0.106, 0.062), (0.108, 0.064), (0.103, 0.062), (0.08, 0.036), (0.045, 0.016), (0, 0.013)], 'glazed', 36)
 for k, (x, f, r) in enumerate(((0.485, -0.68, 0.031), (0.53, -0.645, 0.03), (0.488, -0.625, 0.029), (0.51, -0.665, 0.03))):
     q = V(x, 1.17 + (0.045 if k < 3 else 0.088), f)
     a = Vector((math.sin(k * 2.0), math.cos(k * 2.0), 0.3))
-    boat.lathe(q - a.normalized() * r * 1.25, a, [(0, 0), (0.006, 0.002), (0.012, 0.008), (r * 0.85, r * 0.6), (r, r * 1.2), (r * 0.85, r * 1.85), (0.012, r * 2.35), (0.005, r * 2.5), (0, r * 2.52)], 'lemon', 16)
+    loose(f'lemon-{k + 1}', q, 110, 'fruit', ('ball', q, r * 1.04)).lathe(q - a.normalized() * r * 1.25, a, [(0, 0), (0.006, 0.002), (0.012, 0.008), (r * 0.85, r * 0.6), (r, r * 1.2), (r * 0.85, r * 1.85), (0.012, r * 2.35), (0.005, r * 2.5), (0, r * 2.52)], 'lemon', 16)
 a = 0.22
 u, v = V(math.cos(a), 0, math.sin(a)), V(-math.sin(a), 0, math.cos(a))
-boat.block(V(0.05, 1.17, -0.78), (u, UP, v), (0.2, 0.004, 0.27), 'glazed', 0.0015, ('1-',))
-boat.picture(V(0.05, 1.1743, -0.78), u, v, 0.2, 0.27, COVER)
+q = V(0.05, 1.172, -0.78) + u * 0.1 + v * 0.135
+paper = loose('magazine', q, 180, 'paper', ('box', q, (0.1, 0.0035, 0.135), (u, UP, v)))
+paper.block(V(0.05, 1.17, -0.78), (u, UP, v), (0.2, 0.004, 0.27), 'glazed', 0.0015)
+paper.picture(V(0.05, 1.1743, -0.78), u, v, 0.2, 0.27, COVER)
 
 boat.box(S0 - 0.01, INNER, 1.405, 1.425, -1.55, -1.375, 'mahogany', 0.006)
 boat.box(S0 - 0.01, INNER, 1.425, 1.45, -1.386, -1.372, 'mahogany', 0.005)  # a low edge so that nothing slides off
@@ -487,29 +506,33 @@ dial.box(RADIO + 0.0985, RADIO + 0.1015, 1.6, 1.614, -1.389, -1.387, 'black', 0.
 shelf_books = [(-0.36 + 0.034 * i, 0.15 + 0.02 * ((i * 7) % 4), 0.024 + 0.004 * ((i * 5) % 3)) for i in range(9)]
 
 
-def books(place, along, out, tops, first=0):
-    """Books in a row: cloth covers with a printed back. `tops` is a list of offset, height, thickness."""
+def books(row, place, along, out, tops, first=0):
+    """Books in a row: cloth covers with a printed back. `tops` is a list of height, thickness, depth."""
     along, out = vec_(along), vec_(out)
     x = 0.0
     for i, (tall, thick, deep) in enumerate(tops):
         k = (first + i * 5) % 16
-        lean = chance.uniform(-0.01, 0.015)
+        lean = chance.uniform(-0.01, 0.015) * 0.1
         up = (UP + along * lean).normalized()
         side = (along - up * along.dot(up)).normalized()
         o = vec_(place) + along * x
         w = SPINES[2] - SPINES[0]
         where = (SPINES[0] + w * k / 16, SPINES[1], SPINES[0] + w * (k + 1) / 16, SPINES[3])
         middle = ((where[0] + where[2]) / 2, where[1] + 0.012)
-        boat.quad(o + out * deep, o + out * deep + side * thick, o + out * deep + side * thick + up * tall, o + out * deep + up * tall, 'print', out,
+        heart = o + out * (deep / 2) + side * (thick / 2) + up * (tall / 2)
+        book = loose(f'book-{row}-{i + 1}', heart, 650000 * tall * thick * deep, 'book', ('box', heart, (thick / 2 - 0.0003, tall / 2, deep / 2), (side, up, out)))
+        book.quad(o, o + out * deep, o + out * deep + side * thick, o + side * thick, 'print', -up, spot=[middle] * 4)
+        book.quad(o, o + side * thick, o + side * thick + up * tall, o + up * tall, 'linen', -out)
+        book.quad(o + out * deep, o + out * deep + side * thick, o + out * deep + side * thick + up * tall, o + out * deep + up * tall, 'print', out,
                   spot=[(where[0], where[1]), (where[2], where[1]), (where[2], where[3]), (where[0], where[3])])
         for s, sign in ((0.0, -1), (thick, 1)):
-            boat.quad(o + side * s, o + side * s + out * deep, o + side * s + out * deep + up * tall, o + side * s + up * tall, 'print', side * sign, spot=[middle] * 4)
-        boat.quad(o + side * 0.002 + up * (tall - 0.004), o + side * (thick - 0.002) + up * (tall - 0.004), o + side * (thick - 0.002) + out * (deep - 0.004) + up * (tall - 0.004), o + side * 0.002 + out * (deep - 0.004) + up * (tall - 0.004), 'linen', up)
+            book.quad(o + side * s, o + side * s + out * deep, o + side * s + out * deep + up * tall, o + side * s + up * tall, 'print', side * sign, spot=[middle] * 4)
+        book.quad(o + side * 0.002 + up * (tall - 0.004), o + side * (thick - 0.002) + up * (tall - 0.004), o + side * (thick - 0.002) + out * (deep - 0.004) + up * (tall - 0.004), o + side * 0.002 + out * (deep - 0.004) + up * (tall - 0.004), 'linen', up)
         x += thick + 0.0015
 
 
 vec_ = lambda p: p if isinstance(p, Vector) else V(*p)  # noqa: E731
-books((-0.36, 1.426, -1.545), X, AHEAD, [(t, w, 0.12) for _, t, w in shelf_books])
+books('shelf', (-0.36, 1.426, -1.545), X, AHEAD, [(t, w, 0.12) for _, t, w in shelf_books])
 
 
 def clock(x, y, where, hands, f=-1.548):
@@ -550,6 +573,7 @@ boat.sweep([e + UP * 0.262 - AHEAD * 0.03, e + UP * 0.275 + AHEAD * 0.045], roun
 for y in (0.05, 0.17):
     boat.ring(e + UP * y, UP, 0.043, 0, 'chrome', 24, section=rounded(0.003, 0.014, 0.001, 1))
 b = V(-0.86, 1.362, 2.22)
+glasses = loose('binoculars', b + UP * 0.058, 780, 'rubber', ('box', b + UP * 0.058, (0.062, 0.058, 0.027), (X, UP, AHEAD)))
 for x in (-0.034, 0.034):
-    boat.lathe(b + X * x, UP, [(0, 0), (0.027, 0.0), (0.029, 0.004), (0.029, 0.035), (0.022, 0.05), (0.02, 0.085), (0.017, 0.09), (0.017, 0.115), (0.012, 0.118), (0, 0.112)], 'black', 18)
-boat.box(b.x - 0.03, b.x + 0.03, 1.41, 1.435, 2.212, 2.228, 'black', 0.004)
+    glasses.lathe(b + X * x, UP, [(0, 0), (0.027, 0.0), (0.029, 0.004), (0.029, 0.035), (0.022, 0.05), (0.02, 0.085), (0.017, 0.09), (0.017, 0.115), (0.012, 0.118), (0, 0.112)], 'black', 18)
+glasses.box(b.x - 0.03, b.x + 0.03, 1.41, 1.435, 2.212, 2.228, 'black', 0.004)

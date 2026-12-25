@@ -178,6 +178,7 @@ uniform sampler2DArray uRelief;
 uniform sampler2DArray uLight;
 uniform samplerCube uRoom;
 uniform vec3 uLow, uHigh, uMiddle;
+uniform vec4 uHere[3];     // for things that were moved: the light where they are now, and how much of it to use
 uniform vec2 uSeen;        // how much of the picture of the surroundings is ready, and 1 if it is of a room
 const float PI = 3.14159265;
 
@@ -229,6 +230,12 @@ ${plain ? '' : `
   vec3 day = texture(uLight, vec3(vLight, 0.0)).rgb;
   vec3 ways = texture(uLight, vec3(vLight, 1.0)).rgb;
   vec3 cabin = texture(uLight, vec3(vLight, 2.0)).rgb;
+  if (uHere[0].w > 0.0) {
+    float lit = 0.86 + 0.14 * smoothed.y;
+    day = mix(day, uHere[0].rgb * lit, uHere[0].w);
+    ways = mix(ways, uHere[1].rgb, uHere[0].w);
+    cabin = mix(cabin, uHere[2].rgb * lit, uHere[0].w);
+  }
   day = unpacked(day) * 1.1;
   cabin = unpacked(cabin) * 0.5;
   float deck = ways.b * ways.b * ways.b * 0.35;
@@ -379,6 +386,9 @@ void main() { colour = vec4(around(normalize(uSide * vec3(vAt, 1.0)), 0.0), 1.0)
   const pose: Pose = { at: [0, 0, 0], turn: new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]) }
   const lamps = new Float32Array([0, 0, 0, 0])
   const hidden = new Set<string>()
+  /** Three times four numbers for each part that is no longer where its light was worked out (see uHere). */
+  const elsewhere = new Map<string, Float32Array>()
+  const nowhere = new Float32Array(12)
   let flap: [number, number] = [0, 1]
   const opened = new Float32Array([1, 1, 1])
   /** The viewer's eye on the boat. */
@@ -430,6 +440,7 @@ void main() { colour = vec4(around(normalize(uSide * vec3(vAt, 1.0)), 0.0), 1.0)
       gl.uniformMatrix4fv(p.at('uPart'), false, placed)
       gl.uniform2f(p.at('uFlap'), flap[0], part.name === 'part-flag' ? flap[1] : 0)
       gl.uniform1f(p.at('uGlow'), part.name === glowing ? 1 : 0)
+      gl.uniform4fv(p.at('uHere'), elsewhere.get(part.name) ?? nowhere)
       if (part.name !== 'boat') {
         gl.drawElements(gl.TRIANGLES, part.count, gl.UNSIGNED_INT, part.first * 4)
         drawn += part.count / 3
@@ -544,7 +555,7 @@ float sunlit(vec3 spot) { return unshaded(shadeAt(spot, uHollowTurn)); }`,
   }
 
   return {
-    pose, move, hollow, lamps, hidden, matrices,
+    pose, move, hollow, lamps, hidden, matrices, elsewhere,
     set flap(to: [number, number]) {
       flap = to
     },
