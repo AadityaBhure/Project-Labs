@@ -154,8 +154,8 @@ h2 {
   mask-image: linear-gradient(transparent, #000 2.5rem calc(100% - 2.5rem), transparent);
 }
 
-/* These three need more room than thin lines alone. */
-.flow:is([data-flow='cloud'], [data-flow='drop'], [data-flow='dipper']) {
+/* These five need more room than thin lines alone. */
+.flow:is([data-flow='cloud'], [data-flow='drop'], [data-flow='dipper'], [data-flow='boat'], [data-flow='curve']) {
   height: clamp(15rem, 36vh, 21rem);
 }
 
@@ -187,6 +187,13 @@ h2 {
 .handle.handle--clear,
 .handle.handle--clear:hover {
   border: 2px solid var(--ink);
+  background: none;
+}
+
+/* Held by what is drawn under it. */
+.handle.handle--drawn,
+.handle.handle--drawn:hover {
+  border-radius: 4px;
   background: none;
 }
 

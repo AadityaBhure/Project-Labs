@@ -1,6 +1,7 @@
 /* Small WebGL2 helpers shared by the sea tests. */
 
 import type { Light } from './light.ts'
+import type { Hollow } from './water.ts'
 
 export type Gl = WebGL2RenderingContext
 
@@ -11,11 +12,15 @@ export interface Context {
   anisotropy: { ext: EXT_texture_filter_anisotropic; most: number } | null
   /** The sun and sky over the sea, if not the fixed ones. Set it before anything is built. */
   light?: Light
+  /** Something large and hollow floating here, to keep the water out of. Set it before anything is built. */
+  hollow?: Hollow
+  /** Where the picture is drawn, if not straight onto the page. */
+  frame?: WebGLFramebuffer
 }
 
 /** Null when the browser cannot run the simulations at all. */
-export function createContext(canvas: HTMLCanvasElement, allowPrecise = true): Context | null {
-  const gl = canvas.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'high-performance' })
+export function createContext(canvas: HTMLCanvasElement, allowPrecise = true, antialias = true): Context | null {
+  const gl = canvas.getContext('webgl2', { alpha: false, antialias, powerPreference: 'high-performance' })
   if (!gl) return null
   const full = gl.getExtension('EXT_color_buffer_float')
   if (!full && !gl.getExtension('EXT_color_buffer_half_float')) return null

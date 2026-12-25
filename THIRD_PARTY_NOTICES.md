@@ -14,6 +14,8 @@ The MIT licence in [LICENSE](LICENSE) covers the original source code and artwor
 | [Lagoon Nebula](https://www.eso.org/public/images/eso0936a/), credit: ESO | `lagoon.webp`, changed in the same way | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | [Omega Centauri](https://www.eso.org/public/images/eso1119b/), credit: ESO/INAF-VST/OmegaCAM. Acknowledgement: A. Grado, L. Limatola/INAF-Capodimonte Observatory | `omega.webp`, changed in the same way | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | [d3-celestial](https://github.com/ofrohn/d3-celestial) by Olaf Frohn | Names of stars, and constellation names, lines and borders, repacked in `words.json` | BSD 3-Clause, full text in [public/licenses/d3-celestial-LICENSE.txt](public/licenses/d3-celestial-LICENSE.txt) |
+| [Sapele Veneer 02](https://polyhaven.com/a/sapele_veneer_02) and [Grey Lati Veneer](https://polyhaven.com/a/grey_lati_veneer) by Jenelle van Heerden, [Rough Linen](https://polyhaven.com/a/rough_linen) by Rico Cilliers (processing) and colormass (photography), all from Poly Haven | Wood and cloth of the detailed boat, recoloured, cut and laid as planks in `aboard/the-boat/shared/materials/` | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| [AgX](https://github.com/sobotka/AgX) by Troy Sobotka, in the [short form](https://web.archive.org/web/20250216143523/https://iolite-engine.com/blog_posts/minimal_agx_implementation) by Benjamin Wrensch | The curve from light to screen in `visuals/light-and-lens/shared/studio.ts` | MIT, full text in [public/licenses/agx-LICENSE.txt](public/licenses/agx-LICENSE.txt) |
 
 The pictures in `sky/night-sky/pictures/` show these works as the prototype draws them.
 

@@ -41,6 +41,19 @@ export interface Pose {
   turn: Float32Array
 }
 
+/** A hull that people can be inside, where a sheet of water across it would show. */
+export interface Hollow {
+  /**
+   * GLSL with places and directions in the hull's own: right, up, back. It defines:
+   *   bool dry(vec3 spot)                   whether a place is inside the hull
+   *   vec4 mirrored(vec3 spot, vec3 way)    what of it is seen from the water in a direction, and how much it hides
+   *   float sunlit(vec3 spot)               share of the sun that gets past it
+   */
+  glsl: string
+  pose: Pose
+  bind(program: Program): void
+}
+
 /** A square of simulated ripples laid over the sea around something moving. */
 export interface Patch {
   texture: WebGLTexture
@@ -101,7 +114,7 @@ void main() {
   gl_Position = uView * vec4(p, 1.0);
 }`
 
-const fragment = (surface: Surface, light: Light) => /* glsl */ `
+const fragment = (surface: Surface, light: Light, hollow?: Hollow) => /* glsl */ `
 #define PIXELS
 in vec2 vRest;
 centroid in vec3 vWorld;
@@ -123,7 +136,10 @@ uniform mat3 uBoatTurn;
 out vec4 colour;
 ${light.glsl}
 ${TRACE}
-${surface.glsl}
+${surface.glsl}${hollow ? `
+uniform vec3 uHollow;
+uniform mat3 uHollowTurn;
+${hollow.glsl}` : ''}
 
 /** Colour of the boat at a place on it, lit simply. */
 vec3 boatColour(vec3 p) {
@@ -151,7 +167,9 @@ float lace(vec2 q, float far) {
   return mix(l, 0.6, smoothstep(60.0, 200.0, far));
 }
 
-void main() {
+void main() {${hollow ? `
+  vec3 aboard = (vWorld - uHollow) * uHollowTurn;
+  if (dry(aboard)) discard;` : ''}
   vec2 slope, squeeze;
   float lost;
   surfaceShape(vRest, slope, lost, squeeze);
@@ -221,7 +239,12 @@ void main() {
     else if (cabin > 0.0) reflected = mix(reflected, boatColour(spot + way * cabin), 0.6);
     vec3 up = SUN * uBoatTurn;
     if (toCabin(spot, up) > 0.0 || toHull(spot, up, 4.0) > 0.0) sunny = 0.0;
+  }${hollow ? `
+  if (dot(aboard, aboard) < 300.0) {
+    vec4 hull = mirrored(aboard, normalize(r) * uHollowTurn);
+    reflected = mix(reflected, hull.rgb, hull.a);
   }
+  if (dot(aboard, aboard) < 3600.0) sunny *= sunlit(aboard);` : ''}
 
   // Sun glitter: the share of tiny facets tilted to mirror the sun (Beckmann).
   vec3 h = normalize(v + SUN);
@@ -250,7 +273,12 @@ void main() {
       body = mix(body, boatColour(spot + way * hull) * vec3(0.55, 0.7, 0.75), clear);
     }
   }
-  vec3 c = mix(body, reflected, mirror) + min(glitter, vec3(3.0));
+#ifdef UNDEVELOPED
+  const float MOST = 12.0;
+#else
+  const float MOST = 3.0;
+#endif
+  vec3 c = mix(body, reflected, mirror) + min(glitter, vec3(MOST));
 
   // Foam covers the measured share of the sea. At a distance it blends by its likely cover rather
   // than flickering (after Dupuy and Bruneton, 2012).
@@ -418,6 +446,7 @@ export function tail(share: number): number {
 export function createWater(context: Context, detail: 'high' | 'low') {
   const { gl } = context
   const light = lightOf(context)
+  const { hollow } = context
   const mesh = detail === 'high' ? buildMesh(260, 14) : buildMesh(170, 8)
   const array = gl.createVertexArray()
   gl.bindVertexArray(array)
@@ -439,7 +468,7 @@ export function createWater(context: Context, detail: 'high' | 'low') {
       const { wind, sharp } = look
       if (shown !== surface.glsl) {
         program?.dispose()
-        program = createProgram(gl, vertex(surface), fragment(surface, light))
+        program = createProgram(gl, vertex(surface), fragment(surface, light, hollow))
         shown = surface.glsl
       }
       const p = program!
@@ -455,6 +484,11 @@ export function createWater(context: Context, detail: 'high' | 'low') {
       gl.uniform4f(p.at('uRollAt'), roll?.x ?? 0, roll?.z ?? 0, roll?.size ?? 1, roll ? 1 : 0)
       if (roll) bindTexture(gl, 8, roll.texture)
       if (boat) gl.uniformMatrix3fv(p.at('uBoatTurn'), false, boat.turn)
+      if (hollow) {
+        hollow.bind(p)
+        gl.uniform3fv(p.at('uHollow'), hollow.pose.at)
+        gl.uniformMatrix3fv(p.at('uHollowTurn'), false, hollow.pose.turn)
+      }
       gl.uniform1f(p.at('uHidden'), Math.max(0.002, measuredSlope(wind) - surface.resolvedSlope))
       gl.uniform1f(p.at('uFoamLimit'), tail(foamCover(look)))
       gl.uniform1f(p.at('uHeight'), surface.waveHeight)
@@ -496,19 +530,21 @@ export function createWater(context: Context, detail: 'high' | 'low') {
       const t = Math.tan(view.halfAngle)
       gl.uniform2f(background.at('uSpan'), (t * view.width) / view.height, t)
       gl.uniform2f(background.at('uTurn'), view.yaw, view.pitch)
-      gl.uniform2f(background.at('uSize'), gl.drawingBufferWidth, gl.drawingBufferHeight)
+      gl.uniform2f(background.at('uSize'), view.width, view.height)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
       gl.depthRange(0, 1)
     },
   }
 }
 
+/** The nearest and farthest things a view can show, m. */
+export const DEPTHS = { near: 0.15, far: 20_000 }
+
 /** `closer` magnifies, like binoculars. */
 export function lookFrom(eye: [number, number, number], yaw: number, pitch: number, width: number, height: number, closer = 1): View {
   const halfAngle = Math.atan(Math.tan(Math.min(0.62, Math.max(0.42, Math.atan((Math.tan(0.42) * height) / width)))) / closer)
   const f = 1 / Math.tan(halfAngle)
-  const near = 0.15
-  const far = 20_000
+  const { near, far } = DEPTHS
   const cy = Math.cos(yaw)
   const sy = Math.sin(yaw)
   const cp = Math.cos(pitch)

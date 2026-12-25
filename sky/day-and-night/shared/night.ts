@@ -72,6 +72,18 @@ const PLAINS = [
 
 const MOON_SIZE = 0.00452
 
+/** From light to screen. */
+const DEVELOPED = /* glsl */ `
+vec3 developed(vec3 c) {
+  c *= 1.15;
+  // Half by brightness alone, so bright orange stays orange instead of turning yellow. Not the sun
+  // itself, which is bright enough to look white.
+  float most = max(max(c.r, c.g), max(c.b, 1e-5));
+  vec3 whole = c / most * ((most * (2.51 * most + 0.03)) / (most * (2.43 * most + 0.59) + 0.14));
+  c = mix((c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14), whole, 0.45 - 0.37 * smoothstep(4.0, 20.0, most));
+  return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
+}`
+
 /** Needs `vec3 sky(vec3)` before it; defines beyond() and finish(). */
 export const BODIES = /* glsl */ `
 uniform vec3 uSunAt;
@@ -147,16 +159,22 @@ vec3 beyond(vec3 d) {
 
 float reaching(vec3 off) { return 1.0; }
 
+${DEVELOPED}
+#ifdef UNDEVELOPED
+/** How much of a place is seen with eyes used to the dark. Whatever a lamp lights keeps its colour. */
+float byNight = 1.0;
+#endif
 vec3 finish(vec3 c) {
-  c = mix(c, dot(c, vec3(0.08, 0.52, 0.40)) * vec3(0.56, 0.86, 1.62), uBlind * 0.62);
-  c *= 1.15;
-  // Half by brightness alone, so bright orange stays orange instead of turning yellow. Not the sun
-  // itself, which is bright enough to look white.
-  float most = max(max(c.r, c.g), max(c.b, 1e-5));
-  vec3 whole = c / most * ((most * (2.51 * most + 0.03)) / (most * (2.43 * most + 0.59) + 0.14));
-  c = mix((c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14), whole, 0.45 - 0.37 * smoothstep(4.0, 20.0, most));
-  c = pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
-  return c + (fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584)))) - 0.5) / 255.0;
+  float blind = uBlind * 0.62;
+#ifdef UNDEVELOPED
+  blind *= byNight;
+#endif
+  c = mix(c, dot(c, vec3(0.08, 0.52, 0.40)) * vec3(0.56, 0.86, 1.62), blind);
+#ifdef UNDEVELOPED
+  return stored(c);
+#else
+  return developed(c) + (fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584)))) - 0.5) / 255.0;
+#endif
 }
 `
 

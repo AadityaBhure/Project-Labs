@@ -95,7 +95,7 @@ export function createWholeSea(context: Context, timer: ReturnType<typeof create
         })))
       }
 
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, context.frame ?? null)
       gl.viewport(0, 0, view.width, view.height)
       gl.clear(gl.DEPTH_BUFFER_BIT)
       let triangles = 0

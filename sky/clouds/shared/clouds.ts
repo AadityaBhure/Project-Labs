@@ -209,7 +209,12 @@ ${between ? between.glsl : /* glsl */ `
 #define sunny() 1.0
 #define lightened vec3(0.0)`}
 vec3 sky(vec3 d) {
+#ifdef UNDEVELOPED
+  // With all of its light kept, the grain left from drawing the clouds would show in the sea as specks.
+  vec4 c = clouded(d, max(uFade.w, 3.5));
+#else
   vec4 c = clouded(d, uFade.w);
+#endif
   // Waves mirror a wide piece of sky, so single rays blur in it.
   vec4 air = textureLod(uRays, spot(vec3(d.x, clamp(d.y, 0.0, 1.0), d.z), ${RAYS.high}.0), 2.0);
   return aired(rayed(clearSky(d) * (1.0 - c.a) + flashed(c, d), air), d);

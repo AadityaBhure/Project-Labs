@@ -11,6 +11,11 @@ Where Vogelkop27 prototypes are built and tested, for [labs.vogelkop27.com](http
   - **Clouds** (`/sky/clouds/`): flat or volumetric clouds in that sky, the visitor's choice, with sunrays, shadows on the sea, nine ready-made skies and four levels of detail.
   - **Weather** (`/sky/weather/`): ten kinds of weather, with rain, fog, rainbows and lightning, that turn into one another everywhere at once or as a front from upwind.
   - **Night sky** (`/sky/night-sky/`): the real Milky Way, 61,320 real stars and five planets in their true places, with a telescope and a finder that tells about them.
+- **Aboard** (`/aboard/`): a small boat on that sea, to walk on and live on.
+  - **Walking on deck** (`/aboard/walking-on-deck/`): a simple 14-metre yacht, seen through the eyes of someone on board, with doors, lights, a radio, a kettle and a helm that work. Blender builds it from `blender/boat.py`.
+  - **The boat** (`/aboard/the-boat/`): the same yacht in full detail, with real wood grain, light that was worked out beforehand and varnish that mirrors the sea. Built by `blender/boat.py` in its own folder.
+- **Visuals** (`/visuals/`): light, lenses and colour, to make the same scenes look more real.
+  - **Light and lens** (`/visuals/light-and-lens/`): the boat at sea under real clouds with a finishing stage: film-like colour, exposure, glare, shade in corners, light off the water and sharper edges, each with its own switch, before and after side by side.
 
 ## Run it
 

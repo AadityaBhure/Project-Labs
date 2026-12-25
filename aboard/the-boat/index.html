@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>The boat, Vogelkop27 Labs</title>
+    <meta name="description" content="How real can a wooden yacht look on an ordinary computer? A detailed 14-metre yacht on the open sea, to walk through." />
+    <meta name="theme-color" content="#101c21" />
+    <link rel="canonical" href="https://labs.vogelkop27.com/aboard/the-boat/" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      if (localStorage.getItem('theme') === 'light') document.documentElement.dataset.theme = 'light'
+    </script>
+    <link rel="stylesheet" href="/src/labs.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="bar">
+        <nav class="path" aria-label="Where you are"><a href="/">Labs</a><a href="/aboard/">Aboard</a></nav>
+        <button class="theme" type="button" hidden>Light theme</button>
+      </div>
+      <div class="opening">
+        <div>
+          <h1>The boat</h1>
+          <p>How real can a wooden yacht look on an ordinary computer? The same 14-metre yacht as in Walking on deck, now with every plank, dial and cushion in its place.</p>
+          <p class="answer">So far: close to a photograph in many places, for about 2 milliseconds a frame more than the simple boat. In low sun or lamplight the varnish, brass and cloth look right; flat paint in full sun gives the drawing away.</p>
+          <p><a class="button" href="./on-board/">Step aboard</a></p>
+        </div>
+        <a href="./on-board/" tabindex="-1" aria-hidden="true"><img src="./pictures/boat.jpg" width="1280" height="720" alt="" /></a>
+      </div>
+    </header>
+    <main class="body">
+      <nav class="contents" aria-label="On this page">
+        <a href="#tests">The test</a>
+        <a href="#answer">How it works</a>
+        <a href="#moves">How she moves</a>
+        <a href="#pictures">In pictures</a>
+        <a href="#cost">What it costs</a>
+        <a href="#truth">How true it is</a>
+        <a href="#limits">Not yet</a>
+        <a href="#sources">Sources</a>
+      </nav>
+      <div>
+        <section id="tests">
+          <h2>The test</h2>
+        <div class="tests">
+          <a href="./on-board/">
+            <img src="./pictures/wheelhouse.jpg" width="1280" height="720" loading="lazy" alt="" />
+            <strong>On board</strong>
+            <span>How real can a wooden yacht look on an ordinary computer?</span>
+          </a>
+        </div>
+        <p>You walk and use things as in <a href="/aboard/walking-on-deck/">Walking on deck</a>. It is made for a computer with a keyboard and a mouse.</p>
+        </section>
+        <section id="answer">
+          <h2>How it works</h2>
+          <figure>
+            <div class="flow" data-flow="light"></div>
+            <figcaption>Sunlight in the wheelhouse, seen from behind. Drag the sun. Each ray goes from wall to wall and gets weaker, which is why a room is never quite dark. The dyed line is one of them.</figcaption>
+          </figure>
+          <p>What makes a room look real is mostly light that has already touched something else. Following it takes minutes, so it is done once, in Blender, and stored. The page only has to colour it.</p>
+        <dl class="terms">
+          <dt>The shape</dt><dd>Scripts build her in Blender, piece by piece: 223,000 triangles in some 3,500 pieces, from the windlass to the lemons on the table.</dd>
+          <dt>Daylight</dt><dd>For every place on board, Blender measured how much light an even sky sends there, from which side, and with what colour it arrives after its bounces. The page tints that with the sky of the moment, so one measurement serves every hour of the day.</dd>
+          <dt>Sun</dt><dd>The sun moves, so its light and shadows are found anew in each frame.</dd>
+          <dt>Lamps</dt><dd>The lamps in the cabins and on deck were measured in the same way, each group by itself, so a switch simply adds or leaves out its light.</dd>
+          <dt>Varnish and metal</dt><dd>Varnish is drawn as two surfaces: wood grain below, clear gloss on top. What it mirrors is a small picture of the surroundings, renewed one side at a time.</dd>
+          <dt>Wood and cloth</dt><dd>The grain comes from photographs of real veneer and linen, cut and laid as planks. Dials, books, the sea chart and the prints are our own drawings.</dd>
+          <dt>Eyes</dt><dd>Your eyes open up below deck and close again outside, and need a moment for it.</dd>
+        </dl>
+        </section>
+        <section id="moves">
+          <h2>How she moves</h2>
+          <p>Nothing about her movement is played back. Every push on her is worked out 120 times a second: water, two propellers, a rudder and the wind. Both boats in Aboard move this way.</p>
+        <dl class="terms">
+          <dt>Afloat</dt><dd>The hull is cut into 72 upright strips, each lifted by the water it pushes aside. Heaving, pitching, rolling and surfing follow from that.</dd>
+          <dt>Engines</dt><dd>Two diesels, each with its own lever, gearbox and propeller. A gear change takes a moment, because the engine has to slow down first. Out of gear she coasts a long way.</dd>
+          <dt>Rudder</dt><dd>One rudder between the propellers. It needs water flowing past, so it does little when she hardly moves, and less when she goes astern.</dd>
+          <dt>Turning on the spot</dt><dd>One engine ahead and one astern swing her round where she lies.</dd>
+          <dt>Wind</dt><dd>It comes in gusts and catches her high sides. Left alone she turns side on to it and drifts.</dd>
+          <dt>Autopilot</dt><dd>It works the wheel to hold a heading, so you can leave the helm and walk about.</dd>
+        </dl>
+        <p>At the wheel, W and S move both levers and A and D steer. Hold Shift with A or D to turn with the engines. H switches the autopilot on and off.</p>
+        <div class="wide">
+          <table>
+            <thead>
+              <tr><th scope="col">Trials in flat water</th><th scope="col">Ours</th><th scope="col">The real yacht</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">Full speed</th><td>9.8 knots</td><td>10 knots</td></tr>
+              <tr><th scope="row">Levers at 30 to 60%</th><td>6 to 8 knots</td><td>cruises at 6 to 8</td></tr>
+              <tr><th scope="row">Full speed to a stop, engines astern</th><td>10 seconds, 1.7 lengths</td><td>not known</td></tr>
+              <tr><th scope="row">Width of a half turn, wheel hard over</th><td>3.1 to 3.3 lengths</td><td>not known</td></tr>
+              <tr><th scope="row">Full turn on the spot</th><td>about 50 seconds</td><td>not known</td></tr>
+              <tr><th scope="row">Drift in the wind</th><td>about 3% of its speed</td><td>not known</td></tr>
+              <tr><th scope="row">One roll, over and back</th><td>3.7 seconds</td><td>not known</td></tr>
+            </tbody>
+          </table>
+        </div>
+        </section>
+        <section id="pictures">
+          <h2>In pictures</h2>
+        <div class="pair">
+          <figure>
+            <img src="./pictures/saloon.jpg" width="1280" height="720" loading="lazy" alt="The varnished wheelhouse looking aft, low sun on the panels, a sofa, a table with lemons and a radio." />
+            <figcaption>Late sun in the wheelhouse.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/forward.jpg" width="1280" height="720" loading="lazy" alt="White painted planks and frames, blue seats along both sides, portholes and a shelf with books, in lamplight." />
+            <figcaption>The forward cabin, by lamplight.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/galley.jpg" width="1280" height="720" loading="lazy" alt="A small galley with a kettle on the stove, a steel sink, a barometer and steps up to the wheelhouse." />
+            <figcaption>The galley, beside the steps.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/bow.jpg" width="1280" height="720" loading="lazy" alt="The foredeck from above: weathered teak planks, a windlass with its chain, a seat and a coil of rope." />
+            <figcaption>The foredeck, with weathered teak.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/helm.jpg" width="1280" height="720" loading="lazy" alt="The wheel, compass, dials and two engine levers on a varnished panel, with the foredeck beyond the windows." />
+            <figcaption>The helm.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/aft.jpg" width="1280" height="720" loading="lazy" alt="A double bed with a checked blanket between varnished cupboards, with curtained portholes and two wall lamps." />
+            <figcaption>The aft cabin, by lamplight.</figcaption>
+          </figure>
+        </div>
+        </section>
+        <section id="cost">
+          <h2>What it costs</h2>
+        <p>Milliseconds per frame at 1920 by 1080 on the small graphics chip built into an AMD desktop processor, which stands in for a basic laptop. Drawing only: sea, sky and boat together. Measured on 24 December 2026.</p>
+        <div class="wide">
+          <table>
+            <thead>
+              <tr><th scope="col">Where you stand</th><th scope="col">With the boat</th><th scope="col">Boat hidden</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">On the cabin roof</th><td>20.7</td><td>15.0</td></tr>
+              <tr><th scope="row">In the wheelhouse</th><td>21.0</td><td>15.8</td></tr>
+              <tr><th scope="row">The simple boat, on the cabin roof</th><td>18.6</td><td>15.7</td></tr>
+              <tr><th scope="row">The simple boat, in the wheelhouse</th><td>19.6</td><td>15.8</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Under way at that size, the chip started at 39 frames a second. The page then switched to a simpler sea by itself and held 48. A device that still cannot keep up gets fewer pixels. The boat keeps all her detail.</p>
+        <ul>
+          <li>Working out how she moves takes the processor about 0.2 milliseconds a frame.</li>
+          <li>She is 4.6 MB to load: 1.4 for the shape, 1.4 for the stored light and 1.8 for wood, cloth and prints.</li>
+          <li>Blender also worked out what can be seen from every place on board. The page leaves out the rest, which saves about a third of the boat’s own time together with drawing the nearest things first.</li>
+        </ul>
+        </section>
+        <section id="truth">
+          <h2>How true it is</h2>
+        <ul>
+          <li>She is 14.0 metres long and 3.4 wide, as the real yacht. The hull, floors and stairs are the same as those of the simple boat, so walking feels the same.</li>
+          <li>Rooms and things follow photographs of the real yacht. Sizes that no photograph shows were chosen to be usual for such a boat.</li>
+          <li>Drag and lift on the hull use numbers measured on a fishing vessel of much the same shape. The engines’ power, the gearboxes and the depth of the keel are those of the real yacht.</li>
+          <li>Her weight, 24 tonnes, follows from the shape we drew. The size of the propellers, the resistance at speed and how fast rolling dies out were chosen to give believable results, because no figures for them were found.</li>
+          <li>On the calm morning she rolls up to 4° either way, on the open ocean up to 26°, and in a gale up to 40° with the sea on her side.</li>
+          <li>Light was measured on dull surfaces in the mean colour of each material. Sunlight that bounces around a room is only estimated from the daylight there.</li>
+        </ul>
+        </section>
+        <section id="limits">
+          <h2>What it cannot do yet</h2>
+        <ul>
+          <li>Loose things on board do not slide or roll as she moves.</li>
+          <li>She cannot anchor or tie up, and she cannot run aground or sink.</li>
+          <li>The propellers do not churn the water behind her.</li>
+          <li>When a door slides or a lamp is hidden, the stored light does not change.</li>
+          <li>Rain and waves never wet the deck.</li>
+          <li>Varnish mirrors its surroundings only roughly, and never shows the viewer.</li>
+          <li>The engine room, the toilet and the single cabin are left out.</li>
+          <li>It has not been tried on a real laptop.</li>
+        </ul>
+        </section>
+        <section id="sources">
+          <h2>Sources</h2>
+        <ul>
+          <li><a href="https://woodenships.co.uk/motor-yacht/46-sylvia-yacht-yard-twin-screw-motor-yacht/">Gentian, Sylvia Yacht Yard, 1948</a> The yacht whose size, layout and finish this boat follows.</li>
+          <li><a href="https://polyhaven.com/a/sapele_veneer_02">Sapele Veneer 02</a> and <a href="https://polyhaven.com/a/grey_lati_veneer">Grey Lati Veneer</a> by Jenelle van Heerden, and <a href="https://polyhaven.com/a/rough_linen">Rough Linen</a> by Rico Cilliers and colormass, all from Poly Haven. The wood and cloth, free of copyright.</li>
+          <li><a href="https://www.unrealengine.com/en-US/blog/physically-based-shading-on-mobile">Physically Based Shading on Mobile</a>, Brian Karis, 2014. How much a rough surface mirrors.</li>
+          <li><a href="https://hdl.handle.net/2115/42969">Unified Mathematical Model for Ocean and Harbour Manoeuvring</a>, Yoshimura, Nakao and Ishibashi, 2009. How the hull resists being pushed sideways and turned, from full speed to standing still.</li>
+          <li><a href="/fluid-dynamics/sea/">Sea</a> and <a href="/sky/day-and-night/">Day and night</a> The water and the light, with their own sources.</li>
+        </ul>
+        </section>
+      </div>
+    </main>
+    <footer>
+      <p>© 2026 Aaditya Bhure</p>
+      <a href="https://github.com/AadityaBhure/Project-Labs">Source on GitHub</a>
+    </footer>
+    <script type="module" src="/src/contents.ts"></script>
+    <script type="module" src="/src/aboard-flow.ts"></script>
+    <script type="module" src="/src/theme.ts"></script>
+  </body>
+</html>

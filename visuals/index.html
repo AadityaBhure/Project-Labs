@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Visuals, Vogelkop27 Labs</title>
+    <meta name="description" content="Prototypes of light, lenses and colour, by Vogelkop27 Labs." />
+    <meta name="theme-color" content="#101c21" />
+    <link rel="canonical" href="https://labs.vogelkop27.com/visuals/" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      if (localStorage.getItem('theme') === 'light') document.documentElement.dataset.theme = 'light'
+    </script>
+    <link rel="stylesheet" href="/src/labs.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="bar">
+        <nav class="path" aria-label="Where you are"><a href="/">Labs</a></nav>
+        <button class="theme" type="button" hidden>Light theme</button>
+      </div>
+      <div class="top__row">
+        <h1>Visuals</h1>
+        <p>Light, lenses and colour: what turns a drawing into something like a photograph.</p>
+      </div>
+    </header>
+    <main>
+      <div class="flow" data-flow="lens"></div>
+      <p class="flow-note">Light from a lamp, bent twice by a glass lens. Drag the lamp and see where its light gathers. The dyed line is one of the rays.</p>
+      <div class="projects">
+        <a class="project" href="/visuals/light-and-lens/">
+          <img src="/visuals/light-and-lens/pictures/boat.jpg" width="1280" height="720" alt="A white wooden motor yacht on a green swell, with the low sun glittering on the water beside it." />
+          <span>
+            <h2 class="name">Light and lens</h2>
+            <span>How much closer to a photograph can the finish bring a scene?</span>
+            <span class="project__state">Started in December 2026. One test to try.</span>
+          </span>
+        </a>
+      </div>
+    </main>
+    <footer>
+      <p>© 2026 Aaditya Bhure</p>
+      <a href="https://github.com/AadityaBhure/Project-Labs">Source on GitHub</a>
+    </footer>
+    <script type="module" src="/src/visuals-flow.ts"></script>
+    <script type="module" src="/src/theme.ts"></script>
+  </body>
+</html>

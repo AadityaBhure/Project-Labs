@@ -1,0 +1,116 @@
+/* What is on screen while walking: as little as possible. */
+
+.locked canvas {
+  cursor: none;
+}
+
+.dot {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 85%);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 35%);
+  pointer-events: none;
+}
+
+.dot[hidden],
+.aim[hidden],
+.helm[hidden],
+.board[hidden] {
+  display: none;
+}
+
+.aim,
+.helm {
+  position: fixed;
+  left: 50%;
+  margin: 0;
+  padding: 0.45rem 0.9rem;
+  border-radius: 3px;
+  background: rgb(16 28 33 / 82%);
+  text-align: center;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.aim {
+  top: calc(50% + 2.2rem);
+  font-weight: 650;
+}
+
+/* Something to read, not to press. */
+.aim.only {
+  font-weight: 400;
+}
+
+.helm {
+  bottom: max(0.75rem, env(safe-area-inset-bottom));
+  font-variant-numeric: tabular-nums;
+}
+
+.board {
+  position: fixed;
+  bottom: 16%;
+  left: 50%;
+  min-height: 3.25rem;
+  padding: 0 1.6rem;
+  border: 0;
+  border-radius: 3px;
+  background: #e8638c;
+  color: #16262c;
+  font: inherit;
+  font-size: 1.25rem;
+  font-weight: 700;
+  transform: translateX(-50%);
+  cursor: pointer;
+}
+
+.board:hover:not(:disabled) {
+  background: #f08cac;
+}
+
+.board:disabled {
+  background: rgb(16 28 33 / 82%);
+  color: #eef3f2;
+  cursor: default;
+}
+
+.board:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.keys {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.25rem 0.9rem;
+  margin: 0.9rem 0 0;
+  font-size: 0.9375rem;
+}
+
+.keys dt {
+  font-weight: 650;
+}
+
+.keys dd {
+  margin: 0;
+  color: #c3d0d2;
+}
+
+/* While walking, the signs and controls step back. */
+.locked header,
+.locked .panel,
+.locked .others {
+  opacity: 0;
+  pointer-events: none;
+}
+
+header,
+.panel,
+.others {
+  transition: opacity 0.25s;
+}

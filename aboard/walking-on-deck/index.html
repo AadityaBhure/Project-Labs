@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Walking on deck, Vogelkop27 Labs</title>
+    <meta name="description" content="Does it feel right to walk around a moving boat and use what is on it? A simple 14-metre yacht on the open sea, to try." />
+    <meta name="theme-color" content="#101c21" />
+    <link rel="canonical" href="https://labs.vogelkop27.com/aboard/walking-on-deck/" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      if (localStorage.getItem('theme') === 'light') document.documentElement.dataset.theme = 'light'
+    </script>
+    <link rel="stylesheet" href="/src/labs.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="bar">
+        <nav class="path" aria-label="Where you are"><a href="/">Labs</a><a href="/aboard/">Aboard</a></nav>
+        <button class="theme" type="button" hidden>Light theme</button>
+      </div>
+      <div class="opening">
+        <div>
+          <h1>Walking on deck</h1>
+          <p>Does it feel right to walk around a moving boat and use what is on it? A simple 14-metre yacht on the open sea, seen through the eyes of someone on board.</p>
+          <p class="answer">So far: it works. You can walk every deck and cabin, use what you find there, and the sea stays out of the hull. Whether it feels right is still being tried.</p>
+          <p><a class="button" href="./simple-boat/">Step aboard</a></p>
+        </div>
+        <a href="./simple-boat/" tabindex="-1" aria-hidden="true"><img src="./pictures/boat.jpg" width="1280" height="720" alt="" /></a>
+      </div>
+    </header>
+    <main class="body">
+      <nav class="contents" aria-label="On this page">
+        <a href="#tests">The test</a>
+        <a href="#answer">How it works</a>
+        <a href="#things">What you can use</a>
+        <a href="#pictures">In pictures</a>
+        <a href="#cost">What it costs</a>
+        <a href="#truth">How true it is</a>
+        <a href="#limits">Not yet</a>
+        <a href="#sources">Sources</a>
+      </nav>
+      <div>
+        <section id="tests">
+          <h2>The test</h2>
+        <div class="tests">
+          <a href="./simple-boat/">
+            <img src="./pictures/wheelhouse.jpg" width="1280" height="720" loading="lazy" alt="" />
+            <strong>Simple boat</strong>
+            <span>Does it feel right to walk around a moving boat and use what is on it?</span>
+          </a>
+        </div>
+        <p>It is made for a computer with a keyboard and a mouse. On a phone you can look around and use what is in reach.</p>
+        </section>
+        <section id="answer">
+          <h2>How it works</h2>
+          <figure>
+            <div class="flow" data-flow="boat"></div>
+            <figcaption>A boat on a swell, and the path of someone’s eyes. Drag them along the deck: she turns about her middle, so the bow goes up and down most.</figcaption>
+          </figure>
+          <p>The boat floats on the finished sea from Fluid Dynamics, under the finished sky from Sky. Waves, wind, two engines and a rudder push her about, as told in <a href="/aboard/the-boat/#moves">The boat</a>. You walk in the boat’s own space, so nothing slips when she pitches and rolls.</p>
+        <dl class="terms">
+          <dt>The boat</dt><dd>A script builds her in Blender, at true size: 14 metres long and 3.4 wide. The layout follows a real yacht of 1948. For now her shapes and colours are plain.</dd>
+          <dt>Level eyes</dt><dd>The horizon stays level and the boat moves around you, much as eyes and balance do it for you at sea. Your head still rises, falls and sways with the place where you stand.</dd>
+          <dt>Walls and stairs</dt><dd>Some 300 plain boxes stand in for floors, walls, rails and furniture. Steps up to 36 centimetres are taken by walking, and you duck by yourself under low ceilings.</dd>
+          <dt>Water</dt><dd>The cabin floors lie below the sea outside. Inside the shape of the hull no water is drawn, whatever the waves do.</dd>
+          <dt>Daylight</dt><dd>In every frame the boat is also seen from the sun, and what the sun cannot see lies in shadow. So sunlight comes in through windows and open doors, and moves over the walls as she rolls.</dd>
+          <dt>Lamps</dt><dd>How much light each lamp throws on each place was worked out beforehand, with soft shadows. That costs nothing while you walk.</dd>
+          <dt>Using things</dt><dd>Whatever you look at from close by lights up, and a few words say what will happen. Walls hide what is behind them.</dd>
+        </dl>
+        </section>
+        <section id="things">
+          <h2>What you can use</h2>
+        <dl class="terms">
+          <dt>On deck</dt><dd>Two sliding doors with a roof that lifts above them, the hatch, seats at the bow and stern, the telescope, a second wheel outside, and a ladder to the platform at the water.</dd>
+          <dt>Wheelhouse</dt><dd>Wheel, engine lever, starter, horn, compass, dials, clock, and switches for the cabin lights, deck lights and side lights. A radio with a volume knob, and a sofa.</dd>
+          <dt>Cabins</dt><dd>Kettle, mug, cupboards, sofa, bed and drawer. Boil the kettle and you can make tea, carry it with you and put it down elsewhere.</dd>
+          <dt>Steering</dt><dd>Start the engines and take the wheel. W and S move the engine lever, A and D steer, and Shift with A or D turns her on the spot. Press H and the autopilot holds the heading, so you can walk about while she sails.</dd>
+          <dt>Outside</dt><dd>Six times of day and five seas, from a calm morning to a gale.</dd>
+        </dl>
+        </section>
+        <section id="pictures">
+          <h2>In pictures</h2>
+        <div class="pair">
+          <figure>
+            <img src="./pictures/deck.jpg" width="1280" height="720" loading="lazy" alt="View forward over the wheelhouse roof and mast to a low sun over the sea." />
+            <figcaption>Where you start, on the roof of the aft cabin.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/bow.jpg" width="1280" height="720" loading="lazy" alt="Planked foredeck with a bench, narrowing to the bow, and sunlight on the water." />
+            <figcaption>The foredeck, under way.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/saloon.jpg" width="1280" height="720" loading="lazy" alt="A wooden room with a sofa, table, radio and clock in warm lamplight, dark sea outside." />
+            <figcaption>The wheelhouse after dusk, with the cabin lights on.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/cabin.jpg" width="1280" height="720" loading="lazy" alt="The forward cabin with a sofa along both sides, a counter with a mug, and round portholes." />
+            <figcaption>The forward cabin. The floor here is 65 centimetres below the sea.</figcaption>
+          </figure>
+        </div>
+        </section>
+        <section id="cost">
+          <h2>What it costs</h2>
+        <p>Milliseconds per frame at 1920 by 1080 on the small graphics chip built into an AMD desktop processor, which stands in for a basic laptop. Drawing only: sea, sky and boat together. Measured on 24 December 2026, while another program was also running.</p>
+        <div class="wide">
+          <table>
+            <thead>
+              <tr><th scope="col">Where you stand</th><th scope="col">With the boat</th><th scope="col">Boat hidden</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">On the cabin roof</th><td>17.6</td><td>14.9</td></tr>
+              <tr><th scope="row">In the wheelhouse</th><td>18.8</td><td>15.4</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>The boat is about a sixth of it; the sea is most of the rest. Her shadows take 0.2 milliseconds. She has 30,000 triangles in a file of 664 kB. Walking about at that size, the chip kept 46 frames a second. A device that cannot keep up gets a simpler sea first, then fewer pixels.</p>
+        </section>
+        <section id="truth">
+          <h2>How true it is</h2>
+        <div class="wide">
+          <table>
+            <thead>
+              <tr><th scope="col">What was compared</th><th scope="col">Ours</th><th scope="col">The real yacht</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">Length</th><td>14.0 metres</td><td>14.0 metres</td></tr>
+              <tr><th scope="row">Width</th><td>3.4 metres</td><td>3.35 metres</td></tr>
+              <tr><th scope="row">Depth in the water</th><td>1.37 metres</td><td>1.37 metres</td></tr>
+              <tr><th scope="row">Speed at full throttle</th><td>9.8 knots</td><td>10 knots at most</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <ul>
+          <li>On the calm morning she rolls up to 4° either way, on the open ocean up to 26°, and in a gale up to 40° with the sea on her side.</li>
+          <li>Places inside follow photographs of the real yacht, not plans, so rooms are right in order but not to the centimetre.</li>
+          <li>A computer walked about at random for 40 minutes of time on board. It never left the boat and never fell through a floor.</li>
+        </ul>
+        </section>
+        <section id="limits">
+          <h2>What it cannot do yet</h2>
+        <ul>
+          <li>You cannot fall in, swim or fish.</li>
+          <li>No clouds or weather over this boat yet, though both exist in Sky.</li>
+          <li>She throws no spray at the bow, and rain and waves never wet the deck.</li>
+          <li>Lamps do not shine on the sea.</li>
+          <li>The engine room, the toilet, the single cabin and the boarding steps are left out.</li>
+          <li>The radio knows one tune. What music it should play is still open.</li>
+          <li>It has not been tried on a real laptop.</li>
+        </ul>
+        </section>
+        <section id="sources">
+          <h2>Sources</h2>
+        <ul>
+          <li><a href="https://woodenships.co.uk/motor-yacht/46-sylvia-yacht-yard-twin-screw-motor-yacht/">Gentian, Sylvia Yacht Yard, 1948</a> The yacht whose size and layout this boat follows.</li>
+          <li><a href="/fluid-dynamics/sea/">Sea</a> and <a href="/sky/day-and-night/">Day and night</a> The water, the way she floats, her wake and the light, with their own sources.</li>
+        </ul>
+        </section>
+      </div>
+    </main>
+    <footer>
+      <p>© 2026 Aaditya Bhure</p>
+      <a href="https://github.com/AadityaBhure/Project-Labs">Source on GitHub</a>
+    </footer>
+    <script type="module" src="/src/contents.ts"></script>
+    <script type="module" src="/src/aboard-flow.ts"></script>
+    <script type="module" src="/src/theme.ts"></script>
+  </body>
+</html>

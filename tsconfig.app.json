@@ -17,5 +17,5 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true
   },
-  "include": ["src", "fluid-dynamics", "sky"]
+  "include": ["src", "fluid-dynamics", "sky", "aboard", "visuals"]
 }

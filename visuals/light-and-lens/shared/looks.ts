@@ -1,0 +1,105 @@
+/* The boat at sea under real clouds, with the finishing stage around it. */
+
+import type { Context, Program } from '../../../fluid-dynamics/sea/shared/gl.ts'
+import type { Light } from '../../../fluid-dynamics/sea/shared/light.ts'
+import { phone } from '../../../fluid-dynamics/sea/shared/viewer.ts'
+import type { Extra } from '../../../aboard/the-boat/shared/ship.ts'
+import type { Looks } from '../../../aboard/walking-on-deck/shared/show.ts'
+import { createCloudySky } from '../../../sky/clouds/shared/clouds.ts'
+import { DETAILS, SKIES } from '../../../sky/clouds/shared/kinds.ts'
+import type { Compare, Effect } from './studio.ts'
+import { createStudio, EFFECTS, undeveloped } from './studio.ts'
+import { DANCING, SOFT_MIRROR } from './water-light.ts'
+
+/** Pixels drawn along one of the page's, from full quality down to the least. */
+const SHARES = [1, 0.8, 0.67, 0.5]
+const COMPARES: [Compare, string][] = [['after', 'Finished'], ['half', 'Before, left, and finished'], ['before', 'Before']]
+
+/** The boat has names of its own for some things that the clouds also name. */
+const RENAMED: Record<string, string> = { uShade: 'uCloudShade', uEyes: 'uCloudEyes' }
+function renamed(light: Light): Light {
+  const names = Object.keys(RENAMED)
+  return {
+    glsl: light.glsl.replace(new RegExp(`\\b(${names.join('|')})\\b`, 'g'), (name) => RENAMED[name]),
+    bind: (p) => light.bind({ ...p, at: (name) => p.at(RENAMED[name] ?? name) }),
+  }
+}
+
+export function createLooks(context: Context): Looks & { extra: Extra } {
+  const { gl } = context
+  let sky = 1
+  let level = phone ? 0 : 1
+  const clouds = createCloudySky(context, { clouds: { ...SKIES[sky].clouds }, way: 'volumetric', detail: DETAILS[level] })
+  const light = undeveloped(renamed(clouds.sky.light))
+  const starlight = clouds.sky.starlight && undeveloped(renamed(clouds.sky.starlight))
+  const on = Object.fromEntries(Object.keys(EFFECTS).map((k) => [k, true])) as Record<Effect, boolean>
+  const studio = createStudio(context, light, on)
+  let small = phone ? 2 : 0
+  studio.share = SHARES[small]
+
+  /** What the shaders of the boat and of the water around it are told. */
+  const told = { t: 0, lift: 0 }
+  const extra: Extra = {
+    glsl: DANCING,
+    mirrored: SOFT_MIRROR,
+    bind(p: Program) {
+      const side = studio.split
+      gl.uniform4f(p.at('uDance'), told.t % 600, told.lift, on.dancing ? 1 : 0, side)
+      gl.uniform1f(p.at('uSoft'), on.mirror ? side : 1e6)
+    },
+  }
+
+  // The same sky, through a light that keeps everything.
+  const whole = Object.create(clouds.sky, { light: { value: light }, starlight: { value: starlight } }) as typeof clouds.sky
+  let compared: HTMLSelectElement | null = null
+  let [struggled, easy] = [false, 0]
+  function compare(to: Compare) {
+    studio.compare = to
+    if (compared) compared.selectedIndex = COMPARES.findIndex(([c]) => c === to)
+  }
+
+  return {
+    sky: whole,
+    extra,
+    open: (w, h) => studio.open(w, h),
+    prepare({ view, dt, t, state, ship, measure }) {
+      Object.assign(told, { t, lift: ship.pose.at[1] })
+      const pace = 8
+      measure('clouds', () => clouds.step(dt, Math.max(dt, 1e-3), [Math.cos(state.windAngle) * pace, Math.sin(state.windAngle) * pace], view))
+    },
+    finish({ view, dt, ship }) {
+      studio.finish(view, ship.hollow, dt)
+    },
+    controls({ choice, tick }) {
+      choice('Clouds', SKIES.map((s) => s.name), sky, (i) => {
+        sky = i
+        clouds.change({ ...SKIES[i].clouds }, true)
+        studio.refresh()
+      })
+      compared = choice('Show', COMPARES.map(([, name]) => name), 0, (i) => compare(COMPARES[i][0]))
+      for (const [effect, name] of Object.entries(EFFECTS) as [Effect, string][]) tick(name, on[effect], (to) => (on[effect] = to))
+    },
+    key(code) {
+      if (code !== 'KeyV') return false
+      const at = COMPARES.findIndex(([c]) => c === studio.compare)
+      compare(COMPARES[(at + 1) % COMPARES.length][0])
+      return true
+    },
+    keys: [['V', 'before, after, or both']],
+    lighten() {
+      struggled = true
+      if (level > 0) clouds.redraw('volumetric', DETAILS[--level])
+      else if (small < SHARES.length - 1) studio.share = SHARES[++small]
+      else return false
+      return true
+    },
+    easy() {
+      // Clouds in finer detail, where there is time for it.
+      if (struggled || phone || level >= 2 || ++easy < 4) return
+      easy = 0
+      clouds.redraw('volumetric', DETAILS[++level])
+    },
+    details: () => [`Drawn at ${studio.size.join(' x ')}, clouds in ${DETAILS[level].name.toLowerCase()} detail`],
+    ...(import.meta.env.DEV ? { studio, clouds, set: (name: Effect, to: boolean) => (on[name] = to), compare, share: (to: number) => (studio.share = to) } : {}),
+  }
+}

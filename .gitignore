@@ -32,3 +32,10 @@ coverage/
 .DS_Store
 Thumbs.db
 .claude/
+
+# Python cache from the Blender scripts
+__pycache__/
+
+# Made by the Blender scripts; holds paths from this computer
+*.blend
+*.blend1

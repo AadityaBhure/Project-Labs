@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Light and lens, Vogelkop27 Labs</title>
+    <meta name="description" content="How much closer to a photograph can the finish bring a scene? A yacht at sea, before and after, with every step to switch on and off." />
+    <meta name="theme-color" content="#101c21" />
+    <link rel="canonical" href="https://labs.vogelkop27.com/visuals/light-and-lens/" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      if (localStorage.getItem('theme') === 'light') document.documentElement.dataset.theme = 'light'
+    </script>
+    <link rel="stylesheet" href="/src/labs.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="bar">
+        <nav class="path" aria-label="Where you are"><a href="/">Labs</a><a href="/visuals/">Visuals</a></nav>
+        <button class="theme" type="button" hidden>Light theme</button>
+      </div>
+      <div class="opening">
+        <div>
+          <h1>Light and lens</h1>
+          <p>How much closer to a photograph can the finish bring a scene? The boat and the sea stay the same. What changes is how their light behaves, and how it is turned into a picture.</p>
+          <p class="answer">So far: a clear step up in every light, most of all in low sun and below deck. It adds 2 milliseconds a frame on a gaming card, clouds included. A basic graphics chip keeps 45 frames a second by drawing a quarter of the pixels.</p>
+          <p><a class="button" href="./before-and-after/">See before and after</a></p>
+        </div>
+        <a href="./before-and-after/" tabindex="-1" aria-hidden="true"><img src="./pictures/boat.jpg" width="1280" height="720" alt="" /></a>
+      </div>
+    </header>
+    <main class="body">
+      <nav class="contents" aria-label="On this page">
+        <a href="#tests">The test</a>
+        <a href="#answer">How it works</a>
+        <a href="#pictures">In pictures</a>
+        <a href="#cost">What it costs</a>
+        <a href="#truth">How true it is</a>
+        <a href="#limits">Not yet</a>
+        <a href="#sources">Sources</a>
+      </nav>
+      <div>
+        <section id="tests">
+          <h2>The test</h2>
+        <div class="tests">
+          <a href="./before-and-after/">
+            <img src="./pictures/helm.jpg" width="1280" height="720" loading="lazy" alt="" />
+            <strong>Before and after</strong>
+            <span>How much better can the same scene look, and what does each step add?</span>
+          </a>
+        </div>
+        <p>You walk around as in <a href="/aboard/the-boat/">The boat</a>. V goes from the finished picture to both side by side, and then to how it was before. Each of the eight steps has its own switch in the panel.</p>
+        </section>
+        <section id="answer">
+          <h2>How it works</h2>
+          <figure>
+            <div class="flow" data-flow="curve"></div>
+            <figcaption>From light, along the bottom, to a screen, up the side. Each thin line is about 40% more light than the one before it. The thin curve is a plain screen: it reaches white early and has nothing left for the sun. The dyed one is ours. Drag the point along it.</figcaption>
+          </figure>
+          <p>The sun on the water is thousands of times brighter than a cupboard below deck, and a screen can show only a small part of that. So the scene is first drawn with all of its light kept. Only then is it turned into a picture, as a camera or an eye would do it.</p>
+        <dl class="terms">
+          <dt>Colour and exposure</dt><dd>A curve like that of film brings all the light onto the screen. Bright things fade to white slowly and keep their colour for longer. Exposure follows how bright the view is, about as slowly as eyes do.</dd>
+          <dt>Glare around lights</dt><dd>Every lens and every eye spreads a little of a bright light. Here it is 5% of the picture, blurred, so nothing glows by itself.</dd>
+          <dt>Shade in corners</dt><dd>Where two things meet, less light gets in. It is worked out from how far away everything in view is.</dd>
+          <dt>Sun in the cabin air</dt><dd>Sunlight through the windows shows faintly in the air inside, and follows the shadows of the frames.</dd>
+          <dt>Light off the water</dt><dd>Waves throw sunlight up onto the hull, and through the windows onto the ceiling, in slowly moving lines.</dd>
+          <dt>Soft mirror in the water</dt><dd>The boat’s reflection is as blurred as the water is rough, instead of cut out with scissors.</dd>
+          <dt>Smooth edges, sharp detail</dt><dd>Steps along edges are smoothed in the direction the edge runs, and everything else is made a little crisper. When fewer pixels are drawn, this step also enlarges the picture.</dd>
+          <dt>Lens</dt><dd>The corners are slightly darker, with a trace of grain.</dd>
+        </dl>
+        </section>
+        <section id="pictures">
+          <h2>In pictures</h2>
+          <p>Before on the left of the white line, finished on the right.</p>
+        <div class="pair">
+          <figure>
+            <img src="./pictures/sunrise.jpg" width="1280" height="720" loading="lazy" alt="A yacht at sunrise, split by a white line. On the right the hull, the wood and their reflection are warmer and clearer." />
+            <figcaption>Sunrise.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/wheelhouse.jpg" width="1280" height="720" loading="lazy" alt="The wheelhouse in low sun, split by a white line. On the right the ceiling and panels catch light that comes off the water." />
+            <figcaption>The wheelhouse in late sun, with light off the water on the ceiling.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/mirror.jpg" width="1280" height="720" loading="lazy" alt="A yacht on rough water at sunset, split by a white line. On the left its reflection has hard, torn edges; on the right it is soft." />
+            <figcaption>The reflection in rough water.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/blue.jpg" width="1280" height="720" loading="lazy" alt="A yacht after sunset with its lamps on, split by a white line. On the right the lamplight in the windows glows warmer." />
+            <figcaption>Blue hour, with the lamps on.</figcaption>
+          </figure>
+        </div>
+        </section>
+        <section id="cost">
+          <h2>What it costs</h2>
+        <p>Milliseconds of graphics time per frame on a page of 1920 by 1080, for everything: sea, clouds, boat and finish. The basic chip is the small one built into an AMD desktop processor, which stands in for a basic laptop. Measured on 25 December 2026.</p>
+        <div class="wide">
+          <table>
+            <thead>
+              <tr><th scope="col">Drawn at</th><th scope="col">Basic chip</th><th scope="col">GeForce RTX 4060 Ti</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">1920 by 1080</th><td>65</td><td>4.1</td></tr>
+              <tr><th scope="row">1536 by 864, simpler clouds</th><td>50</td><td>not needed</td></tr>
+              <tr><th scope="row">1286 by 724, simpler clouds</th><td>36</td><td>not needed</td></tr>
+              <tr><th scope="row">960 by 540, simpler clouds</th><td>31</td><td>not needed</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>The page finds its own place in this table. Under way, the basic chip started at 18 frames a second, gave up pixels one step at a time and then a finer sea, and settled at 45.</p>
+        <ul>
+          <li>At full size the finish itself takes the basic chip 9 to 11 milliseconds. Shade in corners is the dearest part, at 2.6; sharp edges take about 1.2 and glare 0.3.</li>
+          <li>The clouds take 17 more there, which is why they get simpler first.</li>
+          <li>Without clouds and finish, the same view on the GeForce takes 2.2 milliseconds.</li>
+          <li>There is nothing more to load than for the boat: every step is worked out on the spot.</li>
+        </ul>
+        </section>
+        <section id="truth">
+          <h2>How true it is</h2>
+        <ul>
+          <li>Light off the water goes the way a mirror would send it, and only where the way down to the sea is free. The pattern in it is a convincing invention, not traced from the waves below.</li>
+          <li>Glare, grain, contrast and the dust in the air were set by eye. None of them was measured.</li>
+          <li>Shade in corners knows only what is in view. Something just outside the picture casts none.</li>
+          <li>At night, moonlight looks blue and grey, because eyes hardly see colour in the dark. Whatever a lamp lights keeps its colour.</li>
+          <li>Wires thinner than a pixel are drawn one pixel wide, or they would break up into dots. From far off they look a little too thick.</li>
+        </ul>
+        </section>
+        <section id="limits">
+          <h2>What it cannot do yet</h2>
+        <ul>
+          <li>Nothing in it goes out of focus, and fast movement does not blur.</li>
+          <li>The sea does not mirror the boat’s lamps.</li>
+          <li>Fog and rain from Weather have not been tried with it.</li>
+          <li>Screens that can show more than ordinary white get the ordinary picture.</li>
+          <li>It has not been tried on a real laptop.</li>
+        </ul>
+        </section>
+        <section id="sources">
+          <h2>Sources</h2>
+        <ul>
+          <li><a href="https://github.com/sobotka/AgX">AgX</a> by Troy Sobotka, in the <a href="https://web.archive.org/web/20250216143523/https://iolite-engine.com/blog_posts/minimal_agx_implementation">short form</a> by Benjamin Wrensch. The curve that brings the light onto the screen.</li>
+          <li><a href="https://www.iryoku.com/next-generation-post-processing-in-call-of-duty-advanced-warfare/">Next Generation Post Processing in Call of Duty: Advanced Warfare</a>, Jorge Jimenez, 2014. How to blur glare without flicker.</li>
+          <li><a href="https://developer.download.nvidia.com/assets/gamedev/files/sdk/11/FXAA_WhitePaper.pdf">FXAA</a>, Timothy Lottes, 2009. Smoothing edges along the way they run.</li>
+          <li><a href="/aboard/the-boat/">The boat</a>, <a href="/sky/clouds/">Clouds</a> and <a href="/fluid-dynamics/sea/">Sea</a> What is shown, with their own sources.</li>
+        </ul>
+        </section>
+      </div>
+    </main>
+    <footer>
+      <p>© 2026 Aaditya Bhure</p>
+      <a href="https://github.com/AadityaBhure/Project-Labs">Source on GitHub</a>
+    </footer>
+    <script type="module" src="/src/contents.ts"></script>
+    <script type="module" src="/src/visuals-flow.ts"></script>
+    <script type="module" src="/src/theme.ts"></script>
+  </body>
+</html>

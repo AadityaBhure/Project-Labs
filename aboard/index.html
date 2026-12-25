@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Aboard, Vogelkop27 Labs</title>
+    <meta name="description" content="Prototypes of life on a small boat at sea, by Vogelkop27 Labs." />
+    <meta name="theme-color" content="#101c21" />
+    <link rel="canonical" href="https://labs.vogelkop27.com/aboard/" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      if (localStorage.getItem('theme') === 'light') document.documentElement.dataset.theme = 'light'
+    </script>
+    <link rel="stylesheet" href="/src/labs.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="bar">
+        <nav class="path" aria-label="Where you are"><a href="/">Labs</a></nav>
+        <button class="theme" type="button" hidden>Light theme</button>
+      </div>
+      <div class="top__row">
+        <h1>Aboard</h1>
+        <p>A small boat on the open sea, to walk on and live on.</p>
+      </div>
+    </header>
+    <main>
+      <div class="flow" data-flow="boat"></div>
+      <p class="flow-note">A boat on a swell, and the path of someone’s eyes. Drag them along the deck: the middle of the boat is the calmest place to stand.</p>
+      <div class="projects">
+        <a class="project" href="/aboard/walking-on-deck/">
+          <img src="/aboard/walking-on-deck/pictures/boat.jpg" width="1280" height="720" alt="A cream wooden motor yacht with a varnished wheelhouse on a calm sea, mirrored in the water." />
+          <span>
+            <h2 class="name">Walking on deck</h2>
+            <span>Does it feel right to walk around a moving boat and use what is on it?</span>
+            <span class="project__state">Started in December 2026. One test to try.</span>
+          </span>
+        </a>
+        <a class="project" href="/aboard/the-boat/">
+          <img src="/aboard/the-boat/pictures/boat.jpg" width="1280" height="720" alt="A cream wooden motor yacht with a varnished wheelhouse on a blue sea in low sunlight." />
+          <span>
+            <h2 class="name">The boat</h2>
+            <span>How real can a wooden yacht look on an ordinary computer?</span>
+            <span class="project__state">Started in December 2026. One test to try.</span>
+          </span>
+        </a>
+      </div>
+    </main>
+    <footer>
+      <p>© 2026 Aaditya Bhure</p>
+      <a href="https://github.com/AadityaBhure/Project-Labs">Source on GitHub</a>
+    </footer>
+    <script type="module" src="/src/aboard-flow.ts"></script>
+    <script type="module" src="/src/theme.ts"></script>
+  </body>
+</html>
