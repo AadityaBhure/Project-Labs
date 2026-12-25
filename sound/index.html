@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Sound, Vogelkop27 Labs</title>
+    <meta name="description" content="Prototypes of sound made in the browser without recordings, by Vogelkop27 Labs." />
+    <meta name="theme-color" content="#101c21" />
+    <link rel="canonical" href="https://labs.vogelkop27.com/sound/" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      if (localStorage.getItem('theme') === 'light') document.documentElement.dataset.theme = 'light'
+    </script>
+    <link rel="stylesheet" href="/src/labs.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="bar">
+        <nav class="path" aria-label="Where you are"><a href="/">Labs</a></nav>
+        <button class="theme" type="button" hidden>Light theme</button>
+      </div>
+      <div class="top__row">
+        <h1>Sound</h1>
+        <p>Engines, water, wind and wood, made from how they move instead of from recordings.</p>
+      </div>
+    </header>
+    <main>
+      <div class="flow" data-flow="rooms"></div>
+      <p class="flow-note">A bell in a cabin with an open door. Its sound comes back off the walls, and spreads again from the door into the next room. Drag the listener. The dyed line is the shortest way to their ear.</p>
+      <div class="projects">
+        <a class="project" href="/sound/sounds-on-board/">
+          <img src="/sound/sounds-on-board/pictures/helm.jpg" width="1280" height="720" alt="The wheelhouse of a wooden yacht under way, with its wheel and levers, and waves behind the windows." />
+          <span>
+            <h2 class="name">Sounds on board</h2>
+            <span>Can a whole boat be heard without a single recording?</span>
+            <span class="project__state">Started in December 2026. Three tests to try.</span>
+          </span>
+        </a>
+      </div>
+    </main>
+    <footer>
+      <p>© 2026 Aaditya Bhure</p>
+      <a href="https://github.com/AadityaBhure/Project-Labs">Source on GitHub</a>
+    </footer>
+    <script type="module" src="/src/sound-flow.ts"></script>
+    <script type="module" src="/src/theme.ts"></script>
+  </body>
+</html>

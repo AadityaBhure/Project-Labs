@@ -1,14 +1,16 @@
 /* Everything heard on board, made here: water along the hull, the engine, steps, switches, the horn, a kettle and a radio. */
 
+import type { Vector } from './model.ts'
+
 /** A slow waltz of our own for the radio: melody and bass, as MIDI notes; 0 is silence. Three beats to a bar. */
-const MELODY = [
+export const MELODY = [
   76, 0, 74, 72, 0, 67, 69, 0, 72, 71, 0, 0, 74, 0, 72, 71, 0, 67, 69, 71, 74, 72, 0, 0,
   76, 0, 77, 79, 0, 76, 74, 0, 72, 69, 0, 0, 67, 69, 71, 72, 0, 76, 74, 0, 71, 72, 0, 0,
 ]
-const BASS = [48, 45, 53, 55, 55, 52, 50, 48, 48, 52, 53, 50, 55, 45, 55, 48]
-const CHORDS = [[64, 67], [60, 64], [65, 69], [62, 67], [62, 65], [60, 67], [65, 69], [64, 67], [64, 67], [67, 72], [65, 69], [62, 69], [62, 65], [60, 64], [62, 65], [64, 67]]
-const BEAT = 0.52
-const pitch = (midi: number) => 440 * 2 ** ((midi - 69) / 12)
+export const BASS = [48, 45, 53, 55, 55, 52, 50, 48, 48, 52, 53, 50, 55, 45, 55, 48]
+export const CHORDS = [[64, 67], [60, 64], [65, 69], [62, 67], [62, 65], [60, 67], [65, 69], [64, 67], [64, 67], [67, 72], [65, 69], [62, 69], [62, 65], [60, 64], [62, 65], [64, 67]]
+export const BEAT = 0.52
+export const pitch = (midi: number) => 440 * 2 ** ((midi - 69) / 12)
 
 /** What things sound like when they are struck: pitch, length and loudness of the knock, then what rings and how long. */
 const STRUCK: Record<string, [number, number, number, number[], number]> = {
@@ -91,7 +93,7 @@ export function createSounds() {
   }
 
   function level(name: string, to: number, rate?: number) {
-    if (!context) return
+    if (!context || !steady[name]) return
     steady[name].gain.gain.setTargetAtTime(to, context.currentTime, 0.12)
     if (rate !== undefined) steady[name].tune?.(rate)
   }
@@ -258,4 +260,24 @@ export function createSounds() {
   }
 }
 
-export type Sounds = ReturnType<typeof createSounds>
+/** More about a sound, for ears that can use it: which thing, on what, where, how fast and how heavy. */
+export interface What {
+  name?: string
+  on?: string
+  at?: Vector
+  speed?: number
+  mass?: number
+  kind?: 'switch' | 'knob' | 'lever' | 'key'
+}
+type Made = ReturnType<typeof createSounds>
+export interface Sounds extends Omit<Made, 'open' | 'rest' | 'wake' | 'level' | 'strike' | 'click' | 'splash' | 'pour' | 'sip'> {
+  open(): void
+  rest(): void
+  wake(): void
+  level(name: string, to: number, rate?: number, what?: What): void
+  strike(feel: string, loud: number, what?: What): void
+  click(what?: What): void
+  splash(loud: number, what?: What): void
+  pour(what?: What): void
+  sip(what?: What): void
+}

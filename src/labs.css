@@ -154,8 +154,8 @@ h2 {
   mask-image: linear-gradient(transparent, #000 2.5rem calc(100% - 2.5rem), transparent);
 }
 
-/* These five need more room than thin lines alone. */
-.flow:is([data-flow='cloud'], [data-flow='drop'], [data-flow='dipper'], [data-flow='boat'], [data-flow='curve']) {
+/* These need more room than thin lines alone. */
+.flow:is([data-flow='cloud'], [data-flow='drop'], [data-flow='dipper'], [data-flow='boat'], [data-flow='curve'], [data-flow='rooms'], [data-flow='note']) {
   height: clamp(15rem, 36vh, 21rem);
 }
 

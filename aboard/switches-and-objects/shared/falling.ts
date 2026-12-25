@@ -99,6 +99,8 @@ export interface Ride {
 
 export interface Hit {
   body: Body
+  /** What it met, if that can move too. */
+  other?: string
   feel: Feel
   /** How fast they met, m/s. */
   hard: number
@@ -189,6 +191,8 @@ export function createFalling(fixed: Fixed[], moving: Fixed[]) {
   const hits: Hit[] = []
   let rubbing = 0
   let ear: Vector = [0, 0, 0]
+  /** What of that was heard most, where, and how fast it went. */
+  let loudest = { much: 0, name: '', at: [0, 0, 0] as Vector, speed: 0 }
   let left = 0
 
   function addBody(name: string, at: Vector, mass: number, feel: Feel, pieces: Piece[]): Body {
@@ -278,11 +282,11 @@ export function createFalling(fixed: Fixed[], moving: Fixed[]) {
         const known = b.touched > 0.05 && close > -0.7
         if (!known) {
           if (b.quiet <= 0) {
-            hits.push({ body: b, feel: a ? a.feel : f!.feel, hard: -close, at: t.at })
+            hits.push({ body: b, other: a?.name, feel: a ? a.feel : f!.feel, hard: -close, at: t.at })
             b.quiet = 0.09
           }
           if (a && a.quiet <= 0) {
-            hits.push({ body: a, feel: b.feel, hard: -close, at: t.at })
+            hits.push({ body: a, other: b.name, feel: b.feel, hard: -close, at: t.at })
             a.quiet = 0.09
           }
         }
@@ -427,7 +431,9 @@ export function createFalling(fixed: Fixed[], moving: Fixed[]) {
       if (c.a) c.a.touched = 0.1
       if (!c.b.hand && !c.a?.hand && c.b.feel !== 'soft') {
         const off = minus(c.at, ear)
-        rubbing += (c.rows[0].sum * Math.hypot(rate(c, 1), rate(c, 2))) / (1 + dot(off, off))
+        const much = (c.rows[0].sum * Math.hypot(rate(c, 1), rate(c, 2))) / (1 + dot(off, off))
+        rubbing += much
+        if (much > loudest.much) loudest = { much, name: c.b.name, at: c.at, speed: long(c.b.v) }
       }
     }
     const [to, far] = lean(ride.down)
@@ -480,6 +486,12 @@ export function createFalling(fixed: Fixed[], moving: Fixed[]) {
       ear = at
       const was = rubbing
       rubbing = 0
+      return was
+    },
+    /** The last thing that was heard sliding or rolling most, and where. */
+    get loudest() {
+      const was = loudest
+      loudest = { ...loudest, much: 0 }
       return was
     },
     step(dt: number, ride: Ride) {

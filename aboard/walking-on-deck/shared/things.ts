@@ -39,6 +39,8 @@ export interface Drive {
   wheel: number
   /** The heading that the autopilot holds, if it is on. */
   course: number | null
+  /** Port and starboard: seconds of cranking before each engine runs. */
+  cranks: [number, number]
 }
 /** Where the two levers stand, port first. */
 export function levers({ throttle, twist, apart }: Drive): [number, number] {
@@ -52,9 +54,7 @@ export function loudness(mark: number): number {
   const i = Math.min(1, Math.max(0, Math.floor(mark)))
   return marks[i] + (marks[i + 1] - marks[i]) * (mark - i)
 }
-/** Port and starboard: seconds of cranking before each engine runs. */
-const CRANK = [0.9, 2.3]
-export const running = ({ engine, since }: Drive): [boolean, boolean] => [engine && since > CRANK[0], engine && since > CRANK[1]]
+export const running = ({ engine, since, cranks }: Drive): [boolean, boolean] => [engine && since > cranks[0], engine && since > cranks[1]]
 
 /** What the boat is doing, for dials and labels. */
 export interface Going {
@@ -93,7 +93,7 @@ export function createThings(model: Pick<Model, 'parts' | 'boxes'>, ship: Pick<S
   const spots = new Map(model.boxes.filter((b) => b.kind === 'spot').map((b) => [b.name, b]))
   const spot = (name: string): Box => spots.get(name)!
 
-  const drive: Drive = { engine: false, since: 0, throttle: 0, twist: 0, apart: 0, wheel: 0, course: null }
+  const drive: Drive = { engine: false, since: 0, throttle: 0, twist: 0, apart: 0, wheel: 0, course: null, cranks: [0.9, 2.3] }
   const going: Going = { heading: 0, knots: 0, hours: 12, rpm: [0, 0] }
   /** How far open things are, 0 to 1, and how far they should be. Free ones are moved by something else. */
   const open = new Map<string, { now: number; to: number; free?: boolean }>(
@@ -178,15 +178,15 @@ export function createThings(model: Pick<Model, 'parts' | 'boxes'>, ship: Pick<S
         return say(`${drive.engine ? 'Stop' : 'Start'} the engines`, () => {
           drive.engine = !drive.engine
           Object.assign(drive, { since: 0, throttle: 0, twist: 0, apart: 0, course: null })
-          sounds.click()
-          if (drive.engine) CRANK.forEach((until, i) => sounds.crank(i ? CRANK[0] + 0.5 : 0.15, until))
+          sounds.click({ kind: 'key', at })
+          if (drive.engine) drive.cranks.forEach((until, i) => sounds.crank(i ? drive.cranks[0] + 0.5 : 0.15, until))
         })
       case 'throttle':
         if (!drive.engine) return say('The engines are off')
         return say(drive.throttle || drive.apart ? 'Bring the levers back' : 'Push the levers forward', () => {
           drive.throttle = drive.throttle || drive.apart ? 0 : 0.4
           drive.apart = 0
-          sounds.click()
+          sounds.click({ kind: 'lever', at })
         })
       case 'horn':
         return say('Sound the horn', sounds.horn)
@@ -196,18 +196,18 @@ export function createThings(model: Pick<Model, 'parts' | 'boxes'>, ship: Pick<S
         const which = name.slice(7) as keyof typeof lights
         return say(`Turn the ${{ cabin: 'cabin lights', deck: 'deck lights', nav: 'side lights' }[which]} ${lights[which] ? 'off' : 'on'}`, () => {
           lights[which] = !lights[which]
-          sounds.click()
+          sounds.click({ kind: 'switch', at })
         })
       }
       case 'radio':
         return say(`Turn the radio ${radio.on ? 'off' : 'on'}`, () => {
           radio.on = !radio.on
-          sounds.click()
+          sounds.click({ kind: 'knob', at })
         })
       case 'volume':
         return say(radio.loud > 1.9 ? 'Turn it down' : 'Turn it up', () => {
           radio.loud = (Math.round(radio.loud) + 1) % 3
-          sounds.click()
+          sounds.click({ kind: 'knob', at })
         })
       case 'kettle':
         if (kettle.on && kettle.heat < 1) return say('The kettle is heating')

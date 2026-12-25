@@ -127,7 +127,37 @@ export interface Bench {
   water(x: number, z: number): number
   wind(): { x: number; z: number }
 }
+/** What someone hears from: where they are on board, and what is going on. Places and directions are the boat's own. */
+export interface Scene {
+  dt: number
+  eye: Vector
+  yaw: number
+  pitch: number
+  body: Yacht
+  engines: ReturnType<typeof createYacht>['engines']
+  things: Things
+  /** The wind as it is felt on board, m/s. */
+  wind: Vector
+  /** The wind over the sea, m/s. */
+  sea: number
+  /** How high the water stands above a place on board, m. */
+  deep(at: Vector): number
+  /** A foot is put down, and whether in a hurry. */
+  steps: boolean
+  hurry: boolean
+}
+/** Other ears than the simple ones. */
+export interface Ears extends Sounds {
+  /** False if the simple sounds are to be heard after all. */
+  readonly own: boolean
+  /** Seconds of cranking before each engine runs. */
+  cranks: [number, number]
+  hear(scene: Scene): void
+  controls(tools: Tools): void
+  details(): string[]
+}
 export interface Choices {
+  ears?(model: Boat): Ears
   hands?(bench: Bench): Hands
   looks?(context: Context): Looks
   tests: Test[]
@@ -144,7 +174,7 @@ const SIMPLE: Choices = {
   },
 }
 
-export async function show(title: string, { tests, path, load, looks: other, hands: able }: Choices = SIMPLE): Promise<void> {
+export async function show(title: string, { tests, path, load, looks: other, hands: able, ears: listen }: Choices = SIMPLE): Promise<void> {
   document.body.innerHTML = `
     <canvas aria-label="${title}: a walk around a small yacht at sea, seen through the eyes of someone on board."></canvas>
     <p class="aim" aria-live="polite" hidden></p><i class="dot" hidden></i><p class="helm" hidden></p>
@@ -181,11 +211,13 @@ export async function show(title: string, { tests, path, load, looks: other, han
   const sea = createWholeSea(context, timer, phone)
   const stars = createStars(context, sky.starlight ?? sky.light)
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  const sounds = createSounds()
+  const ears = listen?.(model)
+  const sounds: Sounds = ears ?? createSounds()
   sounds.muted = !remembered()
   const walker = createWalker(model.boxes, model.boxes.find((b) => b.name === 'start')!)
   const things = createThings(model, ship, walker, sounds)
   const { person, drive } = things
+  if (ears) drive.cranks = ears.cranks
 
   let state: Settings = { ...DEFAULTS, ...PRESETS.find((p) => p.name === SEAS[0])!.sea }
   let time = find(MOMENTS.find((m) => m.name === 'Golden hour')!, Date.now(), place)
@@ -383,6 +415,7 @@ export async function show(title: string, { tests, path, load, looks: other, han
     sea.unsettle()
   })
   looks?.controls({ choice, tick })
+  ears?.controls({ choice, tick })
   const buttons = document.createElement('div')
   buttons.className = 'buttons'
   form.append(buttons)
@@ -454,8 +487,22 @@ export async function show(title: string, { tests, path, load, looks: other, han
   let stopped = 0
   let steps = 0
   /** The height of the engine's sound and others depends on where one stands. */
-  function hear() {
+  function hear(dt: number) {
     const [x, y, z] = things.eye
+    if (ears?.own) {
+      const treads = walker.walked - steps > 0.72
+      if (treads) steps = walker.walked
+      ears.hear({
+        dt, eye: things.eye, yaw: person.yaw, pitch: person.pitch, body, engines: afloat.engines, things,
+        wind: back([afloat.air.x - body.vx, 0, afloat.air.z - body.vz]), sea: state.wind,
+        deep(at) {
+          const [a, b, c] = turned(at)
+          return surface.height(body.x + a, body.z + c, t) - body.y - b
+        },
+        steps: treads && person.doing === 'walk', hurry: held.has('hurry'),
+      })
+      return
+    }
     const inside = Math.abs(x) < 1.1 && y < 2.65 && z > -6 && z < 5.4 && (y < 1.65 || Math.abs(z + 0.4) < 2)
     // What is felt on board: the true wind with its gusts, and her own speed.
     const windy = Math.min(1, Math.hypot(afloat.air.x - body.vx, afloat.air.z - body.vz) / 16)
@@ -494,7 +541,7 @@ export async function show(title: string, { tests, path, load, looks: other, han
       if (was * drive.throttle < 0) {
         drive.throttle = 0
         stopped = 0.5
-        sounds.click()
+        sounds.click({ kind: 'lever', at: things.eye })
       }
       // Levers that were moved one by one come together again.
       if (ahead) drive.apart -= Math.sign(drive.apart) * Math.min(Math.abs(drive.apart), dt * 0.8)
@@ -530,7 +577,7 @@ export async function show(title: string, { tests, path, load, looks: other, han
       const [sa, ca, sb, cb] = [Math.sin(a), Math.cos(a), Math.sin(b), Math.cos(b)]
       hands.step(dt, { eye: things.eye, ahead: back([-sa * cb, sb, -ca * cb]), right: back([ca, 0, -sa]), up: back([sa * sb, cb, ca * sb]) })
     }
-    hear()
+    hear(dt)
 
     const eye = turned(things.eye).map((v, i) => v + ship.pose.at[i]) as Vector
     view = lookFrom(eye, body.heading + person.yaw, person.pitch, w, h, person.doing === 'scope' ? person.closer : hands?.closer ?? WIDE)
@@ -600,6 +647,7 @@ export async function show(title: string, { tests, path, load, looks: other, han
       `Sea: ${surface.detail}`,
       ...(looks?.details() ?? []),
       ...(hands?.details() ?? []),
+      ...(ears?.details() ?? []),
     ]) reading.append(Object.assign(document.createElement('span'), { textContent: line }))
   }
   /** Something cheaper, one thing at a time. */
@@ -664,7 +712,7 @@ export async function show(title: string, { tests, path, load, looks: other, han
     // For automated checks; not in the published site.
     Object.assign(window, {
       __aboard: {
-        things, walker, body, afloat, timer, ship, sky, model, drive, held, looks, hands,
+        things, walker, body, afloat, timer, ship, sky, model, drive, held, looks, hands, ears,
         get target() { return target },
         get view() { return view },
         begin() { started = true; board.hidden = true },

@@ -31,6 +31,7 @@ const FLOATS = /cushion|pillow|lemon|bottle|amber|pencil|candle|magazine/
 /** What the other hand can still do. */
 const SPARE_HAND = /^(door|hatch|cupboard|drawer|switch|radio|volume|engine|horn|throttle)/
 /** The cooker: where to look to light it, and where the kettle has to stand. */
+const FIRE_AT: Vector = [-0.74, 0.3, -2.87]
 const COOKER = { low: [-0.98, -0.12, -3.14] as Vector, high: [-0.45, 0.335, -2.58] as Vector }
 const FIRE = { low: [-0.96, 0.25, -3.12] as Vector, high: [-0.48, 0.55, -2.6] as Vector }
 /** How far glasses are held from the eyes, m. */
@@ -126,7 +127,7 @@ export function createHands(bench: Bench, probes: Probes): Hands {
     // Hands take things the right way up.
     const upright = b.feel === 'fruit' ? b.q : times(towards(turn(b.q, [0, 1, 0]), [0, 1, 0]), b.q)
     held = { body: b, far: Math.min(0.85, Math.max(0.42, 0.36 + b.reach)), q: times(back(facing()), upright), there: false }
-    sounds.strike(b.feel, 0.12)
+    sounds.strike(b.feel, 0.12, { name: b.name, at: b.at, on: 'hand', speed: 0.3 })
   }
   function drop(way?: Vector, hard = 0) {
     if (!held) return
@@ -166,7 +167,7 @@ export function createHands(bench: Bench, probes: Probes): Hands {
             name: 'pour', part: cup.name, label: 'Pour the tea', act: () => {
               mug.tea = 5
               kettle.heat -= 0.3
-              sounds.pour()
+              sounds.pour({ at: cup.at })
             },
           }
         }
@@ -196,8 +197,8 @@ export function createHands(bench: Bench, probes: Probes): Hands {
       return {
         name: 'cooker', label: fire ? 'Turn the cooker off' : 'Light the cooker', act: () => {
           fire = !fire
-          sounds.click()
-          if (fire) sounds.sip()
+          sounds.click({ kind: 'knob', name: 'cooker', at: FIRE_AT })
+          if (fire) sounds.sip({ name: 'cooker', at: FIRE_AT })
         },
       }
     }
@@ -225,7 +226,7 @@ export function createHands(bench: Bench, probes: Probes): Hands {
       const deep = sea - a.at[1]
       if (deep > 0 && !a.wet) {
         a.wet = true
-        sounds.splash(Math.min(1, 0.25 + a.body.mass * 0.5) * near(a.body.at))
+        sounds.splash(Math.min(1, 0.25 + a.body.mass * 0.5) * near(a.body.at), { name: a.body.name, mass: a.body.mass, at: a.body.at, speed: long(a.v) })
       }
       if (deep > 0) {
         // Half under, a floating thing is in balance.
@@ -359,12 +360,13 @@ export function createHands(bench: Bench, probes: Probes): Hands {
     if (!kettle.on) kettle.heat = Math.max(0, kettle.heat - dt / 240)
     if (mug.tea && (cup.away || turn(cup.q, [0, 1, 0])[1] < UPRIGHT)) {
       mug.tea = 0
-      sounds.splash(0.12 * near(cup.at))
+      sounds.splash(0.12 * near(cup.at), { name: 'tea', at: cup.at })
     }
     const hits = falling.hits.splice(0).map((h) => ({ ...h, loud: Math.min(1, h.hard / 3.2) * Math.min(1.1, 0.45 + 0.5 * h.body.mass ** 0.4) * near(h.at) * (h.feel === 'soft' ? 0.35 : 1) }))
     hits.sort((a, b) => b.loud - a.loud)
-    for (const h of hits.slice(0, 3)) if (h.loud > 0.01) sounds.strike(h.body.feel, h.loud)
-    sounds.level('rub', Math.min(0.07, dt > 0 ? (falling.rubbed(gaze.eye) / Math.max(1, dt * 120)) * 3 : 0))
+    for (const h of hits.slice(0, 3)) if (h.loud > 0.01) sounds.strike(h.body.feel, h.loud, { name: h.body.name, on: h.other ?? h.feel, at: h.at, speed: h.hard, mass: h.body.mass })
+    sounds.level('rub', Math.min(0.07, dt > 0 ? (falling.rubbed(gaze.eye) / Math.max(1, dt * 120)) * 3 : 0), undefined, falling.loudest)
+    sounds.level('flame', fire ? 1 : 0)
     cost += (performance.now() - from - cost) * 0.02
   }
 

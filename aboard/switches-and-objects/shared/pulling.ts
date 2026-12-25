@@ -49,7 +49,7 @@ export function createPulling({ model, walker, things, sounds }: Bench) {
     const was = both[at]
     // The middle, out of gear, can be felt.
     both[at] = Math.abs(to) < 0.07 ? 0 : Math.min(1, Math.max(-1, to))
-    if ((was === 0) !== (both[at] === 0)) sounds.click()
+    if ((was === 0) !== (both[at] === 0)) sounds.click({ kind: 'lever', at: pulled?.at })
     drive.throttle = (both[0] + both[1]) / 2
     drive.apart = (both[1] - both[0]) / 2
   }
@@ -92,7 +92,7 @@ export function createPulling({ model, walker, things, sounds }: Bench) {
       if (p.name === 'volume') {
         const was = Math.round(radio.loud * 5)
         radio.loud = Math.min(2, Math.max(0, radio.loud + 3 * (right - down)))
-        if (Math.round(radio.loud * 5) !== was) sounds.click()
+        if (Math.round(radio.loud * 5) !== was) sounds.click({ kind: 'knob', at: p.at })
         return
       }
       const f = free.get(p.name)
@@ -154,7 +154,7 @@ export function createPulling({ model, walker, things, sounds }: Bench) {
         if (it.now <= 0 || it.now >= 1) {
           const hard = Math.abs(f.v) * long(moves(way, part.high, it.now))
           it.now = Math.min(1, Math.max(0, it.now))
-          if (hard > 0.12 && was !== it.now) sounds.strike(name === 'hatch' ? 'book' : 'wood', Math.min(1, 0.25 + hard * 0.5))
+          if (hard > 0.12 && was !== it.now) sounds.strike(name === 'hatch' ? 'book' : 'wood', Math.min(1, 0.25 + hard * 0.5), { name, on: 'side', at: part.at, speed: hard })
           f.v = hard > 0.7 && pulled?.name !== name && !f.going ? -0.22 * f.v : 0
           f.going = false
         }

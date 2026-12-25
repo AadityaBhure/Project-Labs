@@ -17,6 +17,8 @@ Where Vogelkop27 prototypes are built and tested, for [labs.vogelkop27.com](http
   - **Switches and objects** (`/aboard/switches-and-objects/`): on that boat, doors, drawers and levers are pulled with the mouse, and 57 loose things can be carried, thrown and spilled. They slide, roll and fall as the yacht moves.
 - **Visuals** (`/visuals/`): light, lenses and colour, to make the same scenes look more real.
   - **Light and lens** (`/visuals/light-and-lens/`): the boat at sea under real clouds with a finishing stage: film-like colour, exposure, glare, shade in corners, light off the water and sharper edges, each with its own switch, before and after side by side.
+- **Sound** (`/sound/`): engines, water, wind and wood, made from how they move instead of from recordings.
+  - **Sounds on board** (`/sound/sounds-on-board/`): the boat at sea by ear: two diesels with their starters and wet exhausts, bubbles, wind in the rigging, and things that sound like what they are made of, placed around the listener and echoing in each cabin.
 
 ## Run it
 
