@@ -26,7 +26,8 @@ export interface Out {
   seen: AnalyserNode
 }
 
-export function bench(name: string, about: string, draw: (pen: CanvasRenderingContext2D, room: Room, dt: number) => void) {
+/** `stays`: goes on sounding while another tab is in front. */
+export function bench(name: string, about: string, draw: (pen: CanvasRenderingContext2D, room: Room, dt: number) => void, { stays = false } = {}) {
   document.body.innerHTML = `
     <canvas aria-label="${about}"></canvas>
     ${signs(name, TESTS, PATH)}
@@ -72,7 +73,7 @@ export function bench(name: string, about: string, draw: (pen: CanvasRenderingCo
     return out
   }
   let mute: (to: boolean) => void = () => undefined
-  document.addEventListener('visibilitychange', () => void (document.hidden ? out?.context.suspend() : out?.context.resume()))
+  if (!stays) document.addEventListener('visibilitychange', () => void (document.hidden ? out?.context.suspend() : out?.context.resume()))
 
   const buttons = document.createElement('div')
   buttons.className = 'buttons'
