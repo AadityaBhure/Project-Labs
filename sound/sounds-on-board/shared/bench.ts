@@ -163,6 +163,8 @@ export function bench(name: string, about: string, draw: (pen: CanvasRenderingCo
   requestAnimationFrame(frame)
   return { button, choice, slider, tick, help, speaker, sound, get out() {
     return out
+  }, get muted() {
+    return muted
   } }
 }
 

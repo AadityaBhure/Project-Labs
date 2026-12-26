@@ -1,8 +1,10 @@
 /*
- * Music from another tab of the visitor's own browser, played from a small speaker on board.
+ * Music from another tab or app on the visitor's own computer, played from a small speaker on board.
  *
- * The browser hands over the sound and the picture of one tab, after asking. The tab itself is silenced, so the
- * music is heard from the speaker only: fainter further away, duller behind the wall, with the cabin's echo.
+ * The browser hands over the sound and the picture of one tab or window, after asking. A tab is silenced, so its
+ * music is heard from the speaker only: fainter further away, duller behind the wall, with the cabin's echo. An app
+ * goes on sounding by itself, and no web page can stop that. Windows can send it to an output nobody listens to, and
+ * the browser still gets it. Muting it in the Windows mixer does not help: then the browser gets silence as well.
  * Nothing is recorded, and nothing leaves the computer.
  */
 
@@ -20,6 +22,7 @@ interface Wishes extends DisplayMediaStreamOptions {
   selfBrowserSurface?: 'exclude'
   surfaceSwitching?: 'include'
   systemAudio?: 'exclude'
+  windowAudio?: 'window'
 }
 
 /** Metres, seen from above: the cabin at the left, the deck at the right, the wall between them and its door. */
@@ -39,7 +42,11 @@ let next = 0
 let beat = 0
 /** What the visitor should know now. */
 let says = 'Play some music in another tab, then connect it'
+/** What is shared: a tab, which can be silenced, or an app, which cannot. */
+let app = false
 let twice = false
+/** How much an app that was turned down is turned up again. */
+let boost = 1
 let quiet = 0
 let heard = false
 /** Loudness of what arrives, for the last ten seconds. */
@@ -51,6 +58,7 @@ interface Chain {
   into: GainNode
   /** For our own tune, which stops at once when a tab takes over. */
   own: GainNode
+  lift: GainNode
   tone: BiquadFilterNode[]
   loud: GainNode
   dull: BiquadFilterNode
@@ -72,7 +80,7 @@ const inside = ([x]: Spot) => x < WALL
 function build(out: Out): Chain {
   if (chain) return chain
   const c = out.context
-  const [into, own, loud, send, meter] = [c.createGain(), c.createGain(), c.createGain(), c.createGain(), c.createAnalyser()]
+  const [into, own, lift, loud, send, meter] = [c.createGain(), c.createGain(), c.createGain(), c.createGain(), c.createGain(), c.createAnalyser()]
   const [dull, muffle] = [c.createBiquadFilter(), c.createBiquadFilter()]
   const panner = c.createPanner()
   // One small speaker: left and right become one.
@@ -85,13 +93,13 @@ function build(out: Out): Chain {
   const tone = [0, 1, 2, 3].map(() => c.createBiquadFilter())
   own.connect(into)
   into.connect(meter)
-  let end: AudioNode = into
+  let end: AudioNode = into.connect(lift)
   for (const f of tone) end = end.connect(f)
   end.connect(loud).connect(dull)
   dull.connect(panner).connect(out.dry)
   dull.connect(send).connect(out.room)
   muffle.connect(out.dry)
-  chain = { into, own, tone, loud, dull, panner, send, meter, muffle, waves: null }
+  chain = { into, own, lift, tone, loud, dull, panner, send, meter, muffle, waves: null }
   shape()
   void waves(c)
   return chain
@@ -147,22 +155,26 @@ function leave(why: string) {
   stream = null
   screen.srcObject = null
   says = why
-  twice = false
-  link.textContent = 'Connect a tab'
+  app = twice = false
+  boost = 1
+  link.textContent = CONNECT
 }
+const CONNECT = 'Connect a tab or app'
 async function connect() {
   if (stream) return leave('Disconnected')
   if (!navigator.mediaDevices?.getDisplayMedia) {
-    says = 'This browser cannot share a tab. Chrome and Edge on a computer can'
+    says = 'This browser cannot share sound. Chrome and Edge on a computer can'
     return
   }
   const chained = build(page.sound())
   tune = false
+  const known = navigator.mediaDevices.getSupportedConstraints() as { restrictOwnAudio?: boolean }
   const wishes: Wishes = {
     video: { displaySurface: 'browser', frameRate: 15 },
-    // Untouched: what helps in a call spoils music.
-    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: true } as MediaTrackConstraints,
-    selfBrowserSurface: 'exclude', surfaceSwitching: 'include', systemAudio: 'exclude',
+    // Untouched: what helps in a call spoils music. Silencing is meant for a tab. For an app, Chrome and Edge would
+    // mute the whole computer instead, this page included, unless they are asked to leave out their own sound.
+    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: true, restrictOwnAudio: true } as MediaTrackConstraints,
+    selfBrowserSurface: 'exclude', surfaceSwitching: 'include', systemAudio: 'exclude', windowAudio: 'window',
   }
   const Controller = (window as unknown as { CaptureController?: new () => NonNullable<Wishes['controller']> }).CaptureController
   if (Controller) {
@@ -173,7 +185,7 @@ async function connect() {
       // Then the shared tab comes to the front, and the visitor switches back.
     }
   }
-  says = 'Pick the tab with the music, and leave its sound switched on'
+  says = 'Pick the tab or the window with the music, and leave its sound switched on'
   let got: MediaStream
   try {
     got = await navigator.mediaDevices.getDisplayMedia(wishes)
@@ -187,15 +199,19 @@ async function connect() {
   const [sound] = got.getAudioTracks()
   screen.srcObject = got
   void screen.play().catch(() => undefined)
-  for (const t of got.getTracks()) t.addEventListener('ended', () => stream === got && leave('The tab stopped sharing'))
+  for (const t of got.getTracks()) t.addEventListener('ended', () => stream === got && leave('The sharing has ended'))
   if (!sound) {
-    leave('Only the picture was shared, no sound. In Chrome or Edge, pick a tab and switch on its sound')
+    leave('Only the picture was shared, no sound. In Chrome or Edge, pick a tab or a window and switch on its sound')
     return
   }
   heard = false
   quiet = 0
-  const tab = picture?.getSettings().displaySurface === 'browser'
-  twice = !tab || (sound.getSettings() as { suppressLocalAudioPlayback?: boolean }).suppressLocalAudioPlayback !== true
+  app = picture?.getSettings().displaySurface !== 'browser'
+  if (app && !known.restrictOwnAudio) {
+    leave('This version of the browser would mute the whole computer. Share a tab instead, or update the browser')
+    return
+  }
+  twice = !app && (sound.getSettings() as { suppressLocalAudioPlayback?: boolean }).suppressLocalAudioPlayback !== true
   source = page.sound().context.createMediaStreamSource(got)
   source.connect(chained.into)
 }
@@ -226,8 +242,8 @@ function play(c: AudioContext, into: AudioNode) {
   }
 }
 
-const page = bench('Shared tab', 'A cabin and the deck beside it from above, with a speaker and a listener that can be dragged, and the picture of the shared tab', draw, { stays: true })
-const link = page.button('Connect a tab', () => void connect())
+const page = bench('Shared tab', 'A cabin and the deck beside it from above, with a speaker and a listener that can be dragged, and the picture of what is shared', draw, { stays: true })
+const link = page.button(CONNECT, () => void connect())
 page.button('Play our tune', () => {
   if (stream) leave('Disconnected')
   build(page.sound())
@@ -247,7 +263,14 @@ page.choice('Listen with', ['Headphones', 'Speakers'], (i) => {
   head = i ? 'equalpower' : 'HRTF'
   if (chain) chain.panner.panningModel = head
 })
-page.help('Drag the speaker or yourself, or walk with the arrow keys. You face the top of the picture. Change songs in the shared tab, or with the media keys on your keyboard. Nothing is recorded or sent anywhere.')
+page.help('Drag the speaker or yourself, or walk with the arrow keys. You face the top of the picture. Change songs in the shared tab or app, or with the media keys on your keyboard. Nothing is recorded or sent anywhere.')
+
+const once = document.createElement('details')
+once.innerHTML = `<summary>Hear an app only once</summary>
+  <p class="help">A shared tab goes silent by itself. An app does not, so sharing the music’s web page in a tab is easiest.</p>
+  <p class="help">To use an app on Windows with two sound outputs: open Settings, System, Sound, Volume mixer. Under the app, set Output device to the one you do not listen to. Keep the volume in the app up, and do not mute it in the mixer, or nothing arrives here.</p>
+  <p class="help">With only one output, turn the volume inside the app down low. The speaker here makes up for it.</p>`
+document.querySelector('form')!.append(once)
 
 // ------------------------------------------------------------------ dragging
 const canvas = document.querySelector('canvas')!
@@ -320,9 +343,17 @@ function draw(pen: CanvasRenderingContext2D, room: Room, dt: number) {
       heard = true
       quiet = 0
     } else quiet += dt
-    if (heard && quiet < 3) says = twice ? 'Music arrives, but its own tab may be heard as well' : 'Music arrives from the tab, and only the speaker is heard'
+    // An app turned down low is brought back to the loudness of ordinary music, slowly, and never while it is silent.
+    if (app && level > 3e-4) boost += (Math.min(40, Math.max(1, 0.12 / level)) - boost) * (1 - Math.exp(-dt / 2.5))
+    chain?.lift.gain.setTargetAtTime(boost, c!.currentTime, 0.1)
+    if (heard && page.muted) says = 'Music arrives, but this page is muted. Press Sound on'
+    else if (heard && c?.state !== 'running') says = 'Music arrives, but the browser holds back this page. Press any button here'
+    else if (heard && app && quiet < 3) says = 'Music arrives from the app. If you hear it twice, open Hear an app only once in the controls'
+    else if (heard && quiet < 3) says = twice ? 'Music arrives, but its own tab may be heard as well' : 'Music arrives from the tab, and only the speaker is heard'
     else if (quiet > 3) says = heard ? 'Connected, but silent now' : 'Connected, but only silence arrives. Is the music playing there?'
   }
+  level *= boost
+  if (!stream && boost === 1) chain?.lift.gain.setTargetAtTime(1, c!.currentTime, 0.05)
   if ((due += dt) > 1 / 30) {
     due = 0
     past.copyWithin(0, 1)
@@ -435,7 +466,7 @@ function draw(pen: CanvasRenderingContext2D, room: Room, dt: number) {
     pen.fillStyle = '#c3d0d2'
     pen.font = '15px "Archivo Variable", system-ui, sans-serif'
     pen.textBaseline = 'middle'
-    pen.fillText('The shared tab shows here', px + wide / 2, py + high / 2)
+    pen.fillText('What you share shows here', px + wide / 2, py + high / 2)
   }
   if (small) return
   const [left, long, foot, tall] = [px + wide + 28, room.left + room.width - px - wide - 28, py + high, high - 30]
@@ -457,4 +488,4 @@ function draw(pen: CanvasRenderingContext2D, room: Room, dt: number) {
   pen.stroke()
 }
 
-if (import.meta.env.DEV) Object.assign(window, { __bench: { page, tell: () => ({ says, heard, twice, quiet, shared: !!stream, level: past[past.length - 1], video: [screen.videoWidth, screen.videoHeight] }), ear, speaker, get chain() { return chain } } })
+if (import.meta.env.DEV) Object.assign(window, { __bench: { page, tell: () => ({ says, heard, twice, app, boost, quiet, shared: !!stream, level: past[past.length - 1], video: [screen.videoWidth, screen.videoHeight] }), ear, speaker, get chain() { return chain } } })
