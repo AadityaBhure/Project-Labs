@@ -1,7 +1,7 @@
 /* The page around a walk on board: the finished sea and sky, the boat afloat on it, and a person on the boat. */
 
 import type { Context } from '../../../fluid-dynamics/sea/shared/gl.ts'
-import { createContext, createTimer } from '../../../fluid-dynamics/sea/shared/gl.ts'
+import { createContext, createTimer, settled } from '../../../fluid-dynamics/sea/shared/gl.ts'
 import { STATIONS } from '../../../fluid-dynamics/sea/shared/hull.ts'
 import { createOcean } from '../../../fluid-dynamics/sea/shared/ocean.ts'
 import type { Settings } from '../../../fluid-dynamics/sea/shared/options.ts'
@@ -706,6 +706,9 @@ export async function show(title: string, { tests, path, load, looks: other, han
   }
 
   body.y = surface.height(0, 0, t)
+  sea.prepare(surface)
+  await settled(gl)
+  previous = since = performance.now()
   board.disabled = false
   board.textContent = phone ? 'Look around' : 'Step aboard'
   requestAnimationFrame(frame)

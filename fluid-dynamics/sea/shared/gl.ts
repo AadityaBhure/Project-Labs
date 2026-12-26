@@ -39,8 +39,28 @@ export interface Program {
   dispose(): void
 }
 
+/**
+ * A program that the browser starts to make now and that is waited for only when it is first used, so that several
+ * are made at the same time. Wait for `settled` before the first picture, or the page stands still until they are there.
+ */
 export function createProgram(gl: Gl, vertex: string, fragment: string): Program {
-  return startProgram(gl, vertex, fragment).finish()
+  const start = startProgram(gl, vertex, fragment)
+  let made: Program | null = null
+  const finished = () => (made ??= start.finish())
+  return {
+    use: () => finished().use(),
+    at: (name) => finished().at(name),
+    dispose: () => (made ? made.dispose() : start.drop()),
+  }
+}
+
+/** Programs that were started and not used yet. */
+const unfinished = new WeakMap<Gl, Set<() => boolean>>()
+
+/** Waits until every program started so far has been made, while the page goes on answering. */
+export async function settled(gl: Gl): Promise<void> {
+  const all = unfinished.get(gl)
+  while (all && [...all].some((ready) => !ready())) await new Promise((done) => setTimeout(done, 20))
 }
 
 /** Has a program made in the background, where the browser can, so that nothing has to wait for it. */
@@ -56,10 +76,17 @@ export function startProgram(gl: Gl, vertex: string, fragment: string): { ready(
     return shader
   })
   gl.linkProgram(program)
+  const ready = () => !parallel || gl.isContextLost() || (gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR) as boolean)
+  const others = unfinished.get(gl) ?? new Set()
+  unfinished.set(gl, others.add(ready))
   return {
-    ready: () => !parallel || gl.isContextLost() || (gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR) as boolean),
-    finish: () => finishProgram(gl, program, shaders),
+    ready,
+    finish() {
+      others.delete(ready)
+      return finishProgram(gl, program, shaders)
+    },
     drop() {
+      others.delete(ready)
       shaders.forEach((s) => gl.deleteShader(s))
       gl.deleteProgram(program)
     },

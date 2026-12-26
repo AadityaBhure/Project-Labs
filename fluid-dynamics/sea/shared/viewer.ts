@@ -1,8 +1,8 @@
 /* The page around a test: canvas, camera, sliders and measurements. */
 
 import type { Boat } from './boat.ts'
-import type { Context } from './gl.ts'
-import { createContext, createTimer } from './gl.ts'
+import type { Context, Gl } from './gl.ts'
+import { createContext, createTimer, settled } from './gl.ts'
 import type { Option, Settings } from './options.ts'
 import { DEFAULTS, fromLink, GROUPS, position, PRESETS, toLink, valueAt } from './options.ts'
 import type { SeaState } from './spectrum.ts'
@@ -61,6 +61,16 @@ export function stop(reason: string) {
   note.setAttribute('role', 'alert')
   note.textContent = reason
   document.querySelector('.panel')!.replaceWith(note)
+}
+
+/** Begins once the graphics card is ready, and says meanwhile why there is no picture yet. */
+export async function whenReady(gl: Gl, begin: () => void) {
+  const note = Object.assign(document.createElement('p'), { className: 'wait', textContent: 'Preparing the picture' })
+  note.setAttribute('role', 'status')
+  document.body.append(note)
+  await settled(gl)
+  note.remove()
+  begin()
 }
 
 export const phone = window.matchMedia('(pointer: coarse)').matches
@@ -347,7 +357,11 @@ export function show(title: string, build: (context: Context, state: Settings) =
       since = now
     }
   }
-  requestAnimationFrame(frame)
+  sea.prepare(scene.surface)
+  void whenReady(gl, () => {
+    previous = since = performance.now()
+    requestAnimationFrame(frame)
+  })
 
   if (import.meta.env.DEV) {
     // For automated checks; not in the published site.

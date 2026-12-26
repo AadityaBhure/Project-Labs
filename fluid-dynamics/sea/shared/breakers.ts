@@ -383,20 +383,24 @@ export function createBreakers(context: Context, options: { cells: number; drops
   let steps = 0
   let was: [number, number] | null = null
 
+  function prepare(surface: Surface) {
+    if (built === surface.glsl) return
+    roller?.dispose()
+    flyer?.dispose()
+    roller = createProgram(gl, FULLSCREEN, ROLL(surface))
+    flyer = across ? createProgram(gl, FULLSCREEN, FLY(surface)) : null
+    built = surface.glsl
+  }
+
   return {
+    prepare,
     memory: N * N * 8 * 2 * (4 / 3) + across * across * 64,
     /** After a change of sea, the limit may move quickly again. */
     unsettle() {
       quick = 1
     },
     step(surface: Surface, dt: number, eye: [number, number], s: BreakerSettings): Roll {
-      if (built !== surface.glsl) {
-        roller?.dispose()
-        flyer?.dispose()
-        roller = createProgram(gl, FULLSCREEN, ROLL(surface))
-        flyer = across ? createProgram(gl, FULLSCREEN, FLY(surface)) : null
-        built = surface.glsl
-      }
+      prepare(surface)
       const corner: [number, number] = [Math.round((eye[0] - size / 2) / CELL) * CELL, Math.round((eye[1] - size / 2) / CELL) * CELL]
       gl.disable(gl.DEPTH_TEST)
       gl.disable(gl.BLEND)

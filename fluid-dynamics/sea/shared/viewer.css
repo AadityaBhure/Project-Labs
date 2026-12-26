@@ -307,3 +307,11 @@ select:focus-visible {
     z-index: 1;
   }
 }
+
+/* While the graphics card is still being made ready. */
+.wait {
+  position: fixed;
+  inset: 50% auto auto 50%;
+  translate: -50% -50%;
+  margin: 0;
+}

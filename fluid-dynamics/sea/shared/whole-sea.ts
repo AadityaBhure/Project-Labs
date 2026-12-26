@@ -50,7 +50,17 @@ export function createWholeSea(context: Context, timer: ReturnType<typeof create
     return [x + (at[0] - x) * share, z + (at[1] - z) * share]
   }
 
+  const newFoam = () => createFoam(context, detail, 0.45)
+  const newBreakers = () => createBreakers(context, detail > 512 ? { cells: 512, drops: 224 } : { cells: 256, drops: 112 })
+
   return {
+    /** Starts everything this sea needs, ahead of the first picture. */
+    prepare(surface: Surface) {
+      water.prepare(surface)
+      if (!surface.foams) return
+      ;(foam ??= newFoam()).prepare(surface)
+      ;(breakers ??= newBreakers()).prepare(surface)
+    },
     get foam() {
       return foam
     },
@@ -81,13 +91,13 @@ export function createWholeSea(context: Context, timer: ReturnType<typeof create
       let roll: Roll | null = null
       if (detail <= 512) surface.soften?.()
       if (surface.foams) {
-        foam ??= createFoam(context, detail, 0.45)
+        foam ??= newFoam()
         timer.measure('foam', () => (field = foam!.step(surface, dt, here, {
           cover: foamCover(look), life: state.foamLife, sharp: state.sharp,
           // The top of the sea moves at about 3% of the wind.
           drift: [blows[0] * 0.03, blows[1] * 0.03],
         })))
-        breakers ??= createBreakers(context, detail > 512 ? { cells: 512, drops: 224 } : { cells: 256, drops: 112 })
+        breakers ??= newBreakers()
         timer.measure('breaking', () => (roll = breakers!.step(surface, dt, here, {
           // About a seventh of whitecap cover is water breaking now; the rest is what it leaves behind.
           cover: foamCover(look) * 0.15,

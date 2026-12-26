@@ -8,7 +8,7 @@ import { DEFAULTS, PRESETS } from '../../../fluid-dynamics/sea/shared/options.ts
 import type { Test } from '../../../fluid-dynamics/sea/shared/tests.ts'
 import { signs } from '../../../fluid-dynamics/sea/shared/tests.ts'
 import '../../../fluid-dynamics/sea/shared/viewer.css'
-import { phone, stop } from '../../../fluid-dynamics/sea/shared/viewer.ts'
+import { phone, stop, whenReady } from '../../../fluid-dynamics/sea/shared/viewer.ts'
 import type { View } from '../../../fluid-dynamics/sea/shared/water.ts'
 import { lookFrom } from '../../../fluid-dynamics/sea/shared/water.ts'
 import { createWholeSea } from '../../../fluid-dynamics/sea/shared/whole-sea.ts'
@@ -433,7 +433,11 @@ export function show(title: string, build: (context: Context) => Sky & { extensi
       since = at
     }
   }
-  requestAnimationFrame(frame)
+  sea.prepare(surface)
+  void whenReady(gl, () => {
+    previous = since = performance.now()
+    requestAnimationFrame(frame)
+  })
 
   if (import.meta.env.DEV) {
     // For automated checks; not in the published site.

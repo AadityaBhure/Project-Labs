@@ -116,19 +116,22 @@ export function createFoam(context: Context, N: number, cell: number) {
   let settling = 0
   // The whole square drifts with the water, so foam never has to be moved between cells.
   const drifted = [0, 0]
+  function prepare(surface: Surface) {
+    if (built === surface.glsl) return
+    step?.dispose()
+    step = createProgram(gl, FULLSCREEN, STEP(surface))
+    built = surface.glsl
+  }
 
   return {
+    prepare,
     memory: N * N * 8 * 2 * (4 / 3),
     /** After a change of sea, the limits may move quickly again. */
     unsettle() {
       settling = 1
     },
     step(surface: Surface, dt: number, eye: [number, number], s: FoamSettings): FoamField {
-      if (built !== surface.glsl) {
-        step?.dispose()
-        step = createProgram(gl, FULLSCREEN, STEP(surface))
-        built = surface.glsl
-      }
+      prepare(surface)
       drifted[0] += s.drift[0] * dt
       drifted[1] += s.drift[1] * dt
       const corner: [number, number] = [Math.round((eye[0] - drifted[0] - size / 2) / cell), Math.round((eye[1] - drifted[1] - size / 2) / cell)]

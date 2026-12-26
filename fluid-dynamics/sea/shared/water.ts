@@ -462,15 +462,19 @@ export function createWater(context: Context, detail: 'high' | 'low') {
   const background = createProgram(gl, FULLSCREEN, skyFragment(light))
   let program: Program | null = null
   let shown = ''
+  function prepare(surface: Surface) {
+    if (shown === surface.glsl) return
+    program?.dispose()
+    program = createProgram(gl, vertex(surface), fragment(surface, light, hollow))
+    shown = surface.glsl
+  }
 
   return {
+    /** Starts what this sea needs, ahead of the first picture. */
+    prepare,
     draw(surface: Surface, view: View, look: Look, patch: Patch | null, field: FoamField | null = null, boat: Pose | null = null, roll: Roll | null = null) {
       const { wind, sharp } = look
-      if (shown !== surface.glsl) {
-        program?.dispose()
-        program = createProgram(gl, vertex(surface), fragment(surface, light, hollow))
-        shown = surface.glsl
-      }
+      prepare(surface)
       const p = program!
       gl.enable(gl.DEPTH_TEST)
       gl.disable(gl.BLEND)

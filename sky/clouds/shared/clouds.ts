@@ -295,7 +295,6 @@ vec3 finish(vec3 c) { return clearFinish(c * uEyes.x); }
     })
     rebuild(way)
     front.rebuild(way, detail)
-    take(true)
   }
   /** Programs for another way of drawing, while they are being made. */
   let coming: { way: Way; painter: Start; shader: Start } | null = null
@@ -770,7 +769,8 @@ void main() {
     },
     /** One frame's worth of painting. `moved` is how many seconds passed in the sky, `dt` in the room. */
     step(moved: number, dt: number, blows: [number, number], view: View) {
-      take()
+      // Only a first picture that nobody waited for has to stop here until its programs are made.
+      take(!painter)
       const carried = (Math.hypot(blows[0], blows[1]) * moved) / 1000
       wind.map[0] += (blows[0] * moved) / 1000
       wind.map[1] += (blows[1] * moved) / 1000
