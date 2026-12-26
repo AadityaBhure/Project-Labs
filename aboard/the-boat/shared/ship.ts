@@ -291,8 +291,10 @@ ${plain ? '' : `
   float deck = ways.b * ways.b * ways.b * 0.35;
   float open = clamp(dot(day, vec3(0.3, 0.55, 0.15)), 0.0, 1.0);
 
-  // Ribs lie so close to the thin hull that its shadow could miss them. Rooms below look for it a little further in.
-  vec3 inboard = vec3(vSpot.y < 1.9 && abs(vSpot.x) > 0.3 && (vSpot.z < -2.42 || vSpot.z > 1.6) ? 0.09 * sign(vSpot.x) * (1.0 - smoothstep(0.16, 0.3, open)) : 0.0, 0.0, 0.0);
+  // Ribs and beams lie so close to the thin hull and deck that their shadow could miss them, and a line of sunlight would leak in.
+  // Dim places below look for it a little further into the room.
+  float dimly = vSpot.y < 1.9 && (vSpot.z < -2.42 || vSpot.z > 1.6) ? 1.0 - smoothstep(0.16, 0.3, open) : 0.0;
+  vec3 inboard = dimly * vec3(abs(vSpot.x) > 0.3 ? 0.09 * sign(vSpot.x) : 0.0, 0.07 * smoothstep(0.85, 1.0, vSpot.y), 0.0);
   vec3 sunAt = SUN * uTurn;
   float facing = dot(n, sunAt);
   float sun = 0.0;
@@ -323,7 +325,8 @@ ${plain ? `
   bool inside = all(greaterThan(vSpot, uLow - 0.08)) && all(lessThan(vSpot, uHigh + 0.08));
   float whole = clamp(open * 1.25, 0.0, 1.0);
   vec3 seen, coat;
-  float glossy = (uSeen.y > 0.5 && inside ? 0.17 : 0.05) + sqrt(blur);
+  // Paint has less varnish on it than wood, and mirrors lamps as a soft patch: sharp, its grain would break them into sparks.
+  float glossy = (uSeen.y > 0.5 && inside ? mix(0.5, 0.17, smoothstep(0.3, 0.9, vFeel.z)) : 0.05) + sqrt(blur);
   if (uSeen.y > 0.5 && inside) {
     vec3 one = (uHigh - vSpot) / r, two = (uLow - vSpot) / r;
     vec3 far = max(one, two);
@@ -469,13 +472,8 @@ void main() { colour = vec4(around(normalize(uSide * vec3(vAt, 1.0)), 0.0), 1.0)
   }
   const whereIs = (p: Vector) => ROOMS.findIndex(({ low, high }) => p.every((v, a) => v > low[a] && v < high[a]))
 
-  const { sight: known } = model
-  /** The blocks that can be seen from a place, nearest first: what they hide is then never coloured. */
+  /** The blocks from near to far: what the near ones hide is then never coloured. */
   function nearest(cells: Cell[], from: Vector): Cell[] {
-    const [x, y, z] = from.map((v, a) => Math.floor((v - known.low[a]) / known.cube))
-    const aboard = [x, y, z].every((k, a) => k >= 0 && k < known.many[a])
-    const mask = aboard ? known.seen[(x * known.many[1] + y) * known.many[2] + z] : ''
-    if (aboard) cells = cells.filter((_, i) => (parseInt(mask[mask.length - 1 - (i >> 2)] ?? '0', 16) >> (i & 3)) & 1)
     const far = (c: Cell) => from.reduce((sum, v, a) => sum + Math.max(c.low[a] - v, 0, v - c.high[a]) ** 2, 0)
     return cells.map((c) => [far(c), c] as const).sort((a, b) => a[0] - b[0]).map(([, c]) => c)
   }

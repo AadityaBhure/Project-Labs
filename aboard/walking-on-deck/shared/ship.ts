@@ -39,9 +39,17 @@ uniform sampler2DShadow uShade;
 float unshaded(vec3 at) {
   if (any(lessThan(at.xy, vec2(0.0))) || any(greaterThan(at.xy, vec2(1.0)))) return 1.0;
   at.z = clamp(at.z, 0.0, 0.9999);
-  float texel = 1.0 / float(textureSize(uShade, 0).x);
-  return 0.25 * (texture(uShade, at + vec3(-1.1, -0.4, 0.0) * texel) + texture(uShade, at + vec3(0.4, -1.1, 0.0) * texel)
-               + texture(uShade, at + vec3(1.1, 0.4, 0.0) * texel) + texture(uShade, at + vec3(-0.4, 1.1, 0.0) * texel));
+  // Weights that change smoothly from point to point, over five by five of them (after Ignacio Castaño). With fewer, light that
+  // grazes a wall draws the points as teeth along each shadow, and they crawl as the boat rolls.
+  float size = float(textureSize(uShade, 0).x);
+  vec2 p = at.xy * size + 0.5, b = floor(p), f = p - b;
+  b = (b - 0.5) / size;
+  vec2 w0 = 4.0 - 3.0 * f, w2 = 1.0 + 3.0 * f;
+  vec2 o0 = ((3.0 - 2.0 * f) / w0 - 2.0) / size, o1 = ((3.0 + f) / 7.0) / size, o2 = (f / w2 + 2.0) / size;
+  #define SEE(X, Y) texture(uShade, vec3(b + vec2(X, Y), at.z))
+  return (w0.y * (w0.x * SEE(o0.x, o0.y) + 7.0 * SEE(o1.x, o0.y) + w2.x * SEE(o2.x, o0.y))
+        + 7.0 * (w0.x * SEE(o0.x, o1.y) + 7.0 * SEE(o1.x, o1.y) + w2.x * SEE(o2.x, o1.y))
+        + w2.y * (w0.x * SEE(o0.x, o2.y) + 7.0 * SEE(o1.x, o2.y) + w2.x * SEE(o2.x, o2.y))) / 144.0;
 }`
 
 const PLACE = /* glsl */ `

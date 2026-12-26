@@ -119,7 +119,6 @@ for t in lit + panes:
                 piece['radius'] = rest[0]
             shapes.append(piece)
         sold[-1]['body'] = {'mass': body['mass'], 'feel': body['feel'], 'pieces': shapes}
-exec(compile(open(os.path.join(HERE, 'sight.py')).read(), 'sight.py', 'exec'))
 boxes = []
 for thing in bpy.data.objects:
     if thing.type != 'EMPTY':
@@ -152,7 +151,7 @@ stuff = []
 for k in KINDS:
     layer, tint, metal, rough, varnish, relief, _, _ = MATERIALS[k]
     stuff.append({'name': k, 'layer': layer, 'tint': [round(c, 4) for c in tint], 'metal': metal, 'rough': rough, 'varnish': varnish, 'relief': relief})
-words = json.dumps({'corners': total, 'count': len(order), 'materials': stuff, 'parts': sold, 'boxes': boxes, 'sight': sight}, separators=(',', ':')).encode()
+words = json.dumps({'corners': total, 'count': len(order), 'materials': stuff, 'parts': sold, 'boxes': boxes}, separators=(',', ':')).encode()
 data = struct.pack('<I', len(words)) + words + b''.join(steps(v, 1 if k in ('kind', 'thin', 'nx', 'ny', 'nz') else 2) for k, v in columns.items()) + packed
 squeezed = gzip.compress(data, 9, mtime=0)
 for old in glob.glob(os.path.join(SHARED, 'boat-*.bin')):

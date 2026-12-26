@@ -31,15 +31,6 @@ export interface Part {
   body?: { mass: number; feel: string; pieces: unknown[] }
 }
 
-/** Which blocks of the boat can be seen from each of the cubes that the space on board is cut into (blender/sight.py). */
-export interface Sight {
-  low: Vector
-  cube: number
-  many: Vector
-  /** For each cube a number in base sixteen, with one bit for each block, the first block last. */
-  seen: string[]
-}
-
 export interface Material {
   name: string
   /** Which of the pictures it is made of, and the tint over it. */
@@ -57,7 +48,6 @@ export interface DetailedModel {
   materials: Material[]
   parts: Part[]
   boxes: Box[]
-  sight: Sight
   /** The pictures of the materials and their relief, then the light: from the sky, where it comes from, and lamps. */
   pictures: { colour: ImageBitmap[]; relief: ImageBitmap[]; light: ImageBitmap[] }
 }
@@ -87,7 +77,7 @@ async function shape() {
   const data = await new Response(new Blob(pieces).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
   const bytes = new Uint8Array(data)
   const long = new DataView(data).getUint32(0, true)
-  const words = JSON.parse(new TextDecoder().decode(bytes.subarray(4, 4 + long))) as Pick<DetailedModel, 'materials' | 'parts' | 'boxes' | 'sight'> & { corners: number; count: number }
+  const words = JSON.parse(new TextDecoder().decode(bytes.subarray(4, 4 + long))) as Pick<DetailedModel, 'materials' | 'parts' | 'boxes'> & { corners: number; count: number }
   let from = 4 + long
   const n = words.corners
   const corners = new ArrayBuffer(n * CORNER)

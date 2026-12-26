@@ -204,6 +204,6 @@ def weighs(grams, feel, *pieces):
     return {'mass': grams / 1000, 'feel': feel, 'pieces': pieces}
 
 
-for piece in ('hull', 'deck', 'house', 'below', 'gear'):
+for piece in ('hull', 'deck', 'house', 'below', 'gear', 'apart'):
     exec(compile(open(os.path.join(HERE, piece + '.py'), encoding='utf8').read(), piece + '.py', 'exec'))
 exec(compile(open(os.path.join(HERE, 'export.py'), encoding='utf8').read(), 'export.py', 'exec'))

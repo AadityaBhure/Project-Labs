@@ -44,19 +44,18 @@ const FINE: [Size, Feel, lean?: number, heel?: number][] = [
   // the galley: the counter around the sink, its raised edge, and the front below
   [[-1.5, -0.42, LOW, 0.09, 2.5, 4.0], 'wood'], [[-1.5, -0.93, 0.09, COUNTER, 3.14, 4.0], 'wood'], [[-0.57, -0.42, 0.09, COUNTER, 3.14, 4.0], 'wood'],
   [[-0.94, -0.56, 0.09, COUNTER, 3.14, 3.29], 'wood'], [[-0.94, -0.56, 0.09, COUNTER, 3.63, 4.0], 'wood'],
-  [[-0.445, -0.41, 0.2, 0.272, 3.14, 4.012], 'wood'], [[-1.3, -0.41, 0.2, 0.272, 3.985, 4.012], 'wood'], [[-1.5, -0.98, 0.09, COUNTER, 2.42, 3.15], 'wood'],
+  [[-0.445, -0.41, 0.2, 0.272, 3.14, 4.012], 'wood'], [[-0.95, -0.41, 0.2, 0.272, 3.985, 4.012], 'wood'], [[-1.5, -0.98, 0.09, COUNTER, 2.42, 3.15], 'wood'],
   // the cooker, what pots stand on, and the rail around it
   [[-0.98, -0.45, -0.1, 0.265, 2.58, 3.142], 'metal'], [[-0.93, -0.55, 0.26, 0.2965, 2.68, 3.06], 'metal'],
   [[-0.985, -0.965, 0.25, 0.331, 2.6, 3.14], 'metal'], [[-0.475, -0.455, 0.25, 0.331, 2.6, 3.14], 'metal'], [[-0.98, -0.46, 0.25, 0.331, 2.595, 2.615], 'metal'], [[-0.98, -0.46, 0.25, 0.331, 3.125, 3.145], 'metal'],
   // the tap
   [[-1.015, -0.985, COUNTER, 0.5, 3.445, 3.475], 'metal'], [[-1.03, -0.97, COUNTER, 0.32, 3.34, 3.58], 'metal'],
-  // the cupboard on the wall, the shelf for jars and the rack behind the sink
+  // the cupboard on the wall, the shelf for jars, and what stands in the rack behind the sink
   [[-1.28, -0.72, 0.68, 1.1, 2.42, 2.742], 'wood'], [[-0.72, -0.12, 0.79, 0.8155, 2.42, 2.56], 'wood'], [[-0.72, -0.12, 0.81, 0.84, 2.548, 2.56], 'wood'],
-  [[-1.5, -1.14, 0.49, 0.5155, 3.2, 3.95], 'wood'], [[-1.152, -1.14, 0.51, 0.545, 3.2, 3.95], 'wood'],
-  [[-1.32, -1.15, 0.515, 0.575, 3.295, 3.465], 'china'], [[-1.3, -1.17, 0.515, 0.6, 3.535, 3.665], 'china'],
+  [[-1.219, -1.049, 0.575, 0.634, 3.295, 3.465], 'china'], [[-1.168, -1.038, 0.575, 0.66, 3.535, 3.665], 'china'],
   // the desk, its edges and its lamp
   [[0.5, 1.45, 0.13, 0.1735, 3.2, 4.0], 'wood'], [[0.545, 1.45, LOW, 0.14, 3.21, 3.99], 'wood'], [[0.488, 0.505, 0.14, 0.19, 3.3, 3.9], 'wood'],
-  [[0.6, 1.4, 0.15, 0.195, 3.19, 3.212], 'wood'], [[0.6, 1.4, 0.15, 0.195, 3.985, 4.007], 'wood'], [[1.155, 1.245, 0.17, 0.185, 3.205, 3.295], 'metal'], [[1.19, 1.21, 0.18, 0.42, 3.24, 3.26], 'metal'],
+  [[0.6, 1.125, 0.15, 0.195, 3.19, 3.212], 'wood'], [[0.6, 0.945, 0.15, 0.195, 3.985, 4.007], 'wood'], [[0.99, 1.08, 0.17, 0.185, 3.225, 3.315], 'metal'], [[1.025, 1.045, 0.18, 0.42, 3.26, 3.28], 'metal'],
   // the bed and the lockers beside it
   [[-0.74, 0.74, -0.35, 0.165, -5.4, -3.44], 'wood'], [[-0.7, 0.7, 0.16, 0.3, -5.4, -3.48], 'soft'],
   [[-1.62, -1.02, -0.35, 0.3, -4.92, -1.98], 'wood'], [[1.02, 1.62, -0.35, 0.3, -4.92, -1.98], 'wood'],
@@ -70,7 +69,7 @@ const FINE: [Size, Feel, lean?: number, heel?: number][] = [
   [[1.0, 1.75, -0.8, 1.12, -1.68, -1.54], 'wood'], [[-1.75, -1.0, -0.8, 1.12, -1.68, -1.54], 'wood'], [[1.0, 1.75, -0.9, 1.16, 2.3, 2.44], 'wood'], [[-1.75, -1.0, -0.9, 1.16, 2.3, 2.44], 'wood'],
   [[-1.7, 1.7, -0.6, 1.1, -5.52, -5.42], 'wood'], [[-1.2, 1.2, -0.9, 1.4, 6.02, 6.12], 'wood'],
   // the fire extinguisher
-  [[0.333, 0.417, 0.87, 1.14, 1.178, 1.262], 'metal'],
+  [[0.366, 0.45, 0.87, 1.14, 1.378, 1.462], 'metal'],
 ]
 /** Boxes for people that are finer above, or were only there to keep shoulders off the hull. */
 const instead = (b: Box): boolean => {
@@ -109,14 +108,23 @@ export function createPlaces(boxes: Box[]): Fixed[] {
       }
     }
   }
-  // The shelves for books in the bow follow the hull.
-  for (const side of [-1, 1]) {
-    for (let f = 4.2; f < 5.74; f += 0.1937) {
-      const [x, slope] = [half(f + 0.097, 0.6) + 0.055, (half(f + 0.194, 0.6) - half(f, 0.6)) / 0.194]
-      const turn = -side * Math.atan(slope)
-      for (const [inwards, wide, y0, y1] of [[0.13, 0.075, 0.55, 0.5935], [0.195, 0.006, 0.585, 0.635]]) {
-        const m = side * (x - inwards)
-        out.push(block([m - wide, m + wide, y0, y1, f - 0.01, f + 0.204], 'wood', 0, 0, turn))
+  // Shelves and low boards that follow the hull: how far their middle is from its side, half as wide as they are.
+  const follows: [sides: number[], f0: number, f1: number, from: number, wide: number, y0: number, y1: number][] = [
+    // the shelves for books in the bow, and their edge
+    [[-1, 1], 4.2, 5.74, 0.13, 0.075, 0.55, 0.5935], [[-1, 1], 4.2, 5.74, 0.195, 0.006, 0.585, 0.635],
+    // the plates' shelf in the galley, and its edge
+    [[-1], 3.2, 3.93, 0.1675, 0.1075, 0.545, 0.575], [[-1], 3.2, 3.93, 0.27, 0.006, 0.565, 0.605],
+    // along the back of the galley, the desk and the lockers in the aft cabin
+    [[-1], 2.47, 4.0, 0.085, 0.032, 0.2, 0.3125], [[1], 3.2, 4.0, 0.085, 0.032, 0.13, 0.2325], [[-1, 1], -4.915, -1.985, 0.085, 0.032, 0.25, 0.3625],
+  ]
+  for (const [sides, f0, f1, from, wide, y0, y1] of follows) {
+    const n = Math.ceil((f1 - f0) / 0.2)
+    const long = (f1 - f0) / n
+    for (const side of sides) {
+      for (let f = f0; f < f1 - long / 2; f += long) {
+        const [x, slope] = [half(f + long / 2, y1) + 0.055, (half(f + long, y1) - half(f, y1)) / long]
+        const m = side * (x - from)
+        out.push(block([m - wide, m + wide, y0, y1, f - 0.01, f + long + 0.01], 'wood', 0, 0, -side * Math.atan(slope)))
       }
     }
   }

@@ -5,6 +5,7 @@ PORT = (0.62, 0.90)                         # lowest and highest
 WIDE = (PORT[1] - PORT[0]) / 2
 lines = sorted({round(-7 + 14 * i / 56, 4) for i in range(57)} | {round(p + d * WIDE, 4) for p in PORTS for d in (-1, 1)} | {-5.45, 6.05})
 lines = [f for i, f in enumerate(lines) if i == 0 or f - lines[i - 1] > 0.05 or f in (-5.45, 6.05) or any(abs(abs(f - p) - WIDE) < 1e-3 for p in PORTS)]
+lines = [f for f in lines if not any(abs(f - p) < WIDE - 1e-3 for p in PORTS)]  # none across a window, whose corners would not meet it
 in_port = lambda f0, f1: any(p - WIDE - 0.01 <= f0 and f1 <= p + WIDE + 0.01 for p in PORTS)  # noqa: E731
 
 
@@ -30,6 +31,35 @@ def skin_way(side, f, y):
     n = a.cross(b)
     n = n if n.x * side > 0 else -n
     return n.normalized() if n.length > 1e-9 else V(side, 0, 0)
+
+
+MIDDLE = sum(PORT) / 2
+
+
+def port_way(side, p):
+    """The middle of a porthole on the hull, the way it looks, and two ways across it: along the boat and up."""
+    way = skin_way(side, p, MIDDLE)
+    along = way.cross(UP).normalized()
+    along = along if along.y > 0 else -along
+    high = along.cross(way)
+    return skin_at(side, p, MIDDLE), way, along, high if high.z > 0 else -high
+
+
+def around_port(side, p, corners):
+    """The hull around a round hole. Its outer edge has only the corners of the faces beside it, so no cracks show."""
+    middle, _, along, high = port_way(side, p)
+    N = 32
+    points = [skin_at(side, f, y) for f, y in corners]
+    for i in range(N):
+        t = 2 * math.pi * (i / N + 1 / 8)
+        q = middle + (along * math.cos(t) + high * math.sin(t)) * 0.126
+        points.append(skin_at(side, q.y, q.z))
+    faces = []
+    for k in range(4):  # a fan at each corner, and one face along each side
+        ends = [4 + (k * N // 4 + i - N // 8) % N for i in range(N // 4 + 1)]
+        faces += [(k, a, b) for a, b in zip(ends, ends[1:])]
+        faces.append((k, ends[-1], (k + 1) % 4))
+    return points, faces
 
 
 def skin(inside):
@@ -58,40 +88,59 @@ def skin(inside):
                     continue
                 a = i * n + j
                 names.setdefault('boards' if inside else ROWS[j], []).append((a, a + n, a + n + 1, a + 1))
+        if not inside:  # in one piece with the hull around it, so that light and paint run on
+            for p in PORTS:
+                f0, f1 = p - WIDE, p + WIDE
+                more, faces = around_port(side, p, [(f1, PORT[1]), (f0, PORT[1]), (f0, PORT[0]), (f1, PORT[0])])
+                first = len(points)
+                run = {}
+                for i in (0, 1):
+                    line = min(range(len(use_lines)), key=lambda k: abs(use_lines[k] - (f0, f1)[i]))
+                    run[i] = [spots[line * n + HOLE + k][0] for k in (0, 1)]
+                for q in more:
+                    a, b = (q.y - f0) / (f1 - f0), (q.z - PORT[0]) / (PORT[1] - PORT[0])
+                    low, high = (run[0][k] * (1 - a) + run[1][k] * a for k in (0, 1))
+                    points.append(q)
+                    ways.append(skin_way(side, q.y, q.z))
+                    spots.append((low * (1 - b) + high * b, q.y))
+                names['cream'] += [tuple(first + i for i in face) for face in faces]
         for name, faces in names.items():
             boat.add(points, ways, spots, faces, name)
 
 
 skin(False)
 skin(True)
-MIDDLE = sum(PORT) / 2
 for p in PORTS:
     for side in (-1, 1):
         N = 32
         wall = lambda u, v, inn: skin_at(side, p + u, MIDDLE + v, inn)  # noqa: E731
         square = lambda t: (math.cos(t) * WIDE / max(abs(math.cos(t)), abs(math.sin(t))), math.sin(t) * WIDE / max(abs(math.cos(t)), abs(math.sin(t))))  # noqa: E731
-        hole = lambda t: (math.cos(t) * 0.105, math.sin(t) * 0.105)  # noqa: E731
         angles = [2 * math.pi * i / N for i in range(N + 1)]
         ring = lambda fns, name, out: boat.add(  # noqa: E731
             points := [fn(t) for t in angles for fn in fns], [out(q) if callable(out) else out for q in points], [(q.z, q.y) for q in points],
             [(2 * i, 2 * i + 2, 2 * i + 3, 2 * i + 1) for i in range(N)], name)
         facing = lambda q: skin_way(side, q.y, q.z)  # noqa: E731
         near = lambda fn, k, inn: lambda t: wall(*(c * k for c in fn(t)), inn)  # noqa: E731
-        ring((near(square, 1, 0), near(hole, 1.2, 0)), 'cream', facing)
-        ring((near(square, 1.07, 0.012), near(square, 0.93, 0.012)), 'cream', facing)  # behind the seams round it
+        # The window stands square to the hull, which slants. So its holes are round in its own plane, and what it is
+        # screwed to is flat there; cut straight across the boat, they would leave a gap beside it near the bow.
+        middle, way, side_way, high = port_way(side, p)
+
+        def flat(q, inn):
+            """The place in the window's plane, this far inboard, that has the same height and distance along the boat."""
+            o = middle - way * inn
+            return Vector((o.x - (way.y * (q.y - o.y) + way.z * (q.z - o.z)) / way.x, q.y, q.z))
+
+        hole = lambda t, r, inn: middle - way * inn + (side_way * math.cos(t) + high * math.sin(t)) * r  # noqa: E731
         # inside, a painted block that the window is screwed to
-        ring((near(square, 1.1, 0.076), near(hole, 1, 0.076)), 'white', lambda q: -facing(q))
+        ring((lambda t: flat(near(square, 1.1, 0)(t), 0.076), lambda t: hole(t, 0.105, 0.076)), 'white', -way)
         for k in range(4):
             t0, t1 = math.pi * (0.5 * k - 0.25), math.pi * (0.5 * k + 0.25)
-            edge = [near(square, 1.1, inn)(t) for inn in (0.076, 0.05) for t in (t0, t1)]
-            boat.quad(edge[0], edge[1], edge[3], edge[2], 'white', (edge[0] + edge[1]) / 2 - wall(0, 0, 0.076))
-        middle, way = wall(0, 0, 0), skin_way(side, p, MIDDLE)
+            edge = [flat(near(square, 1.1, 0)(t), 0.076) for t in (t0, t1)] + [near(square, 1.1, 0.045)(t) for t in (t0, t1)]
+            boat.quad(edge[0], edge[1], edge[3], edge[2], 'white', (edge[0] + edge[1]) / 2 - flat(middle, 0.076))
         # a turned frame outside, a hinged one with its screws inside
         boat.lathe(middle - way * 0.07, way, [(0.098, 0), (0.098, 0.078), (0.104, 0.084), (0.124, 0.082), (0.13, 0.076), (0.13, 0.066)], 'chrome', 26)
-        boat.lathe(middle - way * 0.075, -way, [(0.135, 0), (0.135, 0.008), (0.128, 0.014), (0.112, 0.015), (0.106, 0.026), (0.092, 0.026), (0.088, 0.018), (0.088, 0.0)], 'chrome', 26)
-        side_way = way.cross(UP).normalized()
-        high = side_way.cross(way)
-        high = high if high.z > 0 else -high
+        boat.lathe(middle - way * 0.078, way, [(0.097, 0.09), (0.097, 0)], 'chrome', 26)  # what one sees looking through it
+        boat.lathe(middle - way * 0.075, -way, [(0.135, 0), (0.135, 0.008), (0.128, 0.014), (0.112, 0.015), (0.106, 0.026), (0.092, 0.026), (0.088, 0.018), (0.088, 0.0), (0.135, 0.0)], 'chrome', 26)
         for k in range(8):
             a = math.pi * k / 4 + math.pi / 8
             boat.lathe(middle + (side_way * math.cos(a) + high * math.sin(a)) * 0.117 + way * 0.012, way, [(0.0045, 0), (0.0035, 0.003), (0, 0.003)], 'chrome', 6)

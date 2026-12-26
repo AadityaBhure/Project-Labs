@@ -2,7 +2,7 @@
 
 HOUSE = (-1.6, 2.4, 1.1)    # wheelhouse: aft, forward, half width outside
 TRUNK = (-5.4, -1.6, 0.95)  # raised roof of the aft cabin
-HATCH = (4.05, 4.65, 0.3)
+HATCH = (4.02, 4.68, 0.335)  # its edges lie inside the frame around it
 cuts = [HOUSE, TRUNK, HATCH]
 stops = sorted({-7.0, 7.0, *(c for cut in cuts for c in cut[:2])})
 upper, under = ([], [], []), ([], [], [])

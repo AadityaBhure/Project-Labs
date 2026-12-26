@@ -300,9 +300,8 @@ boat.quad((-INNER, -0.5, AFT_WELL[1]), (AFT_WAY[1], -0.5, AFT_WELL[1]), (AFT_WAY
 for x0, x1, f in ((WAY[0], INNER, WELL[0]), (-INNER, AFT_WAY[1], AFT_WELL[1])):  # brass along the edge of the floor
     boat.box(x0, x1, FLOOR - 0.012, FLOOR + 0.003, f - 0.012, f + 0.012, 'brass', 0.003)
 # handholds beside the steps
-for x, y0, y1, f in ((WAY[0] + 0.05, 1.0, 1.38, 2.47), (AFT_WAY[1] + 0.055, 0.75, 1.15, -1.53)):
-    way = AHEAD
-    boat.tube(curve([(x, y0, f), (x, y0 + 0.02, f + 0.045), (x, y1 - 0.02, f + 0.045), (x, y1, f)], 5), 0.009, 'brass', 10)
+for x, y0, y1, f, out in ((WAY[0] + 0.05, 0.66, 1.0, 2.449, 0.05), (AFT_WAY[1] + 0.055, 0.75, 1.15, -1.599, -0.05)):
+    boat.tube(curve([(x, y0, f), (x, y0 + 0.02, f + out), (x, y1 - 0.02, f + out), (x, y1, f)], 5), 0.009, 'brass', 10)
 
 # wainscot under the windows
 boat.panelled((INNER, FLOOR + 0.0, 0.13), -AHEAD, UP, (1.1, 1.03), 3, [1, 0.42], 'mahogany', 'honey')
@@ -388,7 +387,7 @@ def gauge(x, along, r, where):
 
 
 for x, word, where in ((-0.78, 'speed', SPEED), (-0.14, 'engine', REVS)):  # dials with needles
-    p = gauge(x, 0.17, 0.05, where)
+    p = gauge(x, 0.176, 0.05, where)
     needle = part(f'part-needle-{word}', (p.x, p.z, p.y))
     needle.sweep([p + FACE * 0.0105 - SLOPE * 0.012, p + FACE * 0.0105 + SLOPE * 0.04], rounded(0.005, 0.0012, 0.0004, 1), 'signal', up=FACE, sizes=[1, 0.35])
     needle.lathe(p + FACE * 0.009, FACE, [(0.006, 0), (0.005, 0.0035), (0, 0.004)], 'black', 12)
@@ -454,7 +453,7 @@ def cushion(name, middle, u, v, wide, tall, thick, cloth, where, cells=10):
     it.pillow(middle, u, v, wide, tall, thick, cloth, where, cells)
 
 
-for i, (x, y, f, a, where, name) in enumerate(((0.86, 1.04, -1.31, 0.2, FLORAL, 'print'), (-0.20, 1.035, -1.31, -0.13, CURTAIN, 'print'), (0.02, 1.0, -1.23, 0.32, None, 'linen'))):
+for i, (x, y, f, a, where, name) in enumerate(((0.79, 1.04, -1.31, 0.2, FLORAL, 'print'), (-0.14, 1.035, -1.31, -0.13, CURTAIN, 'print'), (0.02, 1.0, -1.23, 0.32, None, 'linen'))):
     u, v = tilt(a)
     cushion(f'cushion-{i + 1}', (x, y, f), -u, v - AHEAD * 0.33, 0.4, 0.38, 0.15, name, where)
 
@@ -504,7 +503,7 @@ speaker.tube(curve(loop, 5), 0.0021, 'signal-cloth', 6)
 boat.box(S0 - 0.01, INNER, 1.405, 1.425, -1.55, -1.375, 'mahogany', 0.006)
 boat.box(S0 - 0.01, INNER, 1.425, 1.45, -1.386, -1.372, 'mahogany', 0.005)  # a low edge so that nothing slides off
 for x in (S0 + 0.06, 0.36, INNER - 0.05):
-    boat.sweep([(x, 1.31, -1.545), (x, 1.33, -1.5), (x, 1.4, -1.42)], rounded(0.018, 0.02, 0.006, 2), 'mahogany', up=X)
+    boat.sweep([(x, 1.376, -1.545), (x, 1.38, -1.5), (x, 1.4, -1.42)], rounded(0.018, 0.02, 0.006, 2), 'mahogany', up=X)
 use('shelf', AFT_WAY[1] + 0.02, INNER, 1.42, 1.46, -1.55, -1.38)
 RADIO = 0.62
 R0 = 1.425
@@ -582,8 +581,8 @@ def dome(word, x, y, f):
 
 
 dome('house', 0, roof_at(0) - 0.05, 0.12)
-# a fire extinguisher by the helm, and a pair of binoculars on it
-e = V(0.375, FLOOR + 0.42, 1.22)
+# a fire extinguisher beside the steps, and a pair of binoculars on the helm
+e = V(0.408, FLOOR + 0.42, 1.42)
 boat.lathe(e, UP, [(0, 0), (0.034, 0.002), (0.041, 0.012), (0.041, 0.2), (0.034, 0.225), (0.014, 0.24), (0.014, 0.255)], 'signal', 24)
 boat.lathe(e + UP * 0.25, UP, [(0.018, 0), (0.018, 0.02), (0, 0.022)], 'black', 14)
 boat.sweep([e + UP * 0.262 - AHEAD * 0.03, e + UP * 0.275 + AHEAD * 0.045], rounded(0.018, 0.008, 0.002, 1), 'black')
