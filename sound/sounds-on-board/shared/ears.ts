@@ -161,10 +161,11 @@ export function createEars(_model?: unknown, band?: Band): Ears {
     const way: Way = ways.get(v.space)!
     const [x, y, z] = way.from ?? v.at
     for (const [p, to] of [[v.panner.positionX, x], [v.panner.positionY, y], [v.panner.positionZ, z]] as const) if (Math.abs(p.value - to) > 0.002) p.value = to
-    // What came through a door has already travelled to it.
-    const before = way.from ? v.near / (v.near + 0.5 * Math.hypot(x - v.at[0], y - v.at[1], z - v.at[2])) : 1
+    // What came through a door has already travelled to it, and water along the planks had to come up over her side.
+    const before = way.from ? v.near / (v.near + (v.space === 'water' ? 1 : 0.5) * Math.hypot(x - v.at[0], y - v.at[1], z - v.at[2])) : 1
     const to = v.level * v.loud * way.much * before
-    const inside = here === 'out' ? 0 : 0.42
+    // The sea comes in through every plank at once, so what is let in already holds most of its echo.
+    const inside = here === 'out' ? 0 : v.group === 'sea' ? 0.14 : 0.42
     const far = Math.hypot(x - eye[0], y - eye[1], z - eye[2])
     const sent = (inside * v.near) / (v.near + Math.max(0, 0.45 * (far - v.near)))
     if (at_once) {
@@ -282,10 +283,10 @@ export function createEars(_model?: unknown, band?: Band): Ears {
       water!.connect(v.gain, output)
       voices.set(name, v)
     }
-    sea('port', PLACES.port, [-1.7, 0, 0], 'sea', LOUD.hull, 1.6)
-    sea('starboard', PLACES.starboard, [1.7, 0, 0], 'sea', LOUD.hull, 1.6)
-    sea('bow', PLACES.bow, [0, 0.1, BOW], 'sea', LOUD.hull, 2.2)
-    sea('stern', PLACES.stern, [0, 0, STERN], 'sea', LOUD.hull, 2)
+    sea('port', PLACES.port, [-1.7, 0, 0], 'water', LOUD.hull, 1.6)
+    sea('starboard', PLACES.starboard, [1.7, 0, 0], 'water', LOUD.hull, 1.6)
+    sea('bow', PLACES.bow, [0, 0.1, BOW], 'water', LOUD.hull, 2.2)
+    sea('stern', PLACES.stern, [0, 0, STERN], 'water', LOUD.hull, 2)
     ;([[0, -1], [1, 0], [0, 1], [-1, 0]] as const).forEach(([x, z], i) => sea(`around${i}`, PLACES.around + i, [x * 30, 0, z * 30], 'out', LOUD.around, 30))
     sea('rigging', PLACES.rigging, MAST, 'out', LOUD.rigging, 4)
     wind = [0, 1].map((side) => {
@@ -653,7 +654,7 @@ export function createEars(_model?: unknown, band?: Band): Ears {
     details() {
       if (!own || !context) return []
       if (!ready) return ['This browser cannot run sound beside the page, so the engines and the sea stay silent.']
-      const where = { out: 'on deck', house: 'in the wheelhouse', fore: 'in the forward cabin', aft: 'in the aft cabin', bilge: '', sea: '' }[here]
+      const where = { out: 'on deck', house: 'in the wheelhouse', fore: 'in the forward cabin', aft: 'in the aft cabin', bilge: '', sea: '', water: '' }[here]
       return [`Sound: ${Math.round(context.sampleRate / 1000)} kHz, ${voices.size} steady sources, heard ${where}`, ...(band?.details() ?? [])]
     },
     ...(import.meta.env.DEV ? { probe: () => ({ context, out, groups, voices, ways, here, last, strain, climbs, rooms, steaming }) } : {}),

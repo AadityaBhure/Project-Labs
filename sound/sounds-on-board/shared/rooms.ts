@@ -3,13 +3,18 @@
  *
  * Sound goes through an open door almost whole. Through a shut one, or through planks, mostly the deep part comes
  * across: a wall twice as heavy, or a pitch twice as high, lets through half as much.
+ *
+ * What fills the air outside is much softer inside, even through an open door: only what meets the opening gets in, and
+ * curtains, cushions and thin boards swallow it. For an opening of S square metres into a cabin that swallows as much as
+ * A square metres of nothing would, that is S / A of its power: about 8 dB less through a wheelhouse door, 13 through
+ * the hatch. Shut wood and glass of this thickness take away 20 to 25.
  */
 
 import type { Vector } from '../../../aboard/walking-on-deck/shared/model.ts'
 import { createNoise } from './filters.ts'
 
-export type Space = 'out' | 'house' | 'fore' | 'aft' | 'bilge' | 'sea'
-const SPACES: Space[] = ['out', 'house', 'fore', 'aft', 'bilge', 'sea']
+export type Space = 'out' | 'house' | 'fore' | 'aft' | 'bilge' | 'sea' | 'water'
+const SPACES: Space[] = ['out', 'house', 'fore', 'aft', 'bilge', 'sea', 'water']
 
 /** Which space a place on board is in. */
 export function spaceOf([x, y, z]: Vector): Space {
@@ -31,6 +36,8 @@ interface Gap {
   open(): number
   /** Share of the loudness that comes through when it is shut, and up to which pitch. */
   shut: [number, number]
+  /** The same for what comes in from outside, and the share that comes in when it is open. */
+  into?: [number, number, number]
 }
 export interface Way {
   /** Share of the loudness that arrives, the pitch above which it is dulled, and where it seems to come from. */
@@ -41,22 +48,27 @@ export interface Way {
 
 export function createRooms(open: (name: string) => number) {
   const gaps: Gap[] = [
-    { between: ['out', 'house'], at: [-1.12, 1.4, -0.55], open: () => open('door-port'), shut: [0.2, 800] },
-    { between: ['out', 'house'], at: [1.12, 1.4, -0.55], open: () => open('door-starboard'), shut: [0.2, 800] },
+    { between: ['out', 'house'], at: [-1.12, 1.4, -0.55], open: () => open('door-port'), shut: [0.2, 800], into: [0.09, 700, 0.42] },
+    { between: ['out', 'house'], at: [1.12, 1.4, -0.55], open: () => open('door-starboard'), shut: [0.2, 800], into: [0.09, 700, 0.42] },
     { between: ['house', 'fore'], at: [0.66, 0.75, -2.36], open: () => 0.8, shut: [0.2, 700] },
     { between: ['house', 'aft'], at: [-0.72, 0.75, 1.5], open: () => 0.8, shut: [0.2, 700] },
-    { between: ['out', 'fore'], at: [0, 1.4, -4.35], open: () => open('hatch'), shut: [0.14, 650] },
-    { between: ['out', 'aft'], at: [0, 1.5, 3.5], open: () => 0, shut: [0.13, 600] },
+    { between: ['out', 'fore'], at: [0, 1.4, -4.35], open: () => open('hatch'), shut: [0.14, 650], into: [0.06, 600, 0.25] },
+    { between: ['out', 'aft'], at: [0, 1.5, 3.5], open: () => 0, shut: [0.13, 600], into: [0.06, 550, 0.06] },
     // The engines lie under the floor of the wheelhouse, behind boards with matting under them.
     { between: ['bilge', 'house'], at: [0, 0.45, -0.4], open: () => 0, shut: [0.36, 1100] },
     { between: ['bilge', 'fore'], at: [0, -0.2, -2.4], open: () => 0, shut: [0.24, 620] },
     { between: ['bilge', 'aft'], at: [0, -0.1, 1.6], open: () => 0, shut: [0.26, 650] },
     { between: ['bilge', 'out'], at: [0, 0.9, -0.4], open: () => 0, shut: [0.1, 420] },
-    // Through planks from the water, with an ear nearly against them.
+    // The propellers and the blows of the waves shake the hull itself.
     { between: ['sea', 'fore'], at: [0, -0.3, -4], open: () => 0, shut: [0.55, 900] },
     { between: ['sea', 'aft'], at: [0, -0.2, 3.6], open: () => 0, shut: [0.55, 900] },
     { between: ['sea', 'house'], at: [0, 0.4, 0], open: () => 0, shut: [0.16, 500] },
     { between: ['sea', 'out'], at: [0, 0, 0], open: () => 1, shut: [1, 20000] },
+    // Water that laps and runs along the planks: three centimetres of wood, with frames and lining boards behind them.
+    { between: ['water', 'fore'], at: [0, -0.3, -4], open: () => 0, shut: [0.2, 480] },
+    { between: ['water', 'aft'], at: [0, -0.2, 3.6], open: () => 0, shut: [0.2, 480] },
+    { between: ['water', 'house'], at: [0, 0.4, 0], open: () => 0, shut: [0.06, 380] },
+    { between: ['water', 'out'], at: [0, 0, 0], open: () => 1, shut: [1, 20000] },
   ]
   const ways = new Map<Space, Way>(SPACES.map((s) => [s, { much: 0, dull: 20000, from: null }]))
   return {
@@ -67,13 +79,15 @@ export function createRooms(open: (name: string) => number) {
       for (let round = 0; round < 3; round++) {
         for (const g of gaps) {
           const e = Math.min(1, Math.max(0, g.open())) ** 0.6
-          const much = g.shut[0] + (0.85 - Math.min(0.85, g.shut[0])) * e
-          const dull = g.shut[1] * (16000 / g.shut[1]) ** e
           for (const [a, b] of [g.between, [g.between[1], g.between[0]] as [Space, Space]]) {
             const beyond = ways.get(b)!
             const here = ways.get(a)!
             // What is heard over the sea has not been under it.
-            if (a === 'out' && b === 'sea') continue
+            if (a === 'out' && (b === 'sea' || b === 'water')) continue
+            // `here` is where the sound sets out, `beyond` is one step nearer to the listener.
+            const [least, pitch, most] = a === 'out' && g.into ? g.into : [...g.shut, Math.max(0.85, g.shut[0])]
+            const much = least + (most - least) * e
+            const dull = pitch * (16000 / pitch) ** e
             if (beyond.much * much > here.much * 1.001 && a !== to) Object.assign(here, { much: beyond.much * much, dull: Math.min(beyond.dull, dull), from: beyond.from ?? g.at })
           }
         }
