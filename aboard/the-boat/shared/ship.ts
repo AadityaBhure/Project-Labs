@@ -17,7 +17,7 @@ import type { Cell, DetailedModel, Part } from './model.ts'
 import { CORNER, LAYERS, SCALE } from './model.ts'
 
 /** Texture units that neither the sea nor a sky with clouds needs while the boat, or the water around it, is drawn. */
-const [UNIT, COLOUR, RELIEF, LIGHT, ROOM] = [3, 4, 5, 6, 7]
+const [UNIT, COLOUR, RELIEF, LIGHT, ROOM, SCREEN, SCALED] = [3, 4, 5, 6, 7, 14, 15]
 
 /** The rooms, and where the picture of each is taken from. Outside it is taken from the viewer's eye. */
 export const ROOMS: { low: Vector; high: Vector; middle: Vector }[] = [
@@ -54,13 +54,25 @@ vec3 around(vec3 way, float rough) {
 }`
 
 /** More light than the boat finds by itself. */
+/** A picture that changes, instead of the printed one. */
+export interface Live {
+  canvas: HTMLCanvasElement
+  /** Set by whoever draws it; the ship then takes it over and clears this. */
+  changed: boolean
+  /** How bright it shines, 0 to 1. */
+  shines: number
+}
 export interface Extra {
   /** Defines vec3 dancing(vec3 spot, vec3 n, mat3 turn, float open), light that comes up off the water to a place on board. */
   glsl: string
   /** Another way to mirror her in the water, instead of MIRRORED. */
   mirrored: string
   bind(program: Program): void
+  /** What the phone and the dial of the radio show. */
+  live?: { screen: Live; dial: Live }
 }
+/** Where they are on the sheet of prints (blender/boat.py and house.py): left, top, width, height. */
+const PRINTED = { screen: [960, 256, 64, 137], dial: [527, 463, 290, 70] }
 
 export function createDetailedShip(context: Context, model: DetailedModel, detail: 'high' | 'low', extra?: Extra) {
   const { gl } = context
@@ -105,6 +117,30 @@ export function createDetailedShip(context: Context, model: DetailedModel, detai
     [LIGHT, sheets(model.pictures.light, gl.RGBA8, false)],
   ]
 
+  // ---------------------------------------------------------------- pictures that change
+
+  const lively = extra?.live ? ([['screen', SCREEN], ['dial', SCALED]] as const).map(([name, at]) => {
+    const live = extra.live![name]
+    const { width, height } = live.canvas
+    const texture = gl.createTexture()
+    gl.activeTexture(gl.TEXTURE0 + at)
+    gl.bindTexture(gl.TEXTURE_2D, texture)
+    gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(Math.max(width, height))) + 1, gl.SRGB8_ALPHA8, width, height)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
+    for (const w of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, w, gl.CLAMP_TO_EDGE)
+    if (context.anisotropy) gl.texParameterf(gl.TEXTURE_2D, context.anisotropy.ext.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(4, context.anisotropy.most))
+    return { live, at, texture }
+  }) : []
+  function refresh() {
+    for (const { live, at, texture } of lively) {
+      bindTexture(gl, at, texture)
+      if (!live.changed) continue
+      live.changed = false
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, live.canvas)
+      gl.generateMipmap(gl.TEXTURE_2D)
+    }
+  }
+
   // ---------------------------------------------------------------- how it is lit
 
   const kind = (name: string) => model.materials.findIndex((m) => m.name === name)
@@ -145,7 +181,7 @@ void main() {
   vFeel = uStuff[2 * k + 1];
   // Nor can so few pixels show what they mirror.
   if (wider > 0.0) vFeel = vec4(0.0, 2.5, 0.0, 0.0);
-  vLamp = k == ${kind('lamp-cabin')} ? 1 : k == ${kind('lamp-deck')} ? 2 : k == ${kind('lamp-port')} || k == ${kind('lamp-starboard')} || k == ${kind('lamp-white')} ? 3 : 0;
+  vLamp = k == ${kind('lamp-cabin')} ? 1 : k == ${kind('lamp-deck')} ? 2 : k == ${kind('lamp-port')} || k == ${kind('lamp-starboard')} || k == ${kind('lamp-white')} ? 3 : k == ${kind('screen')} ? 4 : k == ${kind('dial-radio')} ? 5 : 0;
   vMade = vec2(aMade.x, -aMade.y) / 4096.0;
   vLight = aLight;
   vSpot = at;
@@ -179,6 +215,10 @@ uniform sampler2DArray uLight;
 uniform samplerCube uRoom;
 uniform vec3 uLow, uHigh, uMiddle;
 uniform vec4 uHere[3];     // for things that were moved: the light where they are now, and how much of it to use
+${extra?.live && !plain ? `uniform sampler2D uScreen, uDial;
+uniform vec2 uShines;
+/** The place on a picture of its own, from the place on the sheet. */
+vec2 onto(vec4 where) { return (vec2(vMade.x, 1.0 + vMade.y) * 1024.0 - where.xy) / where.zw; }` : ''}
 uniform vec2 uSeen;        // how much of the picture of the surroundings is ready, and 1 if it is of a room
 const float PI = 3.14159265;
 
@@ -206,7 +246,17 @@ void main() {
   vec3 smoothed = normalize(vNormal);
   vec3 n = smoothed;
   vec4 picture = texture(uColour, vec3(vMade, vTint.w));
-  vec3 paint = picture.rgb * vTint.rgb;
+  vec3 paint = picture.rgb * vTint.rgb;${extra?.live && !plain ? `
+  vec3 shines = vec3(0.0);
+  vec2 s1 = onto(vec4(${PRINTED.screen.map((v) => v.toFixed(1)).join(', ')})), s2 = onto(vec4(${PRINTED.dial.map((v) => v.toFixed(1)).join(', ')}));
+  vec3 one = textureGrad(uScreen, s1, dFdx(s1), dFdy(s1)).rgb, two = textureGrad(uDial, s2, dFdx(s2), dFdy(s2)).rgb;
+  if (vLamp == 4) {
+    paint = vec3(0.012);
+    shines = one * uShines.x;
+  } else if (vLamp == 5) {
+    paint = two;
+    shines = two * vec3(1.0, 0.74, 0.42) * uShines.y;
+  }` : ''}
   float metal = vFeel.x;
   float rough = vFeel.y * 0.4;
 ${plain ? '' : `
@@ -317,7 +367,7 @@ ${plain ? `
   }`}
   if (vLamp == 1) c = mix(c, vTint.rgb * vec3(1.0, 0.84, 0.62) * uLamps.x * 2.2, 0.85 * uLamps.x);
   else if (vLamp == 2) c = mix(c, vTint.rgb * uLamps.y * 2.4, 0.85 * uLamps.y);
-  else if (vLamp == 3) c += vTint.rgb * uLamps.z * 1.8;
+  else if (vLamp == 3) c += vTint.rgb * uLamps.z * 1.8;${extra?.live && !plain ? '\n  c += shines;' : ''}
   c += uGlow * (0.6 * c + 0.004);
 #ifdef UNDEVELOPED
   byNight = vLamp > 0 ? 0.0 : clamp(1.0 - 1.4 * dot(lamps, vec3(0.3, 0.55, 0.15)) / max(dot(soft + beam, vec3(0.3, 0.55, 0.15)), 1e-5), 0.0, 1.0);
@@ -600,6 +650,12 @@ float sunlit(vec3 spot) { return unshaded(shadeAt(spot, uHollowTurn)); }`,
       begin(solid, m, from)
       pictured(solid)
       extra?.bind(solid)
+      if (extra?.live) {
+        refresh()
+        gl.uniform1i(solid.at('uScreen'), SCREEN)
+        gl.uniform1i(solid.at('uDial'), SCALED)
+        gl.uniform2f(solid.at('uShines'), extra.live.screen.shines, extra.live.dial.shines)
+      }
       gl.uniform1f(solid.at('uPixel'), (2 * Math.tan(view.halfAngle)) / view.height)
       bindTexture(gl, ROOM, cubes[0], gl.TEXTURE_CUBE_MAP)
       gl.uniform1i(solid.at('uRoom'), ROOM)

@@ -14,7 +14,8 @@ Where Vogelkop27 prototypes are built and tested, for [labs.vogelkop27.com](http
 - **Aboard** (`/aboard/`): a small boat on that sea, to walk on and live on.
   - **Walking on deck** (`/aboard/walking-on-deck/`): a simple 14-metre yacht, seen through the eyes of someone on board, with doors, lights, a radio, a kettle and a helm that work. Blender builds it from `blender/boat.py`.
   - **The boat** (`/aboard/the-boat/`): the same yacht in full detail, with real wood grain, light that was worked out beforehand and varnish that mirrors the sea. Built by `blender/boat.py` in its own folder.
-  - **Switches and objects** (`/aboard/switches-and-objects/`): on that boat, doors, drawers and levers are pulled with the mouse, and 57 loose things can be carried, thrown and spilled. They slide, roll and fall as the yacht moves.
+  - **Switches and objects** (`/aboard/switches-and-objects/`): on that boat, doors, drawers and levers are pulled with the mouse, and 59 loose things can be carried, thrown and spilled. They slide, roll and fall as the yacht moves.
+  - **Radio and phone** (`/aboard/radio-and-phone/`): a radio that is tuned by hand to real stations, a phone that plays another browser tab or songs from the computer, and a small speaker to carry around the boat.
 - **Visuals** (`/visuals/`): light, lenses and colour, to make the same scenes look more real.
   - **Light and lens** (`/visuals/light-and-lens/`): the boat at sea under real clouds with a finishing stage: film-like colour, exposure, glare, shade in corners, light off the water and sharper edges, each with its own switch, before and after side by side.
 - **Sound** (`/sound/`): engines, water, wind and wood, made from how they move instead of from recordings.

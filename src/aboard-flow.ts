@@ -3,6 +3,7 @@
  * line is where their eyes have been. The boat turns about its middle, so the bow goes up and down most.
  * And the drawing for The boat: sunlight in the wheelhouse, on its way from wall to wall to someone's eye.
  * And the one for Switches and objects: a table seen from on board, where it is not the table that leans, but down.
+ * And the one for Radio and phone: the dial of a radio, and what comes out of its loudspeaker.
  */
 
 import type { Drawing, Stage } from './drawing.ts'
@@ -491,5 +492,116 @@ function leaning(stage: Stage): Drawing {
   }
 }
 
-const DRAWINGS: Record<string, (stage: Stage) => Drawing> = { light: bouncing, down: leaning }
+/** The stations: where on the dial, and the tune that each of them plays. */
+const SENDERS: [number, [number, number][]][] = [
+  [0.14, [[1, 1], [2, 0.5]]], [0.38, [[1.5, 0.7], [2.25, 0.6], [3, 0.4]]], [0.63, [[0.75, 1], [3.75, 0.35]]], [0.87, [[1.25, 0.8], [1.5, 0.7]]],
+]
+function tuning(stage: Stage): Drawing {
+  let [width, high] = [1, 1]
+  let time = 0
+  let since = 99
+  let [needle, moving] = [0.38, false]
+  /** Left alone, it goes from one station to the next. */
+  let to = 1
+  /** What the loudspeaker did in the last moments, newest first. */
+  const past: number[] = []
+  let left = 0
+  const at: [number, number] = [0.5, 0.8]
+  const [EDGE, LINE] = [0.06, 0.8]
+
+  const place = (share: number) => (EDGE + (1 - 2 * EDGE) * share) * width
+  const near = (x: number, centre: number) => Math.exp(-(((x - centre) / 0.034) ** 2))
+  const grip = handle(stage, 'The needle on the dial.', at, () => {
+    if (moving) return
+    needle = Math.min(1, Math.max(0, (at[0] - EDGE) / (1 - 2 * EDGE)))
+    since = 0
+    put()
+  })
+  grip.button.classList.add('handle--drawn')
+  function put() {
+    moving = true
+    ;[at[0], at[1]] = [place(needle) / width, LINE]
+    grip.fit(width, high, 44, 88)
+    moving = false
+  }
+
+  const drawing: Drawing = {
+    resize(w, h) {
+      ;[width, high] = [w, h]
+      put()
+      // Something has been playing already.
+      while (past.length < 520) drawing.step(0.04)
+    },
+    step(seconds) {
+      time += seconds
+      since += seconds
+      if (since > 3.5) {
+        // It rests on each station for a while.
+        if (time % 5 < seconds) to = (to + 1) % SENDERS.length
+        needle += (SENDERS[to][0] - needle) * Math.min(1, seconds * 1.4)
+        put()
+      }
+      for (left += seconds; left > 1 / 120; left -= 1 / 120) {
+        const now = time - left
+        let [tune, clear] = [0, 0]
+        for (const [centre, parts] of SENDERS) {
+          const much = near(needle, centre)
+          clear = Math.max(clear, much)
+          for (const [pitch, loud] of parts) tune += 0.55 * much * loud * Math.sin(2 * Math.PI * pitch * 1.6 * now)
+        }
+        past.unshift(tune * (0.75 + 0.25 * Math.sin(now * 2.1)) + (1 - clear) * (Math.random() * 1.5 - 0.75))
+      }
+      past.length = Math.min(past.length, 720)
+    },
+    draw(pen, { ink, stream, dye }) {
+      pen.lineJoin = pen.lineCap = 'round'
+      const y = LINE * high
+      // The dial, and how strongly each station comes in along it.
+      pen.strokeStyle = stream
+      pen.lineWidth = 1
+      for (let i = 0; i <= 50; i++) {
+        pen.beginPath()
+        pen.moveTo(place(i / 50), y)
+        pen.lineTo(place(i / 50), y + (i % 5 ? 7 : 14))
+        pen.stroke()
+      }
+      pen.strokeStyle = ink
+      pen.lineWidth = 2
+      pen.beginPath()
+      for (let i = 0; i <= 400; i++) pen.lineTo(place(i / 400), y - 0.17 * high * SENDERS.reduce((sum, [centre]) => sum + near(i / 400, centre), 0))
+      pen.stroke()
+
+      // The loudspeaker, from the side, and the sound that leaves it.
+      const [x, middle, r] = [place(0) + 0.035 * high, 0.31 * high, 0.15 * high]
+      const push = (past[0] ?? 0) * 0.02 * high
+      pen.beginPath()
+      pen.moveTo(x, middle - r)
+      pen.lineTo(x - 0.05 * high + push, middle - r * 0.35)
+      pen.lineTo(x - 0.05 * high + push, middle + r * 0.35)
+      pen.lineTo(x, middle + r)
+      pen.closePath()
+      pen.stroke()
+      const [from, end] = [x + 0.03 * high, place(1)]
+      const step = Math.max(1.6, (end - from) / 520)
+      pen.strokeStyle = pen.fillStyle = dye
+      pen.lineWidth = 2
+      pen.beginPath()
+      for (let i = 0; from + i * step < end && i < past.length; i++) pen.lineTo(from + i * step, middle - past[i] * 0.15 * high)
+      pen.stroke()
+
+      // The needle.
+      pen.lineWidth = 3
+      pen.beginPath()
+      pen.moveTo(place(needle), y - 0.21 * high)
+      pen.lineTo(place(needle), y + 20)
+      pen.stroke()
+      pen.beginPath()
+      pen.arc(place(needle), y + 20, 8, 0, 2 * Math.PI)
+      pen.fill()
+    },
+  }
+  return drawing
+}
+
+const DRAWINGS: Record<string, (stage: Stage) => Drawing> = { light: bouncing, down: leaning, dial: tuning }
 for (const tank of document.querySelectorAll<HTMLElement>('.flow')) mount(tank, DRAWINGS[tank.dataset.flow ?? ''] ?? walking)

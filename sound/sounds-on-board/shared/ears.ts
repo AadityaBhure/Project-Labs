@@ -51,6 +51,27 @@ export function floorAt([x, y, z]: Vector, feel = ''): Under {
   return y > 1.2 ? 'cupboard' : 'side'
 }
 
+/** A place that music comes from. */
+export interface Stand {
+  at: Vector
+  space: Space
+  level: number
+  /** What goes in here is heard from there. */
+  gain: GainNode
+}
+/** Music that a page brings itself, instead of the tune on the radio. */
+export interface Band {
+  /** Called once, when sound begins. What goes into `box` sounds like the small speaker of the radio, which has the first stand. */
+  open(context: AudioContext, box: AudioNode, radio: Stand, stand: (at: Vector, loud: number, near: number) => Stand): void
+  step(scene: Scene): void
+  /** Whether it plays on while the page is out of sight, because the music is chosen there. */
+  readonly stays: boolean
+  rest(): void
+  wake(): void
+  controls(tools: Tools): void
+  details(): string[]
+}
+
 /** Something that goes on sounding, at a place. */
 interface Voice {
   at: Vector
@@ -72,13 +93,15 @@ interface Voice {
   joined?: boolean
 }
 
-export function createEars(): Ears {
+export function createEars(_model?: unknown, band?: Band): Ears {
   const simple = createSounds()
   let own = true
   let muted = false
   let head: PanningModelType = 'HRTF'
   let context: AudioContext | null = null
   let ready = false
+  /** Only the band is heard while the page is out of sight. */
+  let away = false
   let out: GainNode
   const groups = new Map<Group, GainNode>()
   let shown = GROUPS[0][1]
@@ -208,6 +231,11 @@ export function createEars(): Ears {
       end = end.connect(f)
     }
     end.connect(voices.get('radio')!.gain)
+    band?.open(c, tuned, voices.get('radio')!, (at, loud, near) => {
+      const v = place(at, spaceOf(at), 'radio', loud, near)
+      voices.set(`band-${voices.size}`, v)
+      return v
+    })
 
     // Loops, silent until something moves or boils.
     const loop = (name: string, make: () => Float32Array, at: Vector, space: Space, loud: number, group: Group = 'things') => {
@@ -519,7 +547,8 @@ export function createEars(): Ears {
     // It sings louder and louder, then nearly falls silent just before it boils.
     voices.get('sings')!.level = lit ? Math.max(0, Math.min(1, (heat - 0.25) * 1.9)) * (heat > 0.88 ? Math.max(0.1, (1 - heat) * 8) : 1) : Math.max(0, heat - 0.7)
     voices.get('boils')!.level = lit ? Math.max(0, (heat - 0.9) * 10) : 0
-    music(things.radio.on, things.radio.loud)
+    if (band) band.step(scene)
+    else music(things.radio.on, things.radio.loud)
 
     for (const v of voices.values()) aim(v)
     for (const v of spots) if (v.level) aim(v)
@@ -563,6 +592,8 @@ export function createEars(): Ears {
 
   /** Who may be heard now: the simple sounds or these. */
   function settle() {
+    away = false
+    if (context) for (const [g, gain] of groups) gain.gain.setTargetAtTime(shown.includes(g) ? 1 : 0, context.currentTime, 0.06)
     simple.muted = muted || own
     if (own) simple.rest()
     else if (context) simple.wake()
@@ -589,18 +620,28 @@ export function createEars(): Ears {
     },
     rest() {
       simple.rest()
+      if (band?.stays && context) {
+        away = true
+        for (const [g, gain] of groups) if (g !== 'radio') gain.gain.setTargetAtTime(0, context.currentTime, 0.3)
+        return
+      }
+      band?.rest()
       void context?.suspend()
     },
-    wake: () => settle(),
+    wake() {
+      if (!away) band?.wake()
+      settle()
+    },
     level: pass('level'), strike: pass('strike'), click: pass('click'), splash: pass('splash'), pour: pass('pour'), sip: pass('sip'), step: pass('step'), slide: pass('slide'),
     thud: pass('thud'), clink: pass('clink'), horn: pass('horn'), blow: pass('blow'), slam: pass('slam'), diesel: pass('diesel'), radio: pass('radio'), crank: pass('crank'),
     hear,
-    controls({ choice }: Tools) {
-      choice('Sound', ['New', 'As it was before'], 0, (i) => {
+    controls({ choice, tick }: Tools) {
+      if (band) band.controls({ choice, tick })
+      else choice('Sound', ['New', 'As it was before'], 0, (i) => {
         own = i === 0
         settle()
       })
-      choice('Hear', GROUPS.map(([name]) => name), 0, (i) => {
+      if (!band) choice('Hear', GROUPS.map(([name]) => name), 0, (i) => {
         shown = GROUPS[i][1]
         if (context) for (const [g, gain] of groups) gain.gain.setTargetAtTime(shown.includes(g) ? 1 : 0, context.currentTime, 0.06)
       })
@@ -613,7 +654,7 @@ export function createEars(): Ears {
       if (!own || !context) return []
       if (!ready) return ['This browser cannot run sound beside the page, so the engines and the sea stay silent.']
       const where = { out: 'on deck', house: 'in the wheelhouse', fore: 'in the forward cabin', aft: 'in the aft cabin', bilge: '', sea: '' }[here]
-      return [`Sound: ${Math.round(context.sampleRate / 1000)} kHz, ${voices.size} steady sources, heard ${where}`]
+      return [`Sound: ${Math.round(context.sampleRate / 1000)} kHz, ${voices.size} steady sources, heard ${where}`, ...(band?.details() ?? [])]
     },
     ...(import.meta.env.DEV ? { probe: () => ({ context, out, groups, voices, ways, here, last, strain, climbs, rooms, steaming }) } : {}),
   }

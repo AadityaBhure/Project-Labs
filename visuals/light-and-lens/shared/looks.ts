@@ -25,7 +25,7 @@ function renamed(light: Light): Light {
   }
 }
 
-export function createLooks(context: Context): Looks & { extra: Extra } {
+export function createLooks(context: Context): Looks & { extra: Extra; readonly drawn: number } {
   const { gl } = context
   let sky = 1
   let level = phone ? 0 : 1
@@ -61,6 +61,10 @@ export function createLooks(context: Context): Looks & { extra: Extra } {
   return {
     sky: whole,
     extra,
+    /** Which share of the page's pixels are drawn, along one side. */
+    get drawn() {
+      return studio.share
+    },
     open: (w, h) => studio.open(w, h),
     prepare({ view, dt, t, state, ship, measure }) {
       Object.assign(told, { t, lift: ship.pose.at[1] })

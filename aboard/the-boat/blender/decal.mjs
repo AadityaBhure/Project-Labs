@@ -127,15 +127,27 @@ at(0, 448, 512, 384, (w, h) => {
   put('<g stroke="#b7ae92" stroke-width="1" opacity=".7"><path d="M170 0V384M341 0V384M0 192H512"/></g>')
 })
 
-// the front of the radio: cloth over the loudspeaker, and a dial
+// the front of the radio: a long dial, and cloth over the loudspeaker. Pages with a working radio draw the dial themselves
 at(512, 448, 320, 192, () => {
-  put('<rect width="320" height="192" fill="#efe6cf"/><rect x="12" y="12" width="176" height="168" rx="10" fill="#6f5136"/>')
-  for (let y = 14; y < 180; y += 4) for (let x = 14; x < 187; x += 4) put(`<rect x="${x}" y="${y}" width="2.4" height="2.4" fill="${(x + y) % 8 ? '#c9a878' : '#a07c50'}"/>`)
-  put('<rect x="12" y="12" width="176" height="168" rx="10" fill="none" stroke="#b08d4a" stroke-width="4"/>')
-  put('<rect x="200" y="14" width="108" height="44" rx="4" fill="#25211c"/><path d="M208 40H300" stroke="#f3d9a0" stroke-width="1"/>')
-  for (let i = 0; i <= 18; i++) put(`<path d="M${208 + i * 5.1} 40v${i % 3 ? -4 : -9}" stroke="#f3d9a0" stroke-width="1"/>`)
-  ;['88', '94', '100', '106'].forEach((word, i) => text(212 + i * 27, 53, 9, word, 'fill="#f3d9a0"'))
-  put('<path d="M262 20V52" stroke="#e8503a" stroke-width="2"/>')
+  put('<rect width="320" height="192" fill="#efe6cf"/>')
+  put('<rect x="102" y="97" width="116" height="60" rx="8" fill="#6f5136"/>')
+  for (let y = 99; y < 157; y += 4) for (let x = 104; x < 217; x += 4) put(`<rect x="${x}" y="${y}" width="2.4" height="2.4" fill="${(x + y) % 8 ? '#c9a878' : '#a07c50'}"/>`)
+  put('<rect x="102" y="97" width="116" height="60" rx="8" fill="none" stroke="#b08d4a" stroke-width="3"/>')
+  text(43, 185, 8, 'Volume', 'fill="#5b4a33"')
+  text(277, 185, 8, 'Tuning', 'fill="#5b4a33"')
+  text(181, 177, 8, 'On', 'fill="#5b4a33"')
+})
+at(512, 448, 320, 192, () => {
+  put('<rect x="13" y="13" width="294" height="74" rx="4" fill="#b08d4a"/><rect x="15" y="15" width="290" height="70" fill="#25211c"/><path d="M28 60H292" stroke="#f3d9a0" stroke-width="1"/>')
+  for (let i = 0; i <= 44; i++) put(`<path d="M${28 + i * 6} 60v${i % 4 ? -5 : -12}" stroke="#f3d9a0" stroke-width="1"/>`)
+  ;['88', '90', '92', '94', '96', '98', '100', '102', '104', '106', '108'].forEach((word, i) => text(28 + i * 26.4, 75, 10, word, 'fill="#f3d9a0"'))
+  put('<path d="M172 22V80" stroke="#e8503a" stroke-width="2"/>')
+})
+
+// the phone while it sleeps
+at(960, 256, 64, 137, () => {
+  put('<rect width="64" height="137" fill="#050607"/><rect x="3" y="3" width="58" height="131" rx="5" fill="#0b1114"/>')
+  text(32, 40, 15, '10:10', 'fill="#3a4a50"')
 })
 
 // a small painting of the sea

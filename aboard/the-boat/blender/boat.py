@@ -124,6 +124,8 @@ MATERIALS = {
     'decal': (DECAL, (1, 1, 1), 0, 1, 0, 0, 1, 1),
     'dial': (DECAL, (1, 1, 1), 0, 0.12, 0.5, 0, 1, 1),
     'print': (DECAL, (1, 1, 1), 0, 1.6, 0, 0, 1, 1),
+    'dial-radio': (DECAL, (1, 1, 1), 0, 0.12, 0.4, 0, 1, 1),
+    'screen': (DECAL, (1, 1, 1), 0, 0.1, 0.25, 0, 1, 1),
     'lamp-cabin': (PAINT, (1.0, 0.9, 0.78), 0, 0.6, 0, 0, 0.6, 0.6),
     'lamp-deck': (PAINT, (1.0, 0.95, 0.88), 0, 0.6, 0, 0, 0.6, 0.6),
     'lamp-port': (PAINT, (0.6, 0.05, 0.03), 0, 0.2, 1, 0, 0.6, 0.6),
@@ -142,6 +144,7 @@ CLOCK, BAROMETER, CARD, SPEED = (picture(256 * i, 0, 256, 256) for i in range(4)
 REVS, OIL, HEAT, AMPS, FUEL = (picture(192 * i, 256, 192, 192) for i in range(5))
 CHART, RADIO_FACE, SEASCAPE, SPINES = picture(0, 448, 512, 384), picture(512, 448, 320, 192), picture(832, 448, 192, 144), picture(512, 640, 512, 192)
 FLORAL, CURTAIN, BLANKET, COVER = picture(0, 832, 192, 192), picture(192, 832, 192, 192), picture(384, 832, 192, 192), picture(576, 832, 144, 192)
+SCREEN = picture(960, 256, 64, 137)
 LABEL, WORDS, PAGES = picture(720, 832, 144, 96), picture(720, 928, 304, 96), picture(864, 832, 160, 96)
 
 # ---------------------------------------------------------------- boxes and places that are not drawn

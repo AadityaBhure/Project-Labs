@@ -103,6 +103,9 @@ export function createThings(model: Pick<Model, 'parts' | 'boxes'>, ship: Pick<S
   const radio = { on: false, loud: 1 }
   /** Things that someone else takes care of. */
   const skip = new Set<string>()
+  /** What a page adds: other things that can be used, or other words for these, and knobs that are turned by hand. */
+  const added = new Map<string, (at: Vector) => Omit<Target, 'name'> | null>()
+  const knobs = new Map<string, (by: number) => void>()
   const kettle = { heat: 0, on: false }
   const mug = { at: [...model.parts.find((p) => p.name === 'part-mug')!.at] as Vector, held: false, tea: 0 }
   /** The simple boat has one lever and one needle for both engines. */
@@ -154,6 +157,8 @@ export function createThings(model: Pick<Model, 'parts' | 'boxes'>, ship: Pick<S
   /** What a thing does now. */
   function describe(name: string, at: Vector): Target | null {
     const say = (label: string, act?: () => void): Target => ({ name, label, act })
+    const own = added.get(name)?.(at)
+    if (own) return { name, ...own }
     const it = open.get(name)
     if (it) {
       const what = { 'door-port': 'the door', 'door-starboard': 'the door', hatch: 'the hatch', drawer: 'the drawer' }[name] ?? 'the cupboard'
@@ -353,7 +358,7 @@ export function createThings(model: Pick<Model, 'parts' | 'boxes'>, ship: Pick<S
 
   person.yaw = spot('start').turn
   return {
-    person, drive, going, lights, radio, kettle, open, aim, step, leave, mug, skip,
+    person, drive, going, lights, radio, kettle, open, aim, step, leave, mug, skip, added, knobs,
     /** Goes back to where everyone starts. */
     restart() {
       leave()

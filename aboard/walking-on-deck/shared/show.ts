@@ -111,6 +111,8 @@ export interface Hands {
   readonly closer: number | null
   /** Whether they hold the wheel, which then does not turn back by itself. */
   readonly steers: boolean
+  /** Whether they use something that needs no mark in the middle of the picture. */
+  readonly busy?: boolean
   buttons: [string, () => void][]
   keys: [string, string][]
   details(): string[]
@@ -621,7 +623,7 @@ export async function show(title: string, { tests, path, load, looks: other, han
       : power < 5 ? 'Out of gear' : `${drive.throttle < 0 ? 'Astern' : 'Ahead'} ${power}%`
     const steers = drive.course !== null ? `autopilot holds ${bearing(drive.course)}°` : angle ? `rudder ${angle}° ${afloat.rudder > 0 ? 'port' : 'starboard'}` : 'rudder amidships'
     const text = steering ? `${engines}, ${knots.toFixed(1)} knots, ${steers}, heading ${bearing(body.heading)}°` : ''
-    const all = `${label}|${text}|${target?.act ? 1 : 0}|${locked}|${started}`
+    const all = `${label}|${text}|${target?.act ? 1 : 0}|${locked}|${started}|${hands?.busy ? 1 : 0}`
     if (all === wrote) return
     wrote = all
     aimed.hidden = !label
@@ -630,9 +632,9 @@ export async function show(title: string, { tests, path, load, looks: other, han
     canvas.style.cursor = !locked && target?.act ? 'pointer' : ''
     helm.hidden = !steering
     helm.textContent = text
-    dot.hidden = !locked || person.doing === 'scope'
+    dot.hidden = !locked || person.doing === 'scope' || !!hands?.busy
     // After Esc, the way back in.
-    board.hidden = locked || (started && (phone || refused))
+    board.hidden = locked || (started && (phone || refused || !!hands?.busy))
     if (started) board.textContent = 'Carry on walking'
   }
 

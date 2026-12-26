@@ -29,7 +29,7 @@ const LEVER: Way = { axis: [1, 0, 0], angle: -0.75, stiff: 0 }
 const CATCH = 0.02
 
 export function createPulling({ model, walker, things, sounds }: Bench) {
-  const { open, drive, radio } = things
+  const { open, drive, radio, knobs } = things
   /** How fast each moves, and whether it is on its way after a press. */
   const free = new Map([...open].map(([name, it]) => [name, { it, v: 0, going: false, way: WAYS[name], part: model.parts.find((p) => p.name === `part-${name}`)! }]))
   for (const { it } of free.values()) it.free = true
@@ -53,7 +53,7 @@ export function createPulling({ model, walker, things, sounds }: Bench) {
     drive.throttle = (both[0] + both[1]) / 2
     drive.apart = (both[1] - both[0]) / 2
   }
-  const pulls = (name: string) => free.has(name) || name === 'throttle' || name.startsWith('wheel') || name === 'volume'
+  const pulls = (name: string) => free.has(name) || name === 'throttle' || name.startsWith('wheel') || name === 'volume' || knobs.has(name)
 
   return {
     pulls,
@@ -89,6 +89,7 @@ export function createPulling({ model, walker, things, sounds }: Bench) {
       p.moved += Math.hypot(right, down)
       // Not before it is clear that this is more than a press.
       if (p.moved < 0.025) return
+      if (knobs.has(p.name)) return knobs.get(p.name)!(right - down)
       if (p.name === 'volume') {
         const was = Math.round(radio.loud * 5)
         radio.loud = Math.min(2, Math.max(0, radio.loud + 3 * (right - down)))

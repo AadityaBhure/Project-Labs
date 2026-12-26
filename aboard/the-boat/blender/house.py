@@ -479,13 +479,27 @@ bowl_.lathe((0.50, 1.17, -0.66), UP, [(0.04, 0), (0.042, 0.006), (0.05, 0.012), 
 for k, (x, f, r) in enumerate(((0.485, -0.68, 0.031), (0.53, -0.645, 0.03), (0.488, -0.625, 0.029), (0.51, -0.665, 0.03))):
     q = V(x, 1.17 + (0.045 if k < 3 else 0.088), f)
     a = Vector((math.sin(k * 2.0), math.cos(k * 2.0), 0.3))
-    loose(f'lemon-{k + 1}', q, 110, 'fruit', ('ball', q, r * 1.04)).lathe(q - a.normalized() * r * 1.25, a, [(0, 0), (0.006, 0.002), (0.012, 0.008), (r * 0.85, r * 0.6), (r, r * 1.2), (r * 0.85, r * 1.85), (0.012, r * 2.35), (0.005, r * 2.5), (0, r * 2.52)], 'lemon', 16)
+    loose(f'lemon-{k + 1}', q, 110, 'fruit', ('ball', q, r * 1.04)).lathe(q - a.normalized() * r * 1.25, a, [(0, 0), (0.005, 0.001), (0.008, 0.005)] + [(max(0.01, r * math.sin(t)), r * (1.24 - 1.1 * math.cos(t))) for t in (math.pi * j / 12 for j in range(1, 12))] + [(0.006, r * 2.42), (0.004, r * 2.5), (0, r * 2.52)], 'lemon', 26)
 a = 0.22
 u, v = V(math.cos(a), 0, math.sin(a)), V(-math.sin(a), 0, math.cos(a))
 q = V(0.05, 1.172, -0.78) + u * 0.1 + v * 0.135
 paper = loose('magazine', q, 180, 'paper', ('box', q, (0.1, 0.0035, 0.135), (u, UP, v)))
 paper.block(V(0.05, 1.17, -0.78), (u, UP, v), (0.2, 0.004, 0.27), 'glazed', 0.0015)
 paper.picture(V(0.05, 1.1743, -0.78), u, v, 0.2, 0.27, COVER)
+
+# a small wireless speaker, with a loop to carry it by
+q, a = V(0.725, 1.2065, -0.47), 0.3
+u, v = V(math.cos(a), 0, math.sin(a)), V(-math.sin(a), 0, math.cos(a))
+speaker = loose('speaker', q, 560, 'rubber', ('box', q, (0.087, 0.0365, 0.033), (u, UP, v)))
+speaker.sweep([q - u * 0.08, q + u * 0.08], rounded(0.064, 0.071, 0.026, 5), 'slate', up=UP, caps=False)
+for s in (-1, 1):
+    ends = [q + u * s * (0.074 + d) for d in (0, 0.004, 0.0105, 0.013)]
+    speaker.sweep(ends, rounded(0.066, 0.073, 0.027, 5), 'black', up=UP, sizes=[0.985, 1, 1, 0.93])
+    speaker.lathe(q + u * s * 0.0868, u * s, [(0.022, 0), (0.0235, 0.0012), (0.021, 0.0006), (0, 0.0002)], 'steel', 24)
+for k in (-1, 0, 1):
+    speaker.lathe(q + u * (0.022 * k) + UP * 0.0352, UP, [(0.0068, 0), (0.0068, 0.0009), (0.006, 0.0014), (0, 0.0014)], 'black', 16)
+loop = [q + u * 0.08 + v * 0.02 + UP * 0.02, q + u * 0.1 + v * 0.026 + UP * 0.012, q + u * 0.112 + v * 0.012 - UP * 0.012, q + u * 0.1 - v * 0.006 - UP * 0.018, q + u * 0.084 - v * 0.004 - UP * 0.002]
+speaker.tube(curve(loop, 5), 0.0021, 'signal-cloth', 6)
 
 boat.box(S0 - 0.01, INNER, 1.405, 1.425, -1.55, -1.375, 'mahogany', 0.006)
 boat.box(S0 - 0.01, INNER, 1.425, 1.45, -1.386, -1.372, 'mahogany', 0.005)  # a low edge so that nothing slides off
@@ -497,11 +511,14 @@ R0 = 1.425
 boat.block((RADIO - 0.17, R0, -1.548), (X, UP, AHEAD), (0.34, 0.225, 0.13), 'honey', 0.018, grain=0)
 boat.block((RADIO - 0.155, R0 + 0.017, -1.4185), (X, UP, AHEAD), (0.31, 0.19, 0.004), 'brass', 0.0015)
 boat.picture((RADIO + 0.15, R0 + 0.022, -1.4130), -X, UP, 0.3, 0.18, RADIO_FACE, 'print')
-boat.tube(curve([(RADIO - 0.1, R0 + 0.225, -1.485), (RADIO - 0.09, R0 + 0.25, -1.485), (RADIO + 0.09, R0 + 0.25, -1.485), (RADIO + 0.1, R0 + 0.225, -1.485)], 5), 0.006, 'brass', 8)
+DIAL = (RADIO_FACE[0] + 15 / 1024, RADIO_FACE[3] - 85 / 1024, RADIO_FACE[0] + 305 / 1024, RADIO_FACE[3] - 15 / 1024)
+boat.picture((RADIO + 0.15 - 0.3 * 15 / 320, R0 + 0.022 + 0.18 * 107 / 192, -1.4126), -X, UP, 0.3 * 290 / 320, 0.18 * 70 / 192, DIAL, 'dial-radio')
+boat.tube(curve([(RADIO + s * x, R0 + y, -1.485) for s, x, y in ((-1, 0.1, 0.22), (-1, 0.099, 0.236), (-1, 0.09, 0.248), (-1, 0.074, 0.252), (0, 0, 0.254), (1, 0.074, 0.252), (1, 0.09, 0.248), (1, 0.099, 0.236), (1, 0.1, 0.22))], 3), 0.0055, 'brass', 8)
 knurl = [(0.0, 0), (0.0145, 0), (0.0155, 0.003), (0.0155, 0.017), (0.0135, 0.02), (0, 0.02)]
-knob('part-radio', V(RADIO + 0.1, 1.51, -1.414), AHEAD, [(knurl, 'brass')])
-dial = knob('part-volume', V(RADIO + 0.1, 1.59, -1.414), AHEAD, [([(r * 1.7, h * 1.3) for r, h in knurl], 'brass')])
-dial.box(RADIO + 0.0985, RADIO + 0.1015, 1.6, 1.614, -1.389, -1.387, 'black', 0.0005)
+knob('part-radio', V(RADIO, 1.464, -1.414), AHEAD, [([(r * 0.62, h * 0.9) for r, h in knurl], 'brass')])
+for word, x in (('volume', RADIO + 0.11), ('tuner', RADIO - 0.11)):
+    dial = knob(f'part-{word}', V(x, 1.501, -1.414), AHEAD, [([(r * 1.55, h * 1.35) for r, h in knurl], 'brass')])
+    dial.box(x - 0.0015, x + 0.0015, 1.508, 1.522, -1.388, -1.386, 'black', 0.0005)
 # books beside it, leaning on the wall
 shelf_books = [(-0.36 + 0.034 * i, 0.15 + 0.02 * ((i * 7) % 4), 0.024 + 0.004 * ((i * 5) % 3)) for i in range(9)]
 
@@ -573,6 +590,17 @@ boat.sweep([e + UP * 0.262 - AHEAD * 0.03, e + UP * 0.275 + AHEAD * 0.045], roun
 for y in (0.05, 0.17):
     boat.ring(e + UP * y, UP, 0.043, 0, 'chrome', 24, section=rounded(0.003, 0.014, 0.001, 1))
 b = V(-0.86, 1.362, 2.22)
+# a phone on top of the helm, its top pointing forward
+q = V(-0.2, 1.36 + 0.0044, 2.21)
+phone = loose('phone', q, 210, 'rubber', ('box', q, (0.0375, 0.0043, 0.0785), (X, UP, AHEAD)))
+edge = lambda grow: rounded(0.075 * grow, 0.157 * grow, 0.0095, 4)  # noqa: E731
+phone.sweep([q + UP * h for h in (-0.0042, -0.003, 0.0032, 0.0042)], edge(1), 'cobalt', up=AHEAD, sizes=[0.965, 1, 1, 0.985])
+face_ = [q + UP * 0.0051 + X * x + AHEAD * y for x, y in rounded(0.0705, 0.1525, 0.0075, 5)]
+where_ = lambda p: (SCREEN[0] + (SCREEN[2] - SCREEN[0]) * ((p - q).dot(X) / 0.0705 + 0.5), SCREEN[1] + (SCREEN[3] - SCREEN[1]) * ((p - q).dot(AHEAD) / 0.1525 + 0.5))  # noqa: E731
+ring_ = [q + UP * 0.0051, *face_]
+phone.add(ring_, [UP] * len(ring_), [where_(p) for p in ring_], [(0, 1 + i, 1 + (i + 1) % len(face_)) for i in range(len(face_))], 'screen')
+for x, y, r in ((-0.022, 0.06, 0.0065), (-0.022, 0.042, 0.0065), (-0.006, 0.051, 0.0035)):  # the cameras on its back
+    phone.lathe(q - UP * 0.0041 + X * x + AHEAD * y, -UP, [(r, 0), (r, 0.0006), (r * 0.85, 0.0009), (0, 0.0008)], 'black', 16)
 glasses = loose('binoculars', b + UP * 0.058, 780, 'rubber', ('box', b + UP * 0.058, (0.062, 0.058, 0.027), (X, UP, AHEAD)))
 for x in (-0.034, 0.034):
     glasses.lathe(b + X * x, UP, [(0, 0), (0.027, 0.0), (0.029, 0.004), (0.029, 0.035), (0.022, 0.05), (0.02, 0.085), (0.017, 0.09), (0.017, 0.115), (0.012, 0.118), (0, 0.112)], 'black', 18)

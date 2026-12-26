@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Radio and phone, Vogelkop27 Labs</title>
+    <meta name="description" content="Can you play the music you like on board, from things you can touch? A radio with real stations, a phone for your own music and a small speaker to carry around." />
+    <meta name="theme-color" content="#101c21" />
+    <link rel="canonical" href="https://labs.vogelkop27.com/aboard/radio-and-phone/" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      if (localStorage.getItem('theme') === 'light') document.documentElement.dataset.theme = 'light'
+    </script>
+    <link rel="stylesheet" href="/src/labs.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="bar">
+        <nav class="path" aria-label="Where you are"><a href="/">Labs</a><a href="/aboard/">Aboard</a></nav>
+        <button class="theme" type="button" hidden>Light theme</button>
+      </div>
+      <div class="opening">
+        <div>
+          <h1>Radio and phone</h1>
+          <p>Can you play the music you like on board, from things you can touch? The radio in the wheelhouse receives real stations, and the phone beside the wheel plays what you play in another tab, such as Spotify.</p>
+          <p class="answer">So far: yes, in Chrome and Edge on a computer. All 15 places on the dial play, and the phone’s music comes from a small speaker that you can carry around, set down on deck or lose overboard.</p>
+          <p><a class="button" href="./music-on-board/">Put some music on</a></p>
+        </div>
+        <a href="./music-on-board/" tabindex="-1" aria-hidden="true"><img src="./pictures/shared.jpg" width="1280" height="720" alt="" /></a>
+      </div>
+    </header>
+    <main class="body">
+      <nav class="contents" aria-label="On this page">
+        <a href="#tests">The test</a>
+        <a href="#answer">How it works</a>
+        <a href="#things">What there is to do</a>
+        <a href="#stations">The stations</a>
+        <a href="#results">Results</a>
+        <a href="#limits">Not yet</a>
+        <a href="#sources">Sources</a>
+      </nav>
+      <div>
+        <section id="tests">
+          <h2>The test</h2>
+        <div class="tests">
+          <a href="./music-on-board/">
+            <img src="./pictures/speaker.jpg" width="1280" height="720" loading="lazy" alt="" />
+            <strong>Music on board</strong>
+            <span>Can you play the music you like on board, from things you can touch?</span>
+          </a>
+        </div>
+        <p>The radio stands on the shelf behind the sofa. Press the small button under its loudspeaker, then drag the knob on the left. The phone lies on top of the helm: click to pick it up, move the mouse to point, click to tap, and press E to lower it or hold it up again. The speaker is on the table.</p>
+        </section>
+        <section id="answer">
+          <h2>How it works</h2>
+          <figure>
+            <div class="flow" data-flow="dial"></div>
+            <figcaption>A dial with four stations, and what comes out of the loudspeaker: the dyed line. Drag the needle. Between two stations there is only noise, and the closer you come to one, the more of its tune gets through.</figcaption>
+          </figure>
+          <p>Every station sends its programme over the internet. The page starts to fetch it when the needle comes near and rests, so that turning past ten stations does not call all of them. Until the first music arrives you hear noise, as you would from an old set.</p>
+        <dl class="terms">
+          <dt>The radio’s sound</dt><dd>Left and right become one, and the deepest and highest notes are lost, as in a box with one small loudspeaker.</dd>
+          <dt>Connect a tab</dt><dd>Chrome and Edge can share a tab with a page, picture and sound. The tab goes silent, the phone shows its picture, and the speaker plays its music.</dd>
+          <dt>My music</dt><dd>Songs from your computer are played from where they are. They are not sent anywhere, and the page forgets them when you close it.</dd>
+          <dt>Where it comes from</dt><dd>Both are heard from where they stand, with the echo of each cabin, and through shut doors only the deep part comes across.</dd>
+          <dt>The screen</dt><dd>The phone’s screen is a drawing of its own, laid over the phone that lies on board, so it moves, shines and mirrors the windows with it.</dd>
+        </dl>
+        </section>
+        <section id="things">
+          <h2>What there is to do</h2>
+        <div class="pair">
+          <figure>
+            <img src="./pictures/tuning.jpg" width="1280" height="720" loading="lazy" alt="A wooden radio with a lit brown dial, two brass knobs and a red needle, close up in low sunlight." />
+            <figcaption>While you hold a knob you lean in to read the dial. Let go near a station and the needle settles on it. A click on the knob goes to the next one.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/speaker.jpg" width="1280" height="720" loading="lazy" alt="A small dark blue speaker lying on the cushions of a bench at the bow, with green water behind it." />
+            <figcaption>The speaker plays wherever you leave it. It floats, but once it is overboard it is gone, and the phone has to do with its own thin sound.</figcaption>
+          </figure>
+        </div>
+        <ul>
+          <li>Switch the radio on and the phone falls silent, and the other way round.</li>
+          <li>Press the picture of the shared tab to turn the phone on its side.</li>
+          <li>While you hold the phone up, the mouse wheel is its volume.</li>
+          <li>You can go to the shared tab to change songs. Its music plays on while the boat is out of sight.</li>
+          <li>Put everything back brings the speaker and the phone home, also from the sea bed.</li>
+        </ul>
+        </section>
+        <section id="stations">
+          <h2>The stations</h2>
+        <p>Picked for calm evenings, with a few from India or for people who come from there. They come straight from the broadcasters, not through this site, and use about 40 to 70 megabytes an hour. Their places on this dial are ours, not the ones where they send on air.</p>
+        <ul>
+          <li>Our own tunes, made on the page. They play without the internet.</li>
+          <li><a href="https://radioparadise.com">Radio Paradise</a>, California: the mellow mix and the world mix.</li>
+          <li><a href="https://www.radiofrance.fr/fip">FIP</a> and FIP Monde, Paris.</li>
+          <li><a href="https://www.radioswissclassic.ch">Radio Swiss Classic</a> and <a href="https://www.radioswissjazz.ch">Radio Swiss Jazz</a>.</li>
+          <li><a href="https://kcsm.org">KCSM Jazz 91</a>, California, and <a href="https://www.kexp.org">KEXP</a> and <a href="https://www.king.org">Classical KING</a>, Seattle.</li>
+          <li><a href="https://smoothfm.pt">Smooth FM Bossa Nova</a>, Portugal, and <a href="https://novabrasilfm.com.br">NovaBrasil FM</a>, São Paulo.</li>
+          <li>Radio Mirchi, in Hindi for the San Francisco Bay, Humm FM, in Hindi from Auckland, and Radio Suravi, in Odia from Odisha.</li>
+        </ul>
+        </section>
+        <section id="results">
+          <h2>Results</h2>
+        <p>Measured on 26 December 2026 in Edge on Windows.</p>
+        <dl class="terms">
+          <dt>Time to the first music</dt><dd>0.2 to 5.8 seconds, about 2.5 for most stations.</dd>
+          <dt>Speaker at the stern</dt><dd>24 decibels quieter in the wheelhouse than beside it, and duller.</dd>
+          <dt>A phone in your hand</dt><dd>Under one thousandth of a second for each picture, on average. The first version took seven, until the processor drew the screen instead of the graphics card.</dd>
+          <dt>In a roll of 30°</dt><dd>Phone and speaker slide off and land on the floor. Nothing leaves the boat.</dd>
+        </dl>
+        <ul>
+          <li>Live radio in the MP3 format never started in Edge. All stations here send AAC.</li>
+          <li>On a weak graphics card the boat is drawn with fewer pixels, and small words on the phone became hard to read. There a sharp copy of the screen is laid over the phone.</li>
+          <li>Sharing was tested here with a page that plays a tone. Spotify’s web player came through in the first <a href="/sound/sounds-on-board/">Shared tab</a> test, which shares in the same way.</li>
+        </ul>
+        </section>
+        <section id="limits">
+          <h2>What it cannot do yet</h2>
+        <ul>
+          <li>The phone cannot press anything in the shared tab. Change songs over there or with your media keys.</li>
+          <li>Firefox, Safari and phones cannot share the sound of a tab. The radio and your own songs should work there too, but were only tried in Edge.</li>
+          <li>An app can be shared, but does not go silent by itself, so you hear it twice. Its web page is the better choice.</li>
+          <li>Stations change their addresses now and then. The radio then says that one does not answer.</li>
+          <li>The dial does not say which song is playing.</li>
+          <li>Neither the phone nor the speaker runs out of battery or minds the salt water.</li>
+        </ul>
+        </section>
+        <section id="sources">
+          <h2>Sources</h2>
+        <ul>
+          <li><a href="https://www.w3.org/TR/screen-capture/">Screen Capture</a>, W3C. How a page may ask for the picture and sound of another tab.</li>
+          <li><a href="https://www.radio-browser.info/">Radio Browser</a>. An open list of stations, used to find the ones to try.</li>
+          <li><a href="/sound/sounds-on-board/">Sounds on board</a> and <a href="/aboard/switches-and-objects/">Switches and objects</a>. The echoes, the doors and the hands, with their own sources.</li>
+        </ul>
+        </section>
+      </div>
+    </main>
+    <footer>
+      <p>© 2026 Aaditya Bhure</p>
+      <a href="https://github.com/AadityaBhure/Project-Labs">Source on GitHub</a>
+    </footer>
+    <script type="module" src="/src/contents.ts"></script>
+    <script type="module" src="/src/aboard-flow.ts"></script>
+    <script type="module" src="/src/theme.ts"></script>
+  </body>
+</html>
