@@ -22,7 +22,9 @@ import { createWet } from './wet.ts'
 
 /** How long a change may take, in seconds. */
 const LENGTHS: [number, string][] = [[20, '20 seconds'], [40, '40 seconds'], [90, 'a minute and a half'], [300, '5 minutes'], [900, '15 minutes']]
-const FIRST = WEATHERS.findIndex((w) => w.name === 'Steady rain')
+/** The weather to begin with. A link may name another one, as the homepage does with #fresh-breeze. */
+const named = (name: string) => WEATHERS.findIndex((w) => w.name.toLowerCase().replace(/ /g, '-') === name)
+const FIRST = named(location.hash.slice(1)) < 0 ? named('steady-rain') : named(location.hash.slice(1))
 const seaOf = (w: Weather): Settings => ({ ...DEFAULTS, wind: w.wind, fetch: w.fetch, swellHeight: w.swell, swellPeriod: w.period })
 
 export function createWeather() {

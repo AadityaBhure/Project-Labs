@@ -204,12 +204,40 @@ h2 {
   font-size: 0.9375rem;
 }
 
-/* The homepage: the names of the main concepts, then something to play with. */
+/* The homepage: the names of the main concepts, beside them the one place that shows most, then something to play with. */
+
+.home {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2.5rem;
+  align-items: start;
+  padding: clamp(0.5rem, 3vh, 2rem) var(--edge) clamp(2rem, 7vh, 4rem);
+}
 
 .concepts {
   display: grid;
   gap: 0.75rem;
-  padding: clamp(0.5rem, 3vh, 2rem) var(--edge) clamp(2rem, 7vh, 4rem);
+}
+
+/* Its words stand under those at the top of the page. */
+.showcase {
+  display: grid;
+  grid-template-columns: 26rem 24rem;
+  gap: 1.25rem 3rem;
+  align-items: center;
+}
+
+.showcase p {
+  margin: 0.75rem 0 0;
+}
+
+.showcase p:has(.button) {
+  margin-top: 1.25rem;
+}
+
+.showcase__note {
+  color: var(--quiet);
+  font-size: 0.9375rem;
 }
 
 .concepts a {
@@ -589,9 +617,21 @@ footer a {
   padding: 0.6rem 0;
 }
 
+@media (max-width: 80rem) {
+  .showcase {
+    grid-template-columns: minmax(0, 24rem);
+  }
+}
+
 @media (max-width: 72rem) {
   .top__row {
     flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 48rem) {
+  .home {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
