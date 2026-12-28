@@ -41,9 +41,12 @@ export function createSkies(): Skies & { slaps: NonNullable<Skies['slaps']>; tel
     open(c, stand) {
       context = c
       const places: [number, Vector, Space, number, number, boolean][] = [
-        [OUT.roof, [0, 2.6, 0.1], 'house', LOUD.roof, 1.3, false],
-        [OUT.roof, [0, 1.4, -3.6], 'fore', LOUD.above, 1.2, false],
-        [OUT.roof, [0, 1.65, 3.4], 'aft', LOUD.above, 1.2, false],
+        [OUT.roof, [-0.9, 2.5, 0.1], 'house', LOUD.roof, 1.3, false],
+        [OUT.roofStarboard, [0.9, 2.5, 0.1], 'house', LOUD.roof, 1.3, false],
+        [OUT.roof, [-0.8, 1.4, -3.6], 'fore', LOUD.above, 1.2, false],
+        [OUT.roofStarboard, [0.8, 1.4, -3.6], 'fore', LOUD.above, 1.2, false],
+        [OUT.roof, [-0.8, 1.65, 3.4], 'aft', LOUD.above, 1.2, false],
+        [OUT.roofStarboard, [0.8, 1.65, 3.4], 'aft', LOUD.above, 1.2, false],
         [OUT.deck, [0, 1.2, -4.6], 'out', LOUD.deck, 2.2, false],
         [OUT.deck, [0, 1.4, 4.4], 'out', LOUD.deck, 2.2, false],
         [OUT.glass, [0, 1.95, -2.3], 'house', LOUD.glass, 1, false],

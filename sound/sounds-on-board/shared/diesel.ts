@@ -31,9 +31,12 @@ export const ORDER = [0, 4, 2, 5, 1, 3]
 /** Teeth around the flywheel and on the starter's pinion, and bars on its commutator. */
 const [WHEEL, PINION, BARS] = [127, 10, 27]
 const CRANKING = 185
-/** What the iron rings at, Hz, how fast that dies, and how loud it is. An engine block is stiff and badly made for ringing. */
+/**
+ * What the iron rings at, Hz, how fast that dies, and how loud it is. She has quiet engines on soft rubber feet, in a
+ * lined box: the deep notes get out, the hard ones between 500 and 3000 Hz, which tire the ear, mostly do not.
+ */
 const IRON: [number, number, number][] = [
-  [92, 60, 0.5], [178, 85, 0.6], [330, 130, 0.8], [545, 170, 0.9], [810, 210, 1], [1180, 260, 1], [1640, 320, 0.95], [2230, 400, 0.75], [3050, 520, 0.5], [4300, 700, 0.28],
+  [92, 170, 1.1], [178, 170, 1], [330, 150, 0.5], [545, 220, 0.36], [810, 290, 0.3], [1180, 380, 0.2], [1640, 480, 0.13], [2230, 600, 0.08], [3050, 760, 0.045], [4300, 950, 0.02],
 ]
 /** Bubbles of water and gas in the mouth of the pipe. */
 const GULPS = [[140, 34, 0.55], [245, 52, 0.45], [410, 80, 0.3]]
@@ -105,7 +108,7 @@ export class Diesel {
     this.noise = createNoise(seed * 7919 + 13)
     this.read = seed * 77777
     const left = (secs: number) => Math.exp(-1 / (rate * secs))
-    this.left = { flare: left(0.55), knock: left(0.00022), rattle: left(0.006), tick: left(0.0005), clack: left(0.0012), spits: left(0.028), stopped: left(0.16) }
+    this.left = { flare: left(0.55), knock: left(0.0004), rattle: left(0.006), tick: left(0.0005), clack: left(0.0012), spits: left(0.028), stopped: left(0.16) }
     const some = (much: number) => 1 + this.noise() * much
     this.iron = IRON.map(([f, d, a]) => new Ringing(rate, f * some(0.04), d, a))
     this.starter = [[420, 160, 0.8], [980, 210, 1], [1750, 300, 0.8], [2900, 420, 0.6]].map(([f, d, a]) => new Ringing(rate, f * some(0.05), d, a))
@@ -115,7 +118,7 @@ export class Diesel {
       const late = k / 6 + this.noise() * 0.0035
       return ([[0, 'fires'], [0.185, 'opens'], [0.52, 'ticks'], [0.79, 'ticks']] as const).map(([after, what]) => ({ at: (late + after + 1) % 1, cylinder, what }))
     }).sort((a, b) => a.at - b.at)
-    this.heave = new Low(rate, 70)
+    this.heave = new Low(rate, 100)
     this.breath = new Band(rate, 210, 1.1)
     this.hiss = new Band(rate, 1500, 0.6)
     // Five metres of hose to the stern. Cooling water sprayed into it keeps the gas at some 60 degrees.
@@ -125,10 +128,10 @@ export class Diesel {
     this.dull = new Low(rate, 700)
     this.silencer = new Low(rate, 420)
     this.second = new Low(rate, 900)
-    this.spit = new Band(rate, 1300, 0.7)
+    this.spit = new Band(rate, 750, 0.7)
     this.drown = new Low(rate, 6000)
     this.gulp = GULPS.map(([f, d, a]) => new Ringing(rate, f, d, a))
-    this.churn = new Band(rate, 420, 0.5)
+    this.churn = new Band(rate, 280, 0.6)
     this.rumble = new Low(rate, 120)
   }
 
@@ -141,6 +144,8 @@ export class Diesel {
     const { rate, told, iron, starter, hard, gas, leaving, events } = this
     const dt = 1 / rate
     const soon = 1 - Math.exp(-dt / 0.03)
+    // A turbo and a heavy flywheel take their time, so the sound swells when the lever moves and does not jump.
+    const swells = 1 - Math.exp(-dt / 0.35)
     const { only } = this
     const [some, blocks, pipes, gears, starts] = [only === 'all', only === 'block', only === 'exhaust', only === 'gears', only === 'starter']
     const running = told.on && !told.crank && told.rpm > 60
@@ -163,7 +168,7 @@ export class Diesel {
     // Slow engines push longer.
     const quick = Math.max(0.35, Math.min(1.6, 900 / Math.max(200, this.rpm)))
     const [swell, blow, tail] = [0.0085 * quick, 0.0021 * Math.sqrt(quick), 0.009 * Math.sqrt(quick)].map((t) => 1 - Math.exp(-dt / t))
-    const louder = 0.45 + this.rpm / 2200
+    const louder = 0.55 + this.rpm / 4500
     let push = 0
     for (let i = 0; i < block.length; i++) {
       // ---------------------------------------------------------- how fast it turns
@@ -172,7 +177,7 @@ export class Diesel {
         if (!this.engaged) this.clack = 1
         this.engaged += dt
       } else this.engaged = 0
-      this.load += (told.load - this.load) * soon
+      this.load += (told.load - this.load) * swells
       this.under += (told.under - this.under) * soon
       this.since += dt
       this.flare *= left.flare
@@ -221,21 +226,21 @@ export class Diesel {
       const p = pink[(this.read * 3) & mask]
       let hit = 0
       if (this.knock > 1e-4) {
-        hit += this.knock * (1 + 1.2 * n)
+        hit += this.knock * (1 + 0.5 * n) * 0.62
         this.knock *= left.knock
       }
       hit += this.rattle * n * 0.05
       this.rattle *= left.rattle
-      hit += this.tick * n * 0.32 * louder
+      hit += this.tick * n * 0.16 * louder
       this.tick *= left.tick
       let rings = 0
       for (const mode of iron) rings += mode.run(hit * 0.075)
       const alive = Math.min(1, this.rpm / 500)
       const air = this.breath.run(p * (0.4 + shove)) * alive * (0.4 + this.load)
-      const spray = this.hiss.run(n) * 0.018 * alive * (0.4 + this.rpm / 2500)
+      const spray = this.hiss.run(n) * 0.007 * alive * (0.4 + this.rpm / 2500)
       const heave = this.heave.run(shove)
       this.slow += (heave - this.slow) * dt * 25
-      let sound = some || blocks ? rings * 0.6 + (heave - this.slow) * 0.5 + air * 0.55 + spray : 0
+      let sound = some || blocks ? rings * 0.6 + (heave - this.slow) * 0.8 + air * 0.55 + spray : 0
 
       // Belts and gears: teeth that meet many times in a turn, and more plainly the harder they are pressed.
       this.belt = (this.belt + this.turns * 11.3 * dt) % 1
@@ -243,9 +248,8 @@ export class Diesel {
       this.mesh = (this.mesh + this.shaft * TEETH * 2 * dt) % 1
       if (some || gears) {
         const turn = Math.sin(this.mesh * 2 * Math.PI)
-        // One tooth gives a tone and some overtones; a bent wave has both.
-        const meshing = turn + 0.5 * turn * Math.abs(turn) + 0.4 * (turn * turn - 0.5)
-        sound += meshing * (0.01 + 0.035 * this.load) * Math.min(1, this.shaft / 3) + Math.sin(this.belt * 2 * Math.PI) * 0.008 * alive
+        // Slanted teeth roll into each other, which leaves a faint tone without overtones.
+        sound += turn * (0.002 + 0.004 * this.load) * Math.min(1, this.shaft / 3) + Math.sin(this.belt * 2 * Math.PI) * 0.004 * alive
       }
 
       // ---------------------------------------------------------- the starter
@@ -296,7 +300,7 @@ export class Diesel {
       const drowned = this.under
       const gulped = white[(this.read * 5) & mask] * this.spits * (0.05 + 0.3 * drowned)
       for (const mode of this.gulp) gulps += mode.run(gulped)
-      if (i % 32 === 0) this.drown.set(6500 * (1 - drowned) ** 2 + 260)
+      if (i % 32 === 0) this.drown.set(3200 * (1 - drowned) ** 2 + 260)
       const out = this.drown.run(flow * 1.15 + wet * (0.5 + 0.3 * this.load)) * (1 - 0.35 * drowned) + gulps * 0.5
       exhaust[i] = some || pipes ? out * 0.8 : 0
 
@@ -310,7 +314,7 @@ export class Diesel {
       const fast = Math.min(1.2, this.shaft / 20)
       // Beyond a certain speed the water boils on the blades.
       const boils = Math.max(0, fast - 0.35) ** 1.5
-      const churn = this.churn.run(p) * fast * fast * (0.5 + 0.5 * pass) * 0.7 + n * boils * pass * pass * pass * 0.05
+      const churn = this.churn.run(p) * fast * fast * (0.5 + 0.5 * pass) * 0.7 + n * boils * pass * pass * pass * 0.018
       prop[i] = some || gears ? churn + this.rumble.run(pass * fast * (0.4 + this.load) * 0.3) - 0.15 * fast * (0.4 + this.load) * 0.5 : 0
     }
   }
