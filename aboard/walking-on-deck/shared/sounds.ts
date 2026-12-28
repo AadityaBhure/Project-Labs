@@ -213,6 +213,8 @@ export function createSounds() {
     },
     step: (inside: boolean) => knock((inside ? 170 : 240) * (0.9 + Math.random() * 0.2), 0.09, 0.5),
     click: () => knock(2300, 0.03, 0.5),
+    /** The wipers go over once, which takes so many seconds. */
+    wipe: (long: number) => knock(1400, long * 0.7, 0.05),
     slide: () => knock(620, 0.4, 0.28),
     thud: () => knock(150, 0.16, 0.9),
     clink: () => {

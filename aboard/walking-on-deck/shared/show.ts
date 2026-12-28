@@ -72,8 +72,12 @@ export interface Looks {
   sky: Sky
   /** Makes room for a page of this many pixels, and says how many to draw. */
   open(width: number, height: number): [number, number]
-  /** After the sky knows the moment, and before anything is drawn. */
-  prepare(moment: { view: View; dt: number; t: number; state: Settings; ship: Afloat; measure: (label: string, work: () => void) => void }): void
+  /** The sea to begin with, for a sky that brings its own weather. It then changes `state` itself, and the page offers no choice of sea. */
+  sea?: Settings
+  /** After the sky knows the moment, and before anything is drawn. `turnSea` lets the waves become others in so many seconds. */
+  prepare(moment: { view: View; dt: number; t: number; state: Settings; ship: Afloat; body: Yacht; afloat: ReturnType<typeof createYacht>; things: Things; measure: (label: string, work: () => void) => void; turnSea(to: Settings, seconds: number): void }): void
+  /** See-through things in the air, after the sea and the sky and before the glass on board. */
+  draw?(view: View, t: number, dt: number): void
   finish(moment: { view: View; dt: number; ship: Afloat }): void
   controls(tools: Tools): void
   /** Something cheaper for weak graphics; false when nothing is left. */
@@ -221,7 +225,7 @@ export async function show(title: string, { tests, path, load, looks: other, han
   const { person, drive } = things
   if (ears) drive.cranks = ears.cranks
 
-  let state: Settings = { ...DEFAULTS, ...PRESETS.find((p) => p.name === SEAS[0])!.sea }
+  let state: Settings = { ...DEFAULTS, ...PRESETS.find((p) => p.name === SEAS[0])!.sea, ...looks?.sea }
   let time = find(MOMENTS.find((m) => m.name === 'Golden hour')!, Date.now(), place)
   let now = heavens(time, place)
   let surface = createOcean(context, state, { resolution: phone ? 128 : 256 })
@@ -410,7 +414,7 @@ export async function show(title: string, { tests, path, load, looks: other, han
   choice('Time of day', TIMES, TIMES.indexOf('Golden hour'), (i) => {
     time = find(MOMENTS.find((m) => m.name === TIMES[i])!, time, place)
   })
-  choice('Sea', SEAS, 0, (i) => {
+  if (!looks?.sea) choice('Sea', SEAS, 0, (i) => {
     state = { ...DEFAULTS, ...PRESETS.find((p) => p.name === SEAS[i])!.sea }
     // Slowly, or the boat would be thrown about.
     surface.setState(state, 6)
@@ -589,7 +593,14 @@ export async function show(title: string, { tests, path, load, looks: other, han
     // Eyes used to daylight hardly notice a lamp; in the dark it fills the room.
     ship.lamps.set([cabin ? 1 : 0, deck ? 1 : 0, nav ? 1 : 0, Math.min(0.9, 0.06 + 150 / sky.candelas)])
     timer.measure('sky', () => sky.update(now, 0.5, (2 * view.halfAngle) / h))
-    looks?.prepare({ view, dt, t, state, ship, measure: (label, work) => timer.measure(label, work) })
+    looks?.prepare({
+      view, dt, t, state, ship, body, afloat, things, measure: (label, work) => timer.measure(label, work),
+      turnSea(to, seconds) {
+        // A change still under way has to finish first, so it is not given long.
+        surface.hurry?.(5)
+        surface.setState(to, seconds)
+      },
+    })
     timer.measure('sea', () => surface.step(t, dt))
     let patch: Patch | null = null
     if (wake && dt > 0) {
@@ -603,6 +614,7 @@ export async function show(title: string, { tests, path, load, looks: other, han
       before: () => ship.draw(view, target?.act ? target.part ?? `part-${target.name}` : null),
       after() {
         stars.draw(view, now, sky.candelas, still ? 0 : t, ratio, view.halfAngle < 0.3 ? person.closer : 1)
+        looks?.draw?.(view, t, dt)
         ship.drawGlass(view)
       },
     })

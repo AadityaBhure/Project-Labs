@@ -8,7 +8,15 @@ import type { Flash } from './veil.ts'
 
 const MOST = 400
 
-export function createLightning(context: Context, gentle: boolean) {
+/** A flash that has just begun: where, in kilometres from the viewer, how high its cloud hangs, and the bolt, if there is one: pairs of places in metres and how strong each stretch is. */
+export interface Strike {
+  x: number
+  z: number
+  base: number
+  bolt: Float32Array | null
+}
+
+export function createLightning(context: Context, gentle: boolean, struck?: (strike: Strike) => void) {
   const { gl } = context
   let program: Program | null = null
   const array = gl.createVertexArray()
@@ -57,41 +65,15 @@ export function createLightning(context: Context, gentle: boolean) {
     parts = Math.min(MOST, lines.length / 7)
     reach = top
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Float32Array(lines.slice(0, parts * 7)))
+    const bolt = new Float32Array(lines.slice(0, parts * 7))
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, bolt)
+    return bolt
   }
 
-  return {
-    /** `rate` tells how many flashes a minute there are at a place; `most` is the highest there is anywhere. */
-    step(dt: number, most: number, rate: (x: number, z: number) => number, base: number): Flash {
-      if (flash) {
-        flash.age += dt
-        if (flash.age > 1.6) flash = null
-      } else if (Math.random() < (most / 60) * dt) {
-        // Anywhere within ten kilometres, where the weather there has lightning.
-        const [way, far] = [Math.random() * 2 * Math.PI, 2 + 8 * Math.sqrt(Math.random())]
-        const [x, z] = [Math.cos(way) * far, Math.sin(way) * far]
-        if (Math.random() * most < rate(x, z)) this.strike(x, z, base)
-      }
-      if (!flash) return { at: [0, 1, 0], strong: 0 }
-      const { age, strokes, at, far } = flash
-      // Each stroke is over in a moment; the cloud glows on a little.
-      const strong = gentle ? 0.3 * Math.min(1, age * 3) * Math.max(0, 1 - age / 1.5) : strokes.reduce((sum, [when, s]) => sum + (age < when ? 0 : s * Math.exp(-(age - when) / 0.07)), 0)
-      return { at, strong: Math.min(1.4, strong) * Math.min(1, 4.5 / far) }
-    },
-    /** One flash at a place, in kilometres from the viewer. */
-    strike(x: number, z: number, base: number) {
-      const far = Math.hypot(x, z)
-      const high = Math.hypot(far, base * 1.4)
-      const bolt = Math.random() < 0.55
-      const strokes: [number, number][] = [[0, 1]]
-      while (strokes.length < 3 && Math.random() < 0.65) strokes.push([strokes[strokes.length - 1][0] + 0.045 + 0.06 * Math.random(), 0.35 + 0.6 * Math.random()])
-      flash = { age: 0, strokes, at: [x / high, (base * 1.4) / high, z / high], bolt, far }
-      if (bolt) grow(x * 1000, z * 1000, base * 1000 + 250)
-    },
-    draw(view: View, strong: number) {
-      if (!flash?.bolt || strong < 0.02) return
-      const light = lightOf(context)
-      program ??= createProgram(gl, /* glsl */ `
+  function start(): Program {
+    const light = lightOf(context)
+    const kept = light.glsl.includes('#define UNDEVELOPED')
+    return (program ??= createProgram(gl, /* glsl */ `
 layout(location = 0) in vec3 aFrom;
 layout(location = 1) in vec3 aTo;
 layout(location = 2) in float aStrong;
@@ -125,12 +107,51 @@ void main() {
   float r = abs(vAt.x);
   float core = smoothstep(0.24, 0.1, r) + 0.22 * exp(-5.0 * r) * (1.0 - r);
   vec3 through = veil(vec3(1.0), vKind.yzw) - veil(vec3(0.0), vKind.yzw);
-  colour = vec4(vec3(0.86, 0.9, 1.0) * min(1.0, uFlash.w * 2.2) * vKind.x * smoothstep(1.0, 0.75, vKind.z / uTop) * core * sqrt(max(through.g, 0.0)), 1.0);
-}`)
+  colour = vec4(vec3(0.86, 0.9, 1.0) * min(1.0, uFlash.w * 2.2) * vKind.x * smoothstep(1.0, 0.75, vKind.z / uTop) * core * sqrt(max(through.g, 0.0)), 1.0);${kept ? '\n  colour.rgb *= 0.97;' : ''}
+}`))
+  }
+
+  return {
+    /** Starts making the shaders now, so that the page does not wait for them later. The light must be known. */
+    prepare: () => void start(),
+    /** `rate` tells how many flashes a minute there are at a place; `most` is the highest there is anywhere. */
+    step(dt: number, most: number, rate: (x: number, z: number) => number, base: number): Flash {
+      if (flash) {
+        flash.age += dt
+        if (flash.age > 1.6) flash = null
+      } else if (Math.random() < (most / 60) * dt) {
+        // Anywhere within ten kilometres, where the weather there has lightning.
+        const [way, far] = [Math.random() * 2 * Math.PI, 2 + 8 * Math.sqrt(Math.random())]
+        const [x, z] = [Math.cos(way) * far, Math.sin(way) * far]
+        if (Math.random() * most < rate(x, z)) this.strike(x, z, base)
+      }
+      if (!flash) return { at: [0, 1, 0], strong: 0 }
+      const { age, strokes, at, far } = flash
+      // Each stroke is over in a moment; the cloud glows on a little.
+      const strong = gentle ? 0.3 * Math.min(1, age * 3) * Math.max(0, 1 - age / 1.5) : strokes.reduce((sum, [when, s]) => sum + (age < when ? 0 : s * Math.exp(-(age - when) / 0.07)), 0)
+      return { at, strong: Math.min(1.4, strong) * Math.min(1, 4.5 / far) }
+    },
+    /** One flash at a place, in kilometres from the viewer. */
+    strike(x: number, z: number, base: number) {
+      const far = Math.hypot(x, z)
+      const high = Math.hypot(far, base * 1.4)
+      const bolt = Math.random() < 0.55
+      const strokes: [number, number][] = [[0, 1]]
+      while (strokes.length < 3 && Math.random() < 0.65) strokes.push([strokes[strokes.length - 1][0] + 0.045 + 0.06 * Math.random(), 0.35 + 0.6 * Math.random()])
+      flash = { age: 0, strokes, at: [x / high, (base * 1.4) / high, z / high], bolt, far }
+      const lines = bolt ? grow(x * 1000, z * 1000, base * 1000 + 250) : null
+      struck?.({ x, z, base, bolt: lines })
+    },
+    draw(view: View, strong: number) {
+      if (!flash?.bolt || strong < 0.02) return
+      const light = lightOf(context)
+      const kept = light.glsl.includes('#define UNDEVELOPED')
+      const program = start()
       gl.enable(gl.DEPTH_TEST)
       gl.depthMask(false)
       gl.enable(gl.BLEND)
-      gl.blendFunc(gl.ONE, gl.ONE)
+      // Where all light is kept, the numbers near 1 stand for far more of it, so there two bright things may not simply add up.
+      gl.blendFunc(gl.ONE, kept ? gl.ONE_MINUS_SRC_COLOR : gl.ONE)
       program.use()
       light.bind(program)
       gl.uniformMatrix4fv(program.at('uView'), false, view.viewProjection)

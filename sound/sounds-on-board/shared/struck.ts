@@ -251,6 +251,29 @@ export function click(rate: number, size: 'switch' | 'knob' | 'lever' | 'key'): 
   return out
 }
 
+/** The wipers go over once: a small motor behind its gears, rubber on glass, and a knock where they turn round. */
+export function wipe(rate: number, long: number): Float32Array {
+  const out = new Float32Array(Math.ceil((long + 0.25) * rate))
+  const hiss = new Float32Array(out.length)
+  breath(hiss, rate, 0, 500, 3400, 0.01, 1000, 0.34)
+  const hum = 96 * some(0.012)
+  const grips = 0.3 + 0.7 * Math.random()
+  let [turn, squeak] = [Math.random(), 0]
+  for (let i = 0; i < long * rate; i++) {
+    const t = i / rate / long
+    // Quickest halfway; there the motor also has the lightest work.
+    const quick = Math.sin(Math.PI * t)
+    turn += (hum * (0.94 + 0.08 * quick)) / rate
+    squeak += (430 + 170 * quick) / rate
+    const w = 2 * Math.PI * turn
+    out[i] = 0.035 * Math.min(1, t * 12, (1 - t) * 12) * (Math.sin(w) + 0.55 * Math.sin(2 * w + 1) + 0.4 * Math.sin(5 * w) * (1 + 0.4 * Math.sin(w / 3)) + 0.22 * Math.sin(11 * w))
+    out[i] += hiss[i] * quick ** 1.5 + 0.012 * grips * Math.max(0, quick - 0.86) * 7 * Math.sin(2 * Math.PI * squeak) * (1 + Math.sin(w * 0.7))
+  }
+  const end = Math.round((long - 0.02) * rate)
+  for (const [f, d, a] of [[118, 60, 0.16], [265, 85, 0.1], [610, 140, 0.05], [1450, 260, 0.02]]) ring(out, rate, end, f * some(0.04), d, a * some(0.2), 0.002)
+  return out
+}
+
 /** The clock on the bulkhead: an escapement in a brass case screwed to wood. */
 export function tick(rate: number, tock: boolean): Float32Array {
   const out = new Float32Array(Math.ceil(0.12 * rate))

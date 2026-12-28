@@ -4,6 +4,7 @@
  * And the drawing for The boat: sunlight in the wheelhouse, on its way from wall to wall to someone's eye.
  * And the one for Switches and objects: a table seen from on board, where it is not the table that leans, but down.
  * And the one for Radio and phone: the dial of a radio, and what comes out of its loudspeaker.
+ * And the one for Weather on board: the boat cut across, and rain from any side. Dyed is what it can reach.
  */
 
 import type { Drawing, Stage } from './drawing.ts'
@@ -603,5 +604,208 @@ function tuning(stage: Stage): Drawing {
   return drawing
 }
 
-const DRAWINGS: Record<string, (stage: Stage) => Drawing> = { light: bouncing, down: leaning, dial: tuning }
+/** The boat cut across at her wheelhouse, in metres from her middle and from the water. */
+const HULL_LINE: [number, number][] = [[0, -0.84], [-0.25, -0.62], [-1.0, -0.4], [-1.52, -0.08], [-1.72, 0.3], [-1.74, 1.3], [-1.66, 1.3], [-1.66, 1.2], [-1.12, 1.2], [-1.12, 2.62], [-1.2, 2.62], [-1.2, 2.69], [0, 2.76], [1.2, 2.69], [1.2, 2.62], [1.12, 2.62], [1.12, 1.2], [1.66, 1.2], [1.66, 1.3], [1.74, 1.3], [1.72, 0.3], [1.52, -0.08], [1, -0.4], [0.25, -0.62], [0, -0.84]]
+const RAILS: [number, number][][] = [-1, 1].map((side) => [[side * 1.68, 1.3], [side * 1.68, 1.98]])
+const FINE = 0.02
+
+function raining(stage: Stage): Drawing {
+  let [width, high, scale] = [1, 1, 1]
+  let time = 0
+  let since = 99
+  let moving = false
+  /** How far the rain slants, in radians, and how far she leans. */
+  let [slant, roll] = [0.5, 0]
+  const at: [number, number] = [0.3, 0.12]
+  const drops: { u: number; s: number; fast: number }[] = []
+  const splashes: { x: number; y: number; age: number; sea: boolean }[] = []
+  /** The lines of the boat, cut into short stretches as she lies now. */
+  let lines: [number, number][][] = []
+  /** For every path the rain can take, how far along it the first thing stands in its way. */
+  let first = new Float32Array(1)
+
+  const middle = () => width * 0.5
+  const water = () => high * 0.79
+  const swell = (x: number) => 0.06 * Math.sin(x * 1.1 - time * 1.3) + 0.03 * Math.sin(x * 2.3 + time * 1.7)
+  const reach = () => 0.6 * (width / scale + high / scale) + 1
+  const bin = (u: number) => Math.round((u + reach()) / FINE)
+  const across = (x: number, y: number) => x * Math.cos(slant) + y * Math.sin(slant)
+  const along = (x: number, y: number) => x * Math.sin(slant) - y * Math.cos(slant)
+
+  const grip = handle(stage, 'Where the rain comes from.', at, () => {
+    if (moving) return
+    since = 0
+    put(at[0])
+  })
+  grip.button.classList.add('handle--drawn')
+  function put(x: number) {
+    moving = true
+    // It hangs on an arc around the boat, no further to the side than rain is blown.
+    const most = Math.min(0.42, (1.35 * high) / width)
+    at[0] = Math.min(0.5 + most, Math.max(0.5 - most, x))
+    slant = -Math.atan(((at[0] - 0.5) * width) / (1.05 * high))
+    at[1] = 0.13
+    grip.fit(width, high, 52, 52)
+    moving = false
+  }
+
+  function look() {
+    const [c, s] = [Math.cos(roll), Math.sin(roll)]
+    first.fill(1e6)
+    lines = [HULL_LINE, ...RAILS].map((line) => {
+      const points: [number, number][] = []
+      line.forEach(([x, y], i) => {
+        const [a, b] = line[Math.min(i + 1, line.length - 1)]
+        const many = Math.max(1, Math.ceil(Math.hypot(a - x, b - y) / FINE))
+        for (let k = 0; k < many; k++) {
+          const [p, q] = [x + ((a - x) * k) / many, y + ((b - y) * k) / many]
+          points.push([p * c - q * s, p * s + q * c])
+        }
+      })
+      return points
+    })
+    for (const line of lines) for (const [x, y] of line) {
+      const i = bin(across(x, y))
+      const far = along(x, y)
+      for (const k of [i - 1, i, i + 1]) if (far < first[k]) first[k] = far
+    }
+  }
+  function fall(drop: (typeof drops)[number], anywhere: boolean) {
+    drop.u = (Math.random() * 2 - 1) * (reach() - 0.5)
+    drop.s = -(high / scale) * 1.3 + (anywhere ? Math.random() * 1.6 * (high / scale) : -Math.random() * 2)
+    drop.fast = 5.5 + 2.5 * Math.random()
+  }
+
+  const drawing: Drawing = {
+    resize(w, h) {
+      ;[width, high, scale] = [w, h, h / 4.3]
+      first = new Float32Array(Math.ceil((2 * reach()) / FINE) + 4)
+      put(at[0])
+      look()
+      drops.length = 0
+      for (let i = 0; i < Math.min(420, w * 0.34); i++) {
+        const drop = { u: 0, s: 0, fast: 6 }
+        fall(drop, true)
+        drops.push(drop)
+      }
+      for (let i = 0; i < 60; i++) drawing.step(1 / 60)
+    },
+    step(seconds) {
+      time += seconds
+      since += seconds
+      roll = 0.085 * Math.sin(time * 1.15) + 0.03 * Math.sin(time * 0.7)
+      // Left alone, the wind goes round to the other side and back.
+      if (since > 4) put(at[0] + (0.5 + 0.3 * Math.sin(time * 0.28) - at[0]) * Math.min(1, seconds * 0.9))
+      look()
+      for (const drop of drops) {
+        drop.s += drop.fast * seconds
+        const stop = first[Math.min(first.length - 1, Math.max(0, bin(drop.u)))]
+        const long = Math.min(drop.s, stop)
+        const [x, y] = [drop.u * Math.cos(slant) + long * Math.sin(slant), drop.u * Math.sin(slant) - long * Math.cos(slant)]
+        const sea = y < swell(x)
+        if (!sea && drop.s < stop) continue
+        if (drop.s - long < 1) splashes.push({ x, y: sea ? swell(x) : y, age: 0, sea })
+        fall(drop, false)
+      }
+      for (const one of splashes) one.age += seconds
+      while (splashes[0]?.age > 0.3) splashes.shift()
+    },
+    draw(pen, { ink, stream, dye }) {
+      pen.lineJoin = pen.lineCap = 'round'
+      const [X, Y] = [(x: number) => middle() + x * scale, (y: number) => water() - y * scale]
+      pen.strokeStyle = stream
+      pen.lineWidth = 1.4
+      pen.beginPath()
+      for (const { u, s } of drops) {
+        for (const far of [s - 0.26, s]) {
+          const [x, y] = [X(u * Math.cos(slant) + far * Math.sin(slant)), Y(u * Math.sin(slant) - far * Math.cos(slant))]
+          if (far === s) pen.lineTo(x, y)
+          else pen.moveTo(x, y)
+        }
+      }
+      pen.stroke()
+
+      // The sea, as far as the boat leaves room for it.
+      pen.beginPath()
+      const half = 1.71
+      for (let px = 0; px <= width; px += 6) {
+        const x = (px - middle()) / scale
+        if (Math.abs(x) < half - 0.08) continue
+        if (Math.abs(x - 6 / scale) < half - 0.08) pen.moveTo(px, Y(swell(x)))
+        else pen.lineTo(px, Y(swell(x)))
+      }
+      pen.stroke()
+      pen.beginPath()
+      for (const { x, y, age, sea } of splashes) {
+        const r = (sea ? 0.05 : 0.03) + age * 0.35
+        if (sea) {
+          pen.moveTo(X(x + r), Y(y))
+          pen.ellipse(X(x), Y(y), r * scale, r * scale * 0.25, 0, 0, 2 * Math.PI)
+        } else for (const side of [-1, 1]) {
+          pen.moveTo(X(x + side * r * 0.5), Y(y + 0.02 + age * 0.3 - age * age * 1.2))
+          pen.lineTo(X(x + side * r * 0.8), Y(y + 0.04 + age * 0.3 - age * age * 1.2))
+        }
+      }
+      pen.stroke()
+
+      // Someone inside, on the floor of the wheelhouse, and the floor.
+      const [c, s] = [Math.cos(roll), Math.sin(roll)]
+      const P = (x: number, y: number): [number, number] => [X(x * c - y * s), Y(x * s + y * c)]
+      pen.strokeStyle = pen.fillStyle = ink
+      pen.lineWidth = 2
+      pen.beginPath()
+      pen.moveTo(...P(-1.12, 0.45))
+      pen.lineTo(...P(1.12, 0.45))
+      // Knees and hips give way, so the head stays level.
+      const head: [number, number] = [X(0.1), Y(2.1)]
+      const hips: [number, number] = [X(0.12 - 0.4 * s), Y(1.32)]
+      for (const x of [-0.05, 0.3]) {
+        pen.moveTo(...P(x, 0.45))
+        pen.lineTo(...hips)
+      }
+      pen.lineTo(X(0.1), Y(1.95))
+      pen.stroke()
+      pen.beginPath()
+      pen.arc(...head, 0.11 * scale, 0, 2 * Math.PI)
+      pen.fill()
+
+      // The boat: thin where she is dry, dyed where the rain can see her.
+      for (const wet of [false, true]) {
+        pen.strokeStyle = wet ? dye : ink
+        pen.lineWidth = wet ? 3.5 : 2
+        pen.beginPath()
+        for (const line of lines) {
+          let on = false
+          for (const [x, y] of line) {
+            const open = y > swell(x) - 0.03 && along(x, y) < first[bin(across(x, y))] + 0.16
+            if (open === wet || !wet) {
+              if (on) pen.lineTo(X(x), Y(y))
+              else pen.moveTo(X(x), Y(y))
+              on = true
+            } else on = false
+          }
+        }
+        pen.stroke()
+      }
+
+      // Where it comes from: a ring to drag, with the way it blows.
+      pen.strokeStyle = pen.fillStyle = ink
+      pen.lineWidth = 2
+      const [x, y] = [at[0] * width, at[1] * high]
+      pen.beginPath()
+      pen.arc(x, y, 13, 0, 2 * Math.PI)
+      const [dx, dy] = [Math.sin(slant), Math.cos(slant)]
+      pen.moveTo(x + 13 * dx, y + 13 * dy)
+      pen.lineTo(x + 34 * dx, y + 34 * dy)
+      for (const side of [-1, 1]) {
+        pen.moveTo(x + 34 * dx, y + 34 * dy)
+        pen.lineTo(x + 26 * dx + side * 6 * dy, y + 26 * dy - side * 6 * dx)
+      }
+      pen.stroke()
+    },
+  }
+  return drawing
+}
+
+const DRAWINGS: Record<string, (stage: Stage) => Drawing> = { light: bouncing, down: leaning, dial: tuning, rain: raining }
 for (const tank of document.querySelectorAll<HTMLElement>('.flow')) mount(tank, DRAWINGS[tank.dataset.flow ?? ''] ?? walking)

@@ -240,6 +240,8 @@ export function createYacht(start: { x: number; z: number; heading: number }) {
 
   return {
     body, mass, depths, engines,
+    /** The water at each place along the hull, stern first: to port, in the middle and to starboard. Its height, and how fast it rises, m/s. */
+    water: { level, rising, ahead: stations as readonly number[], half: outer as readonly number[] },
     /** The rudder's angle, radians, positive to port. */
     get rudder() {
       return rudder

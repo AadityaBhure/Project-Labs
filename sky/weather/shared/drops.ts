@@ -11,19 +11,24 @@ import type { View } from '../../../fluid-dynamics/sea/shared/water.ts'
 /** A downpour: with this much rain, in mm an hour, every drop there is gets drawn. */
 const MOST = 30
 
-export function createDrops(context: Context, count: number) {
+/** Something to stand under. */
+export interface Shelter {
+  /** Defines `bool sheltered(vec3 at)`, for a place in the world. */
+  glsl: string
+  bind(program: Program): void
+  /** Puts back what `bind` changed. */
+  free(): void
+}
+
+export function createDrops(context: Context, count: number, shelter?: Shelter) {
   const { gl } = context
   let program: Program | null = null
   const empty = gl.createVertexArray()
   /** How far the wind has carried the air, in metres. */
   const carried = [0, 0]
-  return {
-    draw(view: View, t: number, dt: number, rain: number, wind: [number, number]) {
-      carried[0] += wind[0] * dt
-      carried[1] += wind[1] * dt
-      if (rain < 0.03) return
-      const light = lightOf(context)
-      program ??= createProgram(gl, /* glsl */ `
+  function start(): Program {
+    const light = lightOf(context)
+    return (program ??= createProgram(gl, /* glsl */ `
 uniform mat4 uView;
 uniform vec3 uEye;
 uniform vec4 uLens;    // height over width, zoom, half the height in pixels, how hard it rains
@@ -31,6 +36,7 @@ uniform vec4 uAir;     // how far the wind has carried the air, and the wind
 uniform float uTime;
 out vec2 vAt;
 out vec4 vKind;        // strength, way from the viewer
+${shelter?.glsl ?? ''}
 float chance(uint n) {
   n = (n ^ (n >> 15u)) * 2246822519u;
   n = (n ^ (n >> 13u)) * 3266489917u;
@@ -53,7 +59,7 @@ void main() {
   vAt = corner;
   vKind = vec4(0.0);
   gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-  if (a.w < 0.7 || b.w < 0.7) return;
+  if (a.w < 0.7 || b.w < 0.7) return;${shelter ? '\n  if (sheltered(p)) return;' : ''}
   vec2 way = (a.xy / a.w - b.xy / b.w) * vec2(1.0 / uLens.x, 1.0);
   way = length(way) > 1e-5 ? normalize(way) : vec2(0.0, 1.0);
   vec4 at = mix(b, a, corner.y * 0.5 + 0.5);
@@ -75,13 +81,25 @@ void main() {
   vec3 c = SKYLIGHT * vec3(0.40, 0.46, 0.52) + SUNLIGHT * sunny() * (0.12 + 0.9 * pow(ahead, 8.0));
   float cover = vKind.x * (1.0 - vAt.x * vAt.x) * smoothstep(1.0, 0.4, abs(vAt.y));
   colour = vec4(finish(veil(c, vKind.yzw)), 0.52 * cover);
-}`)
+}`))
+  }
+
+  return {
+    /** Starts making the shaders now, so that the page does not wait for them later. The light must be known. */
+    prepare: () => void start(),
+    draw(view: View, t: number, dt: number, rain: number, wind: [number, number]) {
+      carried[0] += wind[0] * dt
+      carried[1] += wind[1] * dt
+      if (rain < 0.03) return
+      const light = lightOf(context)
+      const program = start()
       gl.enable(gl.DEPTH_TEST)
       gl.depthMask(false)
       gl.enable(gl.BLEND)
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
       program.use()
       light.bind(program)
+      shelter?.bind(program)
       const hard = Math.min(1, rain / MOST)
       gl.uniformMatrix4fv(program.at('uView'), false, view.viewProjection)
       gl.uniform3fv(program.at('uEye'), view.eye)
@@ -90,6 +108,7 @@ void main() {
       gl.uniform1f(program.at('uTime'), t % 2000)
       gl.bindVertexArray(empty)
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, Math.round(count * hard ** 0.6))
+      shelter?.free()
       gl.depthMask(true)
       gl.disable(gl.BLEND)
     },

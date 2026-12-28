@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Weather on board, Vogelkop27 Labs</title>
+    <meta name="description" content="Does the weather reach everything on board, and stop at the door? Rain that wets the deck, waves that break over the bow, wipers that clear the windows, fog, and thunder that comes late from far away." />
+    <meta name="theme-color" content="#101c21" />
+    <link rel="canonical" href="https://labs.vogelkop27.com/aboard/weather-on-board/" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      if (localStorage.getItem('theme') === 'light') document.documentElement.dataset.theme = 'light'
+    </script>
+    <link rel="stylesheet" href="/src/labs.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="bar">
+        <nav class="path" aria-label="Where you are"><a href="/">Labs</a><a href="/aboard/">Aboard</a></nav>
+        <button class="theme" type="button" hidden>Light theme</button>
+      </div>
+      <div class="opening">
+        <div>
+          <h1>Weather on board</h1>
+          <p>Does the weather reach everything on board, and stop at the door? The ten weathers from <a href="/sky/weather/">Weather</a> now pass over the boat, with rain on the deck, spray over the bow, wipers on the windows and thunder you can hear.</p>
+          <p class="answer">So far: yes. What the rain can see gets wet, the wheelhouse stays dry, and an open hatch lets it in. In a gale the bow throws spray over the deck and against the glass. Thunder comes as many seconds after the flash as the sound needs to reach you.</p>
+          <p><a class="button" href="./rain-and-shine/">Go out in the rain</a></p>
+        </div>
+        <a href="./rain-and-shine/" tabindex="-1" aria-hidden="true"><img src="./pictures/storm.jpg" width="1280" height="720" alt="" /></a>
+      </div>
+    </header>
+    <main class="body">
+      <nav class="contents" aria-label="On this page">
+        <a href="#tests">The test</a>
+        <a href="#answer">How it works</a>
+        <a href="#things">What there is to do</a>
+        <a href="#results">Results</a>
+        <a href="#limits">Not yet</a>
+        <a href="#sources">Sources</a>
+      </nav>
+      <div>
+        <section id="tests">
+          <h2>The test</h2>
+        <div class="tests">
+          <a href="./rain-and-shine/">
+            <img src="./pictures/window.jpg" width="1280" height="720" loading="lazy" alt="" />
+            <strong>Rain and shine</strong>
+            <span>Does the weather reach everything on board, and stop at the door?</span>
+          </a>
+        </div>
+        <p>You come aboard in steady rain. Choose another weather in the panel, or let it change by itself, and say how long a change may take. Everything from the other tests is still on board, the radio and the phone too.</p>
+        </section>
+        <section id="answer">
+          <h2>How it works</h2>
+          <figure>
+            <div class="flow" data-flow="rain"></div>
+            <figcaption>The boat cut across, with rain from one side. Drag the ring to turn the wind. The dyed line is what the rain can reach; everything behind it stays dry, and changes as she rolls.</figcaption>
+          </figure>
+          <p>The page looks at the boat from where the rain comes from, about twelve times a second, and remembers what stands in front. A place that the rain can see gets wet. The same picture stops falling drops at the roof and tells which windows they run down.</p>
+        <dl class="terms">
+          <dt>Wet wood</dt><dd>Water fills the pores of bare teak, so it turns darker and richer. Varnish and paint hardly change colour, but shine more.</dd>
+          <dt>Drying</dt><dd>A downpour wets the deck in seconds, drizzle takes minutes. Afterwards she dries in patches, sooner in wind.</dd>
+          <dt>Drops on glass</dt><dd>Each one is a small lens that shows the world upside down. When one grows too heavy it runs down and leaves a wet path.</dd>
+          <dt>Wipers</dt><dd>The page knows where each blade is, so it knows for every spot of glass how long ago it was wiped. The longer ago, the more drops have come back.</dd>
+          <dt>Spray</dt><dd>Where the bow drops and the sea rises, water has to go somewhere. It starts at about 2 metres a second; faster means more and higher. Every drop and clump then flies by itself, and the wind carries it aft. Short breaking crests hit the side that faces the wind, as often as that wind makes whitecaps.</dd>
+          <dt>Water on deck</dt><dd>The deck is cut into 3,000 squares, and water runs from each to the next: to the low side when she rolls, aft when she climbs a wave, round the wheelhouse and the hatch, and out through seven slots under the rail on each side. Foam goes along with it.</dd>
+          <dt>The sound of rain</dt><dd>Every drop is one small knock, as strong as a drop of its size. A thin roof drums, thick teak pats, glass ticks, and the sea hisses.</dd>
+          <dt>Thunder</dt><dd>It is worked out from the bolt that you see. The whole bolt bangs at once, but its near end is heard first and its far end seconds later, and that is why thunder rolls. Air swallows the high notes on the way.</dd>
+        </dl>
+        </section>
+        <section id="things">
+          <h2>What there is to do</h2>
+        <div class="pair">
+          <figure>
+            <img src="./pictures/window.jpg" width="1280" height="720" loading="lazy" alt="Raindrops on the window of a varnished wooden door, with rain and a dark blue sea behind it." />
+            <figcaption>Sit in the wheelhouse during a storm and listen to the roof. Then open the door.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/fog.jpg" width="1280" height="720" loading="lazy" alt="The aft deck of a wooden yacht in fog, with a brass telescope and a sea that fades into grey." />
+            <figcaption>In sea fog you can see for a few hundred metres, and it is almost silent.</figcaption>
+          </figure>
+        </div>
+        <div class="pair">
+          <figure>
+            <img src="./pictures/spray.jpg" width="1280" height="720" loading="lazy" alt="Spray as high as a person breaks over the bow of a wooden yacht in a gale, and foam runs over the foredeck." />
+            <figcaption>Choose Gale, start the engines and steer into the wind. Then stand on the foredeck.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/wipers.jpg" width="1280" height="720" loading="lazy" alt="Through the front windows of the wheelhouse: wipers halfway, spray on both sides of the bow and foam on the deck." />
+            <figcaption>The switch for the wipers is the fourth on the panel, left of the wheel.</figcaption>
+          </figure>
+        </div>
+        <ul>
+          <li>Watch the water on the side decks as she rolls, and look for the slots where it runs off.</li>
+          <li>Go slower into the waves: the bow stays much drier.</li>
+          <li>Count the seconds between flash and thunder and divide them by three: that is how many kilometres away it was.</li>
+          <li>Lift the hatch on the foredeck and look at what gets wet below.</li>
+          <li>Look under the bench at the bow, and behind the legs of the telescope, for dry places.</li>
+          <li>Watch the edge of the roof after a shower. Most of the water drips off on the side she leans to.</li>
+          <li>Switch on the lamps on deck in a storm at night.</li>
+        </ul>
+        </section>
+        <section id="results">
+          <h2>Results</h2>
+        <p>Measured on 28 December 2026 in Edge on Windows.</p>
+        <dl class="terms">
+          <dt>Rain in the wheelhouse</dt><dd>About 4 decibels quieter than on deck, with the doors shut. The hiss of the sea stays outside, but the roof drums.</dd>
+          <dt>Thunder from 2 km</dt><dd>Arrives after about 7 seconds and rolls for about 5. On deck it is 17 decibels louder than a calm sea.</dd>
+          <dt>Spray, straight into the waves</dt><dd>In a gale the bow throws water about a fifth of the time, and up to 90 litres run over the deck. In fair weather it is about a twentieth, and 16 litres at most. Drifting in a gale, breaking crests strike her side now and then, and only a few litres stay on deck.</dd>
+          <dt>A fast graphics card</dt><dd>About 4 thousandths of a second for a picture of 1920 by 1080, with or without rain.</dd>
+          <dt>A weak one, built into the processor</dt><dd>About 30 pictures a second at 1280 by 720 in steady rain, against about 38 on the same boat without weather, once the page has made things easier for itself.</dd>
+        </dl>
+        <ul>
+          <li>Wet wood, falling drops, window drops and rings together cost that weak card less than a thousandth of a second. The slower part is the thick rain cloud above.</li>
+          <li>The first version stopped the graphics card altogether as soon as it rained. The drops asked it a question that Windows cannot answer at that stage of drawing. Now they read the plain numbers and compare them themselves.</li>
+          <li>Spray and water on deck cost the fast card 0.2 thousandths of a second, and no time that we could measure on the weak one.</li>
+          <li>At first the bow threw as much water in fair weather as in a gale, because her own speed counted as a blow. Now only the speed counts at which bow and water move towards each other, up and down.</li>
+        </ul>
+        </section>
+        <section id="limits">
+          <h2>What it cannot do yet</h2>
+        <ul>
+          <li>Rain and spray that come in through a door or a hatch wet things, but no water collects or runs across the floor.</li>
+          <li>Water on deck does not carry loose things away or pull at your feet, and it adds no weight to the boat.</li>
+          <li>What comes over the rail is spray and a sheet of water, never a whole wave.</li>
+          <li>Spray that falls back into the sea leaves no mark there.</li>
+          <li>Glass does not mist up, and nobody on board gets wet or cold.</li>
+          <li>Drops on the window show the sea and the sky, but not the boat.</li>
+          <li>Things that were left out in the rain are dry as soon as you take them inside.</li>
+        </ul>
+        </section>
+        <section id="sources">
+          <h2>Sources</h2>
+        <ul>
+          <li>A. A. Few, <cite>Power spectrum of thunder</cite>, Journal of Geophysical Research, 1969. Thunder as the sound of a long, crooked channel.</li>
+          <li>J. S. Marshall and W. M. Palmer, <cite>The distribution of raindrops with size</cite>, Journal of Meteorology, 1948. Many small drops and few large ones, and more of both in heavy rain.</li>
+          <li>E. C. Monahan and I. O’Muircheartaigh, <cite>Optimal power-law description of oceanic whitecap coverage dependence on wind speed</cite>, Journal of Physical Oceanography, 1980. How much of the sea is white in how much wind.</li>
+          <li>S. Lagarde, <a href="https://seblagarde.wordpress.com/2012/12/10/observe-rainy-world/">Observe rainy world</a>, 2012. What wet surfaces look like, and why.</li>
+          <li><a href="/sky/weather/">Weather</a>, <a href="/sound/sounds-on-board/">Sounds on board</a> and <a href="/aboard/the-boat/">The boat</a>. The clouds, the echoes and the yacht, with their own sources.</li>
+        </ul>
+        </section>
+      </div>
+    </main>
+    <footer>
+      <p>© 2026 Aaditya Bhure</p>
+      <a href="https://github.com/AadityaBhure/Project-Labs">Source on GitHub</a>
+    </footer>
+    <script type="module" src="/src/contents.ts"></script>
+    <script type="module" src="/src/aboard-flow.ts"></script>
+    <script type="module" src="/src/theme.ts"></script>
+  </body>
+</html>

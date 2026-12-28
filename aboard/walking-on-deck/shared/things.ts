@@ -82,12 +82,14 @@ const BELONGS: Record<string, string | null> = {
 const PUT = new Set(['table', 'shelf', 'counter', 'desk'])
 /** How far the wheel turns from the middle to hard over, radians. */
 export const TURNS = 2.5 * Math.PI
+/** The wipers (the-boat/blender/house.py): how long their arms are, how far these swing to each side, and which way the glass faces. */
+export const WIPER = { long: 0.52, most: Math.asin(0.235 / 0.52), out: [0, 0.2654, -0.9642] as Vector, up: [0, 0.9642, 0.2654] as Vector }
 const FACE: Vector = [0, 0.8321, 0.5547]
 
 export function createThings(model: Pick<Model, 'parts' | 'boxes'>, ship: Pick<Ship, 'move' | 'hidden' | 'matrices' | 'paint'>, walker: Walker, sounds: Sounds) {
   const parts = model.parts.filter((p) => p.name.startsWith('part-')).map((part) => {
     const name = part.name.slice(5)
-    return { part, target: name in BELONGS ? BELONGS[name] : name }
+    return { part, target: name in BELONGS ? BELONGS[name] : name.startsWith('wiper') ? null : name }
   }).filter((p): p is { part: Model['parts'][number]; target: string } => p.target !== null)
   const uses = model.boxes.filter((b) => b.kind === 'use')
   const spots = new Map(model.boxes.filter((b) => b.kind === 'spot').map((b) => [b.name, b]))
@@ -100,6 +102,10 @@ export function createThings(model: Pick<Model, 'parts' | 'boxes'>, ship: Pick<S
     ['door-port', 'door-starboard', 'hatch', 'cupboard-1', 'cupboard-2', 'drawer'].map((n) => [n, { now: 0, to: 0 }]),
   )
   const lights = { cabin: false, deck: false, nav: false }
+  /** How far the wiper motor has turned: once for each time to and fro. And how many seconds it has stood still. */
+  const wiper = { on: false, turn: 0, still: 1e4 }
+  let stroke = -1
+  const wipes = model.parts.filter((p) => p.name.startsWith('part-wiper-')).map((p) => p.name)
   const radio = { on: false, loud: 1 }
   /** Things that someone else takes care of. */
   const skip = new Set<string>()
@@ -204,6 +210,11 @@ export function createThings(model: Pick<Model, 'parts' | 'boxes'>, ship: Pick<S
           sounds.click({ kind: 'switch', at })
         })
       }
+      case 'switch-wiper':
+        return say(`Turn the wipers ${wiper.on ? 'off' : 'on'}`, () => {
+          wiper.on = !wiper.on
+          sounds.click({ kind: 'switch', at })
+        })
       case 'radio':
         return say(`Turn the radio ${radio.on ? 'off' : 'on'}`, () => {
           radio.on = !radio.on
@@ -322,6 +333,22 @@ export function createThings(model: Pick<Model, 'parts' | 'boxes'>, ship: Pick<S
     const engine = eased('engine', drive.engine ? 1 : 0)
     ship.move('part-engine', { shift: FACE.map((v) => -0.01 * v * engine) as Vector })
     for (const which of ['cabin', 'deck', 'nav'] as const) ship.move(`part-switch-${which}`, { axis: [1, 0, 0], angle: -0.8 * eased(which, lights[which] ? 1 : 0) })
+    if (wipes.length) {
+      ship.move('part-switch-wiper', { axis: [1, 0, 0], angle: -0.8 * eased('wiper', wiper.on ? 1 : 0) })
+      // Switched off, they go on until they lie at the side.
+      const round = 2 * Math.PI
+      const next = wiper.turn + dt * 4.2
+      const home = Math.ceil(wiper.turn / round - 1e-6) * round
+      wiper.still = wiper.on || wiper.turn < home - 1e-6 ? 0 : wiper.still + dt
+      wiper.turn = wiper.on ? next : Math.min(next, home)
+      const going = wiper.still ? -1 : Math.floor(wiper.turn / Math.PI + 1e-6) % 2
+      if (going !== stroke && going >= 0) sounds.wipe(Math.PI / 4.2)
+      stroke = going
+      const angle = WIPER.most * Math.cos(wiper.turn)
+      for (const name of wipes) ship.move(name, { axis: WIPER.out, angle })
+      const [aside, lift] = [-WIPER.long * Math.sin(angle), WIPER.long * (1 - Math.cos(angle))]
+      ship.move('part-wiper', { shift: WIPER.up.map((v, i) => v * lift + (i ? 0 : aside)) as Vector })
+    }
     ship.move('part-volume', { axis: [0, 0, 1], angle: 0.9 - eased('volume', radio.loud) * 0.9 })
     ship.move('part-radio', { shift: [0, 0, 0.009 * eased('radio', radio.on ? 1 : 0)] })
     ship.move('part-needle-speed', { axis: FACE, angle: 2.1 - Math.min(1, Math.abs(going.knots) / 12) * 4.2 })
@@ -358,7 +385,7 @@ export function createThings(model: Pick<Model, 'parts' | 'boxes'>, ship: Pick<S
 
   person.yaw = spot('start').turn
   return {
-    person, drive, going, lights, radio, kettle, open, aim, step, leave, mug, skip, added, knobs,
+    person, drive, going, lights, wiper, radio, kettle, open, aim, step, leave, mug, skip, added, knobs,
     /** Goes back to where everyone starts. */
     restart() {
       leave()

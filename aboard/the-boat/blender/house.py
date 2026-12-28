@@ -218,10 +218,21 @@ for u0, u1, v0, v1 in panes:
     boat.sweep([place(u, v, 0.022) for u, v in outline], rounded(0.008, 0.045, 0.003, 2), 'dark', True, OUT)
     boat.sweep([place(u, v, -0.004) for u, v in outline], [(p + 0.012, q) for p, q in rounded(0.05, 0.022, 0.008, 3)], 'mahogany', True, OUT)
     glass.quad(place(u0, v0, 0.022), place(u1, v0, 0.022), place(u1, v1, 0.022), place(u0, v1, 0.022), 'glass', OUT)
-wiper = V(0, 1.55, 2.4) + unit * (tall - 0.05) + OUT * 0.06
-boat.disc(wiper - OUT * 0.02, OUT, 0.016, 0.03, 'chrome', 14)
-boat.tube([wiper, wiper - unit * 0.42 + X * 0.16 + OUT * 0.004], 0.004, 'chrome', 6)
-boat.sweep([wiper - unit * 0.24 + X * 0.16, wiper - unit * 0.62 + X * 0.16], rounded(0.008, 0.018, 0.003, 2), 'black', up=OUT)
+# A wiper for each window. Two arms side by side keep the blade upright while it goes to and fro. They are made hanging
+# straight down; walking-on-deck/shared/things.ts moves them, and weather-on-board/shared/wet.ts knows what they wipe.
+SWING, BLADE = 0.52, 0.34  # length of the arms, and half that of the blades
+PIVOT = tall - 0.05
+hang = lambda x, down, out: V(x, 1.55, 2.4) + unit * (PIVOT - down) + OUT * out  # noqa: E731
+blades = part('part-wiper', hang(0, SWING, 0.03))
+for number, x in enumerate((u0 + u1) / 2 - INNER for u0, u1, _, _ in panes):
+    for more, name in ((-0.018, 'arm'), (0.018, 'link')):
+        boat.disc(hang(x + more, 0, 0.044), OUT, 0.013, 0.02, 'chrome', 14)
+        arm = part(f'part-wiper-{name}-{number}', hang(x + more, 0, 0.066))
+        arm.tube([hang(x + more, 0, 0.066), hang(x + more, 0.1, 0.065), hang(x + more, SWING, 0.049)], 0.0042 if name == 'arm' else 0.003, 'chrome', 7)
+        arm.disc(hang(x + more, 0, 0.06), OUT, 0.009, 0.012, 'chrome', 12)
+    blades.sweep([hang(x - 0.028, SWING, 0.045), hang(x + 0.028, SWING, 0.045)], rounded(0.012, 0.007, 0.002, 2), 'chrome', up=OUT)
+    blades.sweep([hang(x, SWING - BLADE + 0.02, 0.041), hang(x, SWING + BLADE - 0.02, 0.041)], rounded(0.011, 0.006, 0.002, 2), 'chrome', up=OUT)
+    blades.sweep([hang(x, SWING - BLADE, 0.032), hang(x, SWING + BLADE, 0.032)], rounded(0.005, 0.014, 0.002, 2), 'black', up=OUT)
 solid(-INNER, WAY[0], -0.75, ROOF, 2.34, 2.42)
 solid(WAY[1], INNER + 0.05, -0.75, ROOF, 2.34, 2.42)
 solid(WAY[0], WAY[1], top_of_way, ROOF, 2.34, 2.42)
@@ -369,13 +380,14 @@ def knob(name, middle, axis, pieces):
 collar = [(0.03, 0), (0.03, 0.006), (0.026, 0.011), (0.021, 0.012), (0.02, 0.006)]
 knob('part-engine', panel(0.17, 0.09), FACE, [(collar, 'chrome'), ([(0.019, 0.004), (0.019, 0.026), (0.016, 0.030), (0, 0.031)], 'signal')])
 knob('part-horn', panel(0.17, 0.2), FACE, [([(r * 0.86, h) for r, h in collar], 'chrome'), ([(0.016, 0.004), (0.016, 0.024), (0.013, 0.028), (0, 0.029)], 'black')])
-for i, word in enumerate(('cabin', 'deck', 'nav')):
+for i, word in enumerate(('cabin', 'deck', 'nav', 'wiper')):
     p = panel(-0.97 + i * 0.09, 0.09)
     boat.lathe(p, FACE, [(0.024, 0), (0.024, 0.003), (0.021, 0.006), (0.012, 0.007), (0.01, 0.012), (0, 0.012)], 'chrome', 18)
     lever = part(f'part-switch-{word}', (p.x, p.z, p.y))
     lever.lathe(p, FACE - SLOPE * 0.4, [(0.0045, 0.006), (0.0055, 0.03), (0.0085, 0.046), (0.0075, 0.053), (0, 0.055)], 'chrome', 12)
-boat.block(panel(-1.02, 0.03), (X, SLOPE, FACE), (0.27, 0.028, 0.0015), 'black', 0.0006, ('2-',))
+boat.block(panel(-1.02, 0.03), (X, SLOPE, FACE), (0.36, 0.028, 0.0015), 'black', 0.0006, ('2-',))
 boat.picture(panel(-1.02, 0.03) + FACE * 0.0017, X, SLOPE, 0.27, 0.028, (WORDS[0], WORDS[1] + 0.052, WORDS[0] + 0.297, WORDS[3]), 'decal')
+boat.picture(panel(-0.75, 0.03) + FACE * 0.0017, X, SLOPE, 0.09, 0.028, (WORDS[0], WORDS[1] + 0.008, WORDS[0] + 0.099, WORDS[1] + 0.05), 'decal')
 
 
 def gauge(x, along, r, where):

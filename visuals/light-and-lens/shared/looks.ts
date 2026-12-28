@@ -5,7 +5,9 @@ import type { Light } from '../../../fluid-dynamics/sea/shared/light.ts'
 import { phone } from '../../../fluid-dynamics/sea/shared/viewer.ts'
 import type { Extra } from '../../../aboard/the-boat/shared/ship.ts'
 import type { Looks } from '../../../aboard/walking-on-deck/shared/show.ts'
+import type { Between } from '../../../sky/clouds/shared/clouds.ts'
 import { createCloudySky } from '../../../sky/clouds/shared/clouds.ts'
+import type { CloudSettings, Turning } from '../../../sky/clouds/shared/kinds.ts'
 import { DETAILS, SKIES } from '../../../sky/clouds/shared/kinds.ts'
 import type { Compare, Effect } from './studio.ts'
 import { createStudio, EFFECTS, undeveloped } from './studio.ts'
@@ -25,11 +27,19 @@ function renamed(light: Light): Light {
   }
 }
 
-export function createLooks(context: Context): Looks & { extra: Extra; readonly drawn: number } {
+/** Weather, which brings its own clouds, moves them in every frame, and puts something in the air under them. */
+export interface Under {
+  clouds: CloudSettings
+  turning: Turning
+  between: Between
+  step(clouds: ReturnType<typeof createCloudySky>, moment: Parameters<Looks['prepare']>[0]): void
+}
+
+export function createLooks(context: Context, under?: Under): Looks & { extra: Extra; readonly drawn: number } {
   const { gl } = context
   let sky = 1
   let level = phone ? 0 : 1
-  const clouds = createCloudySky(context, { clouds: { ...SKIES[sky].clouds }, way: 'volumetric', detail: DETAILS[level] })
+  const clouds = createCloudySky(context, { clouds: under?.clouds ?? { ...SKIES[sky].clouds }, way: 'volumetric', detail: DETAILS[level], turning: under?.turning }, under?.between)
   const light = undeveloped(renamed(clouds.sky.light))
   const starlight = clouds.sky.starlight && undeveloped(renamed(clouds.sky.starlight))
   const on = Object.fromEntries(Object.keys(EFFECTS).map((k) => [k, true])) as Record<Effect, boolean>
@@ -66,8 +76,10 @@ export function createLooks(context: Context): Looks & { extra: Extra; readonly 
       return studio.share
     },
     open: (w, h) => studio.open(w, h),
-    prepare({ view, dt, t, state, ship, measure }) {
+    prepare(moment) {
+      const { view, dt, t, state, ship, measure } = moment
       Object.assign(told, { t, lift: ship.pose.at[1] })
+      if (under) return measure('clouds', () => under.step(clouds, moment))
       const pace = 8
       measure('clouds', () => clouds.step(dt, Math.max(dt, 1e-3), [Math.cos(state.windAngle) * pace, Math.sin(state.windAngle) * pace], view))
     },
@@ -75,7 +87,7 @@ export function createLooks(context: Context): Looks & { extra: Extra; readonly 
       studio.finish(view, ship.hollow, dt)
     },
     controls({ choice, tick }) {
-      choice('Clouds', SKIES.map((s) => s.name), sky, (i) => {
+      if (!under) choice('Clouds', SKIES.map((s) => s.name), sky, (i) => {
         sky = i
         clouds.change({ ...SKIES[i].clouds }, true)
         studio.refresh()

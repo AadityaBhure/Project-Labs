@@ -211,6 +211,7 @@ at(720, 928, 304, 96, () => {
   text(57, 28, 18, 'Cabin', 'fill="#efeadd"')
   text(158, 28, 18, 'Deck', 'fill="#efeadd"')
   text(258, 28, 18, 'Running', 'fill="#efeadd"')
+  text(51, 73, 18, 'Wipers', 'fill="#efeadd"')
 })
 
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" font-family="Segoe UI,Arial,sans-serif" text-anchor="middle"><rect width="1024" height="1024" fill="#77705f"/>\n${out.join('\n')}\n</svg>\n`

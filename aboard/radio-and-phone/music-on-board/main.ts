@@ -12,7 +12,7 @@ import { PATH, TESTS } from '../shared/tests.ts'
 let extra: Extra | undefined
 let probes: Probes
 // Its screens are drawn with the page's own letters, so those have to be there first.
-await Promise.all([450, 600, 700].map((weight) => document.fonts.load(`${weight} 20px "Archivo Variable"`)))
+await Promise.allSettled([450, 600, 700].map((weight) => document.fonts.load(`${weight} 20px "Archivo Variable"`)))
 const music = createMusic()
 void show(TESTS[0].name, {
   tests: TESTS,

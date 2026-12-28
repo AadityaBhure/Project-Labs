@@ -60,11 +60,16 @@ def base(x, y, f, name='chrome', r=0.032):
     boat.lathe((x, y - 0.004, f), UP, [(r, 0), (r, 0.006), (r * 0.8, 0.012), (r * 0.62, 0.03), (0, 0.03)], name, 14)
 
 
+SCUPPERS = (-5.4, -3.6, -1.7, 0.3, 2.3, 4.0, 5.3)
 for side in (-1, 1):
     # the varnished rail along the deck's edge: a low wall with a wide cap on it
     cap = [f for f in few if f < 6.93]
     boat.sweep([mirror(edge(f, -0.045, 0.004), side) for f in cap], rounded(0.032, 0.07, 0.006, 2), 'gold')
     boat.sweep([mirror(edge(f, -0.038, 0.05), side) for f in cap], rounded(0.098, 0.03, 0.013, 3), 'gold')
+    # slots under it, where water runs off the deck; the same places are in weather-on-board/shared/shipped.ts
+    for f in SCUPPERS:
+        a, b = V(*mirror(edge(f - 0.13, -0.045), side)), V(*mirror(edge(f + 0.13, -0.045), side))
+        boat.sweep([a + UP * 0.014, b + UP * 0.014], rounded(0.0345, 0.024, 0.008, 2), 'black', up=UP)
     # handrail wrapped in canvas, its posts and the wires below it
     top = [f for f in few if f <= 5.3]
     rail = [mirror(edge(f, -0.05, 0.78), side) for f in top]

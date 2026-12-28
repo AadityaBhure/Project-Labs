@@ -16,8 +16,11 @@ import { createShade, placedAt, SHADE, SHADOW } from '../../walking-on-deck/shar
 import type { Cell, DetailedModel, Part } from './model.ts'
 import { CORNER, LAYERS, SCALE } from './model.ts'
 
-/** Texture units that neither the sea nor a sky with clouds needs while the boat, or the water around it, is drawn. */
-const [UNIT, COLOUR, RELIEF, LIGHT, ROOM, SCREEN, SCALED] = [3, 4, 5, 6, 7, 14, 15]
+/**
+ * Texture units that a sky with clouds and weather leaves free, which has 4 and all from 9 up. The first is also free while the
+ * sea is drawn; the others belong to the sea, but not while the boat is. Unit 0 is for `wet`.
+ */
+const [UNIT, SCREEN, SCALED, RELIEF, LIGHT, ROOM, COLOUR] = [3, 1, 2, 5, 6, 7, 8]
 
 /** The rooms, and where the picture of each is taken from. Outside it is taken from the viewer's eye. */
 export const ROOMS: { low: Vector; high: Vector; middle: Vector }[] = [
@@ -32,7 +35,8 @@ const SIDES: [Vector, Vector, Vector][] = [
 ]
 const [NEAR, FAR] = [0.03, 40]
 
-const PLACE = /* glsl */ `
+/** Needs uPart and uFlap, which `every` sets. */
+export const PLACE = /* glsl */ `
 layout(location = 0) in vec3 aAt;
 uniform mat4 uPart;
 uniform vec2 uFlap;   // time, how hard it flies
@@ -70,6 +74,16 @@ export interface Extra {
   bind(program: Program): void
   /** What the phone and the dial of the radio show. */
   live?: { screen: Live; dial: Live }
+  /** Rain on her. May use texture unit 0. */
+  wet?: {
+    /**
+     * Defines `void wetted(vec3 spot, vec3 smoothed, float layer, float far, inout vec3 n, inout vec3 paint, inout float rough,
+     * inout float varnish, inout vec3 shine, inout float splash)`, which makes a surface wet, and `vec4 beaded(vec3 spot, vec3 n,
+     * vec3 v, bool outside)`, drops on a window: their colour times how much they hide, and how much that is.
+     */
+    glsl: string
+    bind(program: Program): void
+  }
 }
 /** Where they are on the sheet of prints (blender/boat.py and house.py): left, top, width, height. */
 const PRINTED = { screen: [960, 256, 64, 137], dial: [527, 463, 290, 70] }
@@ -235,6 +249,7 @@ vec3 unpacked(vec3 c) {
   return c / 0.8 * root * root;
 }
 ${extra && !plain ? extra.glsl : ''}
+${extra?.wet && !plain ? extra.wet.glsl : ''}
 float opened() {
   if (vSpot.y > 2.75 || abs(vSpot.x) > 1.75) return 1.0;
   if (vSpot.z < -2.42) return vSpot.y < 1.62 ? uOpened.y : 1.0;
@@ -272,6 +287,10 @@ ${plain ? '' : `
     float most = max(dot(t, t), dot(b, b));
     if (most > 0.0) n = normalize(n + (t * lean.x + b * lean.y) / sqrt(most));
   }`}
+  float varnish = vFeel.z;
+  vec3 shine = normalize(mix(smoothed, n, 0.35));${extra?.wet && !plain ? `
+  float splash = 0.0;
+  wetted(vSpot, smoothed, vTint.w, length(uEye - vSpot), n, paint, rough, varnish, shine, splash);` : ''}
   // Edges too fine to draw as a curve are drawn as a softer mirror, or they would glitter.
   vec3 dx = dFdx(smoothed), dy = dFdy(smoothed);
   float blur = min(0.18, 0.5 * (dot(dx, dx) + dot(dy, dy)));
@@ -320,13 +339,12 @@ ${plain ? `
   // What it mirrors.
   // Scratches in metal blur what it mirrors; bending each ray by them would only make a coarse picture flicker.
   vec3 r = reflect(-v, normalize(mix(n, smoothed, 0.8 * metal)));
-  vec3 shine = normalize(mix(smoothed, n, 0.35));
   vec3 rv = reflect(-v, shine);
   bool inside = all(greaterThan(vSpot, uLow - 0.08)) && all(lessThan(vSpot, uHigh + 0.08));
   float whole = clamp(open * 1.25, 0.0, 1.0);
   vec3 seen, coat;
   // Paint has less varnish on it than wood, and mirrors lamps as a soft patch: sharp, its grain would break them into sparks.
-  float glossy = (uSeen.y > 0.5 && inside ? mix(0.5, 0.17, smoothstep(0.3, 0.9, vFeel.z)) : 0.05) + sqrt(blur);
+  float glossy = (uSeen.y > 0.5 && inside ? mix(0.5, 0.17, smoothstep(0.3, 0.9, varnish)) : 0.05) + sqrt(blur);
   if (uSeen.y > 0.5 && inside) {
     vec3 one = (uHigh - vSpot) / r, two = (uLow - vSpot) / r;
     vec3 far = max(one, two);
@@ -356,22 +374,26 @@ ${plain ? `
   vec4 s = rough * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
   float e = min(s.x * s.x, exp2(-9.28 * nv)) * s.x + s.y;
   vec2 back = vec2(-1.04, 1.04) * e + s.zw;
-  float over = vFeel.z * (0.04 + 0.96 * pow(1.0 - max(dot(shine, v), 0.0), 5.0));
-  c += seen * (base * back.x + back.y) * (1.0 - vFeel.z);
+  float over = varnish * (0.04 + 0.96 * pow(1.0 - max(dot(shine, v), 0.0), 5.0));
+  c += seen * (base * back.x + back.y) * (1.0 - varnish);
   c = c * (1.0 - over) + coat * over;
   if (sun > 0.0) {
     vec3 h = normalize(v + sunAt);
     float nl = max(facing, 0.0), hv = max(dot(h, v), 0.0);
     float bend = pow(1.0 - hv, 5.0);
-    c += beam * PI * nl * min(60.0, ggx(max(dot(n, h), 0.0), a) * hidden(nl, nv, a)) * (base + (1.0 - base) * bend) * (1.0 - vFeel.z);
+    c += beam * PI * nl * min(60.0, ggx(max(dot(n, h), 0.0), a) * hidden(nl, nv, a)) * (base + (1.0 - base) * bend) * (1.0 - varnish);
     float g = max(glossy * glossy, 0.006);
     float sl = max(dot(shine, sunAt), 0.0);
-    c += beam * PI * sl * min(60.0, ggx(max(dot(shine, h), 0.0), g) * hidden(sl, max(dot(shine, v), 0.02), g)) * vFeel.z * (0.04 + 0.96 * bend);
+    c += beam * PI * sl * min(60.0, ggx(max(dot(shine, h), 0.0), g) * hidden(sl, max(dot(shine, v), 0.02), g)) * varnish * (0.04 + 0.96 * bend);
   }`}
-  if (vLamp == 1) c = mix(c, vTint.rgb * vec3(1.0, 0.84, 0.62) * uLamps.x * 2.2, 0.85 * uLamps.x);
+${extra?.wet && !plain ? '  c = mix(c, (soft * 0.8 + beam * 0.4) * vec3(0.93, 0.99, 1.04), splash);\n' : ''}  if (vLamp == 1) c = mix(c, vTint.rgb * vec3(1.0, 0.84, 0.62) * uLamps.x * 2.2, 0.85 * uLamps.x);
   else if (vLamp == 2) c = mix(c, vTint.rgb * uLamps.y * 2.4, 0.85 * uLamps.y);
   else if (vLamp == 3) c += vTint.rgb * uLamps.z * 1.8;${extra?.live && !plain ? '\n  c += shines;' : ''}
   c += uGlow * (0.6 * c + 0.004);
+#ifdef VEILED
+  // Rain and fog between the viewer and her, but not inside the same cabin.
+  if (uSeen.y < 0.5 || any(lessThan(vSpot, uLow - 0.15)) || any(greaterThan(vSpot, uHigh + 0.15))) c = veil(c, uTurn * (vSpot - uEye));
+#endif
 #ifdef UNDEVELOPED
   byNight = vLamp > 0 ? 0.0 : clamp(1.0 - 1.4 * dot(lamps, vec3(0.3, 0.55, 0.15)) / max(dot(soft + beam, vec3(0.3, 0.55, 0.15)), 1e-5), 0.0, 1.0);
 #endif
@@ -382,6 +404,7 @@ ${plain ? `
 
   const glass = createProgram(gl, vertex, /* glsl */ `
 ${inputs}
+${extra?.wet ? extra.wet.glsl : ''}
 void main() {
   vec3 v = normalize(uEye - vSpot);
   vec3 n = normalize(vNormal);
@@ -395,7 +418,9 @@ void main() {
   c += SUNLIGHT * 20.0 * smoothstep(0.9993, 0.9999, dot(r, SUN * uTurn)) * unshaded(shadeAt(vSpot + n * 0.03, uTurn));
   // Thick old glass is a little green, and never quite clean.
   float film = 0.02;
-  colour = vec4(finish(c) * mirror + finish(SKYLIGHT * vec3(0.3, 0.36, 0.36)) * film, mirror + film * 1.5);
+  colour = vec4(finish(c) * mirror + finish(SKYLIGHT * vec3(0.3, 0.36, 0.36)) * film, mirror + film * 1.5);${extra?.wet ? `
+  vec4 drops = beaded(vSpot, outside ? n : -n, v, outside);
+  colour = colour * (1.0 - drops.a) + drops;` : ''}
 }`)
   const air = createProgram(gl, FULLSCREEN.replace('void main() {', `out vec2 vAt;
 void main() {
@@ -613,6 +638,10 @@ float sunlit(vec3 spot) { return unshaded(shadeAt(spot, uHollowTurn)); }`,
     paint(name: string, colour: Vector) {
       stuff.set(colour.map((c) => c / 0.86), kind(name) * 8)
     },
+    /** Draws all that keeps rain off, for a program made with PLACE that is in use. */
+    every(p: Program) {
+      draw(p, [...solids, ...panes], null, null, (c) => c.small || c.where === 0)
+    },
     /** The boat as the sun sees it, and then what is around the viewer. */
     castShadow(from?: Vector) {
       if (from) eye = from
@@ -648,6 +677,7 @@ float sunlit(vec3 spot) { return unshaded(shadeAt(spot, uHollowTurn)); }`,
       begin(solid, m, from)
       pictured(solid)
       extra?.bind(solid)
+      extra?.wet?.bind(solid)
       if (extra?.live) {
         refresh()
         gl.uniform1i(solid.at('uScreen'), SCREEN)
@@ -673,6 +703,7 @@ float sunlit(vec3 spot) { return unshaded(shadeAt(spot, uHollowTurn)); }`,
       gl.enable(gl.BLEND)
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
       begin(glass, placeView(view), onBoard(view.eye))
+      extra?.wet?.bind(glass)
       draw(glass, panes, null, null)
       gl.depthMask(true)
       gl.disable(gl.BLEND)

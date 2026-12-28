@@ -15,20 +15,22 @@ import { boiling, pour, sip, slam, splash } from './liquid.ts'
 import type { Space, Way } from './rooms.ts'
 import { createRooms, echo, spaceOf } from './rooms.ts'
 import type { Under } from './struck.ts'
-import { breath, click, creak, ring, rub, step, strike, thing, tick, under } from './struck.ts'
+import { breath, click, creak, ring, rub, step, strike, thing, tick, under, wipe } from './struck.ts'
 import { OUTPUTS, PLACES } from './water.ts'
 import address from './worklet.ts?worker&url'
 
 type Group = 'engines' | 'sea' | 'things' | 'radio'
 const GROUPS: [string, Group[]][] = [['Everything', ['engines', 'sea', 'things', 'radio']], ['Only the engines', ['engines']], ['Only sea and wind', ['sea']], ['Only things on board', ['things', 'radio']]]
 /** How loud each kind is, so that together they stand as they would on a real boat. */
-export const LOUD = { block: 1.15, exhaust: 0.36, prop: 0.5, hull: 1.1, around: 1.5, rigging: 1.1, ears: 0.5, things: 0.5, steps: 0.32, clock: 0.12, creaks: 0.16, slam: 0.8, radio: 0.9, horn: 1.6 }
+export const LOUD = { block: 1.15, exhaust: 0.36, prop: 0.5, hull: 1.1, around: 1.5, rigging: 1.1, ears: 0.5, things: 0.5, wiper: 0.3, steps: 0.32, clock: 0.12, creaks: 0.16, slam: 0.8, radio: 0.9, horn: 1.6 }
 
 /** How loud all of it is together. */
 const FULL = 1.5
 
 const HORN: Vector = [0.42, 2.85, -1.7]
 const CLOCK: Vector = [0, 2.25, 1.5]
+/** The motor sits behind the panel above the windows. */
+const WIPERS: Vector = [-0.2, 2.45, -2.1]
 const RADIO: Vector = [0.62, 1.54, 1.38]
 const MAST: Vector = [0, 5.4, -3]
 const STERN = 6.95
@@ -72,6 +74,15 @@ export interface Band {
   details(): string[]
 }
 
+/** What falls from the sky, if a page has weather. */
+export interface Skies {
+  /** Called once, when sound begins. What goes into a stand is heard from there; `plain` is for sounds too wide for ears to place. */
+  open(context: AudioContext, stand: (at: Vector, space: Space, loud: number, near: number, plain?: boolean) => Stand): void
+  step(scene: Scene, here: Space): void
+  /** Waves that struck the side since the last picture: where, and how hard, 0 to 1. Emptied once heard. */
+  slaps?: { at: Vector; hard: number }[]
+}
+
 /** Something that goes on sounding, at a place. */
 interface Voice {
   at: Vector
@@ -93,7 +104,7 @@ interface Voice {
   joined?: boolean
 }
 
-export function createEars(_model?: unknown, band?: Band): Ears {
+export function createEars(_model?: unknown, band?: Band, skies?: Skies): Ears {
   const simple = createSounds()
   let own = true
   let muted = false
@@ -128,6 +139,7 @@ export function createEars(_model?: unknown, band?: Band): Ears {
   let rattling = 0
   let halyard = 1
   let slammed = 0
+  const strokes: Float32Array[] = []
   let beat = 0
   let note = 0
   let steaming = 0
@@ -235,6 +247,12 @@ export function createEars(_model?: unknown, band?: Band): Ears {
     band?.open(c, tuned, voices.get('radio')!, (at, loud, near) => {
       const v = place(at, spaceOf(at), 'radio', loud, near)
       voices.set(`band-${voices.size}`, v)
+      return v
+    })
+
+    skies?.open(c, (at, space, loud, near, plain) => {
+      const v = place(at, space, 'sea', loud, near, plain)
+      voices.set(`sky-${voices.size}`, v)
       return v
     })
 
@@ -408,6 +426,11 @@ export function createEars(_model?: unknown, band?: Band): Ears {
       if (voices.get('flame')!.level) return
       for (const t of [0.12, 0.2, 0.28]) play(click(rate(), 'knob'), LOUD.things * 0.28, at, 'things', 1, undefined, t)
     },
+    wipe(long: number) {
+      // Four strokes, made once, take turns: making one takes a third of a picture's time.
+      const i = Math.floor(Math.random() * 4)
+      play((strokes[i] ??= wipe(rate(), long)), LOUD.wiper * (0.9 + 0.2 * Math.random()), WIPERS, 'things', 1, 'house')
+    },
     splash(_: number, { name, mass = 0.3, at = eye, speed = 4 }: What = {}) {
       if (name === 'tea') return play(pour(rate(), 0.35, 0.3), LOUD.things * 1.4, at)
       play(splash(rate(), Math.min(0.12, 0.05 * mass ** 0.33 * 1.3), Math.min(1, 0.2 + speed / 9)), LOUD.things * 1.6, at, 'things', 1.5, 'out')
@@ -506,6 +529,7 @@ export function createEars(_model?: unknown, band?: Band): Ears {
       slammed = now + 0.9
       play(slam(rate(), Math.min(1, body.slam)), LOUD.slam, [0, 0, BOW * 0.8], 'sea', 3, 'sea')
     }
+    for (const { at, hard } of skies?.slaps?.splice(0) ?? []) play(slam(rate(), 0.5 * Math.min(1, hard)), LOUD.slam, at, 'sea', 2, 'sea')
     // Cups stir when an engine shakes them at just their pace.
     const shakes = Math.max(...engines.map((e) => Math.exp(-(((e.rpm - 830) / 70) ** 2))))
     if (shakes > 0.3 && (rattling -= dt * shakes) < 0) {
@@ -550,6 +574,7 @@ export function createEars(_model?: unknown, band?: Band): Ears {
     voices.get('boils')!.level = lit ? Math.max(0, (heat - 0.9) * 10) : 0
     if (band) band.step(scene)
     else music(things.radio.on, things.radio.loud)
+    skies?.step(scene, here)
 
     for (const v of voices.values()) aim(v)
     for (const v of spots) if (v.level) aim(v)
@@ -634,7 +659,7 @@ export function createEars(_model?: unknown, band?: Band): Ears {
       settle()
     },
     level: pass('level'), strike: pass('strike'), click: pass('click'), splash: pass('splash'), pour: pass('pour'), sip: pass('sip'), step: pass('step'), slide: pass('slide'),
-    thud: pass('thud'), clink: pass('clink'), horn: pass('horn'), blow: pass('blow'), slam: pass('slam'), diesel: pass('diesel'), radio: pass('radio'), crank: pass('crank'),
+    wipe: pass('wipe'), thud: pass('thud'), clink: pass('clink'), horn: pass('horn'), blow: pass('blow'), slam: pass('slam'), diesel: pass('diesel'), radio: pass('radio'), crank: pass('crank'),
     hear,
     controls({ choice, tick }: Tools) {
       if (band) band.controls({ choice, tick })
