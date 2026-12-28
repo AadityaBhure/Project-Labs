@@ -11,16 +11,18 @@ import { createPhone } from './phone.ts'
 import { createPlayer } from './player.ts'
 import { createReceiver } from './receiver.ts'
 import { STATIONS } from './stations.ts'
+import { createTele } from './tele.ts'
 
 export function createMusic() {
   const receiver = createReceiver()
   const player = createPlayer()
+  const tele = createTele(player)
   let bench: Bench | null = null
   let radio: { level: number } | null = null
   const lost = (name: string) => bench?.ship.hidden.has(name) ?? false
   const phone = createPhone({
     player, receiver, hours: () => bench?.things.going.hours ?? 12, radio: () => bench?.things.radio.on ?? false, speaker: () => !lost('loose-speaker'),
-    muted: () => bench?.sounds.muted ?? false,
+    muted: () => bench?.sounds.muted ?? false, tv: () => tele.on,
   })
   const dial = createDial(receiver)
   let was = { radio: false, player: false }
@@ -38,8 +40,10 @@ export function createMusic() {
     // Only one of the two plays.
     if (set.on && !was.radio && player.playing) player.pause()
     else if (player.playing && !was.player && set.on) set.on = false
+    // What was on television goes on once the radio is off again.
+    if (was.radio && !set.on && tele.on && player.held) player.play()
     // A phone on the sea bed plays nothing.
-    if (lost('loose-phone') && player.playing) player.pause()
+    if (lost('loose-phone') && player.playing && !tele.on) player.pause()
     was = { radio: set.on, player: player.playing }
     receiver.step(dt, set.on)
     if (radio) radio.level = 2 * loudness(set.loud)
@@ -47,6 +51,7 @@ export function createMusic() {
     player.step(dt, place(small ? 'loose-phone' : 'loose-speaker'), small)
     phone.step(dt)
     dial.step()
+    tele.step(dt, bench!, phone.gadget.up)
     bench!.ship.move('part-tuner', { axis: [0, 0, 1], angle: -1.4 * (receiver.at - 98) })
     if (select) {
       const s = receiver.station
@@ -81,7 +86,7 @@ export function createMusic() {
       })
       select.options[select.options.length - 1].disabled = true
     },
-    details: () => [`Radio: ${receiver.at.toFixed(1)}, ${receiver.state}. Phone: ${player.playing ? 'playing' : 'silent'}`],
+    details: () => [`Radio: ${receiver.at.toFixed(1)}, ${receiver.state}. Phone: ${player.playing ? 'playing' : 'silent'}. TV: ${tele.on ? `${player.video.videoWidth} x ${player.video.videoHeight}` : 'off'}`],
   }
 
   /** What stands under the knob, and what a click on it does. */
@@ -100,9 +105,11 @@ export function createMusic() {
     band,
     /** Before each picture: how wide the eyes see, and which share of its pixels are drawn. */
     look(halfAngle: number, drawn: number) {
-      phone.sharpen(drawn < 0.8 && !!hands?.busy && (hands.closer ?? 0) > 1.05, halfAngle)
+      phone.sharpen(drawn < 0.8 && phone.gadget.up && !!hands?.busy && (hands.closer ?? 0) > 1.05, halfAngle)
     },
     live: { screen: phone.live, dial: dial.live },
+    /** The picture on the television, and its light. */
+    tv: tele.screen,
     hands(with_: Bench, probes: Probes): Hands {
       bench = with_
       const { things, sounds, model } = bench
@@ -113,16 +120,53 @@ export function createMusic() {
         receiver.turn(by * 9)
         if (Math.floor(receiver.at * 2.5) !== before) sounds.click({ kind: 'knob', at })
       })
+      things.added.set('tv', tele.press)
+      things.added.set('switch-tv', tele.use)
       const own = createHands(bench, probes, phone.gadget)
-      const { step: move, keys } = own
+      const { step: move, move: turn, aim, press, wheel, key, keys } = own
+      const usual = Object.getOwnPropertyDescriptors(own)
+      Object.defineProperties(own, {
+        closer: { get: (): number | null => tele.closer(usual.closer.get!.call(own) as number | null) },
+        tilt: { get: () => tele.tilt },
+        busy: { get: (): boolean => tele.watching || (usual.busy!.get!.call(own) as boolean) },
+      })
       return (hands = Object.assign(own, {
+        aim(...[from, way, other]: Parameters<Hands['aim']>) {
+          const found = aim.call(own, from, way, other)
+          if (tele.watching) return tele.hint()
+          if (phone.gadget.up || (own.closer ?? 0) > 2 || things.gliding || things.person.doing === 'scope') return found
+          // It can be used from across the cabin, also with something in the hand. It is too large to light up when looked at.
+          const far = tele.hit(from, way)
+          return far === null || (found?.far ?? Infinity) < far - 0.02 ? found : { name: 'tv', part: 'none', far, ...tele.press() }
+        },
+        press(target: Parameters<Hands['press']>[0]) {
+          if (!tele.watching) return press.call(own, target)
+          tele.look()
+          return true
+        },
+        wheel(up: number) {
+          if (!tele.watching) return wheel.call(own, up)
+          tele.volume(up)
+          return true
+        },
+        key(code: string, down: boolean) {
+          if (key.call(own, code, down) || (down && !phone.gadget.up && tele.key(code))) return true
+          if (!tele.watching || !down || code !== 'KeyE') return false
+          tele.look()
+          return true
+        },
+        move(right: number, down: number) {
+          if (!tele.watching) return turn.call(own, right, down)
+          tele.stir()
+          return true
+        },
         step(...[dt, gaze]: Parameters<Hands['step']>) {
           move.call(own, dt, gaze)
           step(dt)
         },
-        keys: [...keys, ['E, with the phone', 'hold it up, or lower it']] as [string, string][],
+        keys: [...keys, ['E, with the phone', 'hold it up, or lower it'], ['T, in the aft cabin', 'turn the TV on or off'], ['C, with the TV on', 'watch something else']] as [string, string][],
         // For automated checks; not in the published site.
-        ...(import.meta.env.DEV ? { receiver, player, phone } : {}),
+        ...(import.meta.env.DEV ? { receiver, player, phone, tele } : {}),
       }))
     },
   }

@@ -74,6 +74,14 @@ export interface Extra {
   bind(program: Program): void
   /** What the phone and the dial of the radio show. */
   live?: { screen: Live; dial: Live }
+  /** A television. */
+  tv?: {
+    /** Defines `vec3 telly(vec3 spot, vec3 n)`, the light it throws on a place on board. */
+    glsl: string
+    bind(program: Program): void
+    /** Draws its picture, given the way from the boat to the page's picture, and the viewer's eye on board. */
+    draw(view: Float32Array, eye: Vector): void
+  }
   /** Rain on her. May use texture unit 0. */
   wet?: {
     /**
@@ -250,6 +258,7 @@ vec3 unpacked(vec3 c) {
 }
 ${extra && !plain ? extra.glsl : ''}
 ${extra?.wet && !plain ? extra.wet.glsl : ''}
+${extra?.tv && !plain ? extra.tv.glsl : ''}
 float opened() {
   if (vSpot.y > 2.75 || abs(vSpot.x) > 1.75) return 1.0;
   if (vSpot.z < -2.42) return vSpot.y < 1.62 ? uOpened.y : 1.0;
@@ -327,7 +336,7 @@ ${plain ? '' : `
   gain = mix(gain * mix(opened(), 1.0, smoothstep(0.1, 0.4, open)), 1.0, smoothstep(0.35, 0.8, open));
   vec3 lamps = (vec3(1.0, 0.75, 0.50) * cabin * 6.5 * uLamps.x + vec3(1.0, 0.84, 0.62) * deck * 4.0 * uLamps.y) * uLamps.w * 2.0;
   // And they close a little under bright lamps.
-  lamps *= 1.2 / (1.0 + 0.9 * dot(lamps, vec3(0.3, 0.55, 0.15)));
+  lamps *= 1.2 / (1.0 + 0.9 * dot(lamps, vec3(0.3, 0.55, 0.15)));${extra?.tv && !plain ? '\n  lamps += telly(vSpot, n) * uLamps.w;' : ''}
   vec3 soft = daylight * gain + lamps;
   vec3 beam = SUNLIGHT * 1.55 * sun;${extra && !plain ? '\n  soft += dancing(vSpot, normalize(mix(smoothed, n, 0.3)), uTurn, open) * min(gain, 1.5);' : ''}
   vec3 c = paint * (1.0 - metal) * (soft + beam * max(facing, 0.0));
@@ -678,6 +687,7 @@ float sunlit(vec3 spot) { return unshaded(shadeAt(spot, uHollowTurn)); }`,
       pictured(solid)
       extra?.bind(solid)
       extra?.wet?.bind(solid)
+      extra?.tv?.bind(solid)
       if (extra?.live) {
         refresh()
         gl.uniform1i(solid.at('uScreen'), SCREEN)
@@ -695,6 +705,7 @@ float sunlit(vec3 spot) { return unshaded(shadeAt(spot, uHollowTurn)); }`,
       gl.uniform2f(solid.at('uSeen'), ready, shown.room >= 0 ? 1 : 0)
       draw(solid, solids, glowing, m, undefined, from)
       gl.disable(gl.CULL_FACE)
+      extra?.tv?.draw(m, from)
     },
     /** After the sea and the sky, which show through. */
     drawGlass(view: View) {

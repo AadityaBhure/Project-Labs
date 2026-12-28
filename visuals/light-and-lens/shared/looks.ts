@@ -9,7 +9,7 @@ import type { Between } from '../../../sky/clouds/shared/clouds.ts'
 import { createCloudySky } from '../../../sky/clouds/shared/clouds.ts'
 import type { CloudSettings, Turning } from '../../../sky/clouds/shared/kinds.ts'
 import { DETAILS, SKIES } from '../../../sky/clouds/shared/kinds.ts'
-import type { Compare, Effect } from './studio.ts'
+import type { Compare, Effect, Over } from './studio.ts'
 import { createStudio, EFFECTS, undeveloped } from './studio.ts'
 import { DANCING, SOFT_MIRROR } from './water-light.ts'
 
@@ -35,7 +35,17 @@ export interface Under {
   step(clouds: ReturnType<typeof createCloudySky>, moment: Parameters<Looks['prepare']>[0]): void
 }
 
-export function createLooks(context: Context, under?: Under): Looks & { extra: Extra; readonly drawn: number } {
+export interface Finished extends Looks {
+  extra: Extra
+  /** Which share of the page's pixels are drawn, along one side. */
+  readonly drawn: number
+  /** Keeps the exposure as it is, from 0 to 1, for someone who watches a screen, and leaves so much of the glare. */
+  steady(how: number, glow: number): void
+  /** Draws something over the developed picture. */
+  over(draw: Over): void
+}
+
+export function createLooks(context: Context, under?: Under): Finished {
   const { gl } = context
   let sky = 1
   let level = phone ? 0 : 1
@@ -71,10 +81,11 @@ export function createLooks(context: Context, under?: Under): Looks & { extra: E
   return {
     sky: whole,
     extra,
-    /** Which share of the page's pixels are drawn, along one side. */
     get drawn() {
       return studio.share
     },
+    steady: (how, glow) => void Object.assign(studio, { steady: how, glow }),
+    over: (draw) => (studio.over = draw),
     open: (w, h) => studio.open(w, h),
     prepare(moment) {
       const { view, dt, t, state, ship, measure } = moment

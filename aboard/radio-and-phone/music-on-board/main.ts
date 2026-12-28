@@ -19,7 +19,7 @@ void show(TESTS[0].name, {
   path: PATH,
   looks(context) {
     const looks = createLooks(context)
-    extra = { ...looks.extra, live: music.live }
+    extra = { ...looks.extra, live: music.live, tv: music.tv(context, looks) }
     const prepare: typeof looks.prepare = (moment) => {
       looks.prepare(moment)
       music.look(moment.view.halfAngle, looks.drawn)

@@ -23,7 +23,12 @@ export interface Song {
 
 /** Low cut, a hump, a dip and a high cut: what a speaker of that size does. */
 const SPEAKER: [BiquadFilterType, number, number, number][] = [['highpass', 85, 0, 0.7], ['peaking', 130, 4, 1], ['peaking', 900, -2, 0.8], ['lowpass', 13000, 0, 0.7]]
+/** The two loudspeakers of the television, and what each does to the sound. */
+const SIDES: Vector[] = [[-0.1, 0.74, 1.7], [0.78, 0.74, 1.7]]
+const TELE: [BiquadFilterType, number, number, number][] = [['highpass', 60, 0, 0.7], ['lowshelf', 180, 3, 0.7], ['highshelf', 7000, -3, 0.7]]
 const PHONE: [BiquadFilterType, number, number, number][] = [['highpass', 520, 0, 0.8], ['peaking', 2600, 6, 1], ['peaking', 900, -3, 1], ['lowpass', 9000, 0, 0.7]]
+
+const FILM: MediaTrackConstraints = { frameRate: 30, width: { max: 1920 }, height: { max: 1080 } }
 
 export function createPlayer() {
   let context: AudioContext | null = null
@@ -32,6 +37,10 @@ export function createPlayer() {
   let tone: BiquadFilterNode[] = []
   let stand: Stand | null = null
   let small = false
+  /** For the television both sides stay apart. */
+  let wide: GainNode | null = null
+  let sides: Stand[] = []
+  let tele = false
 
   const video = Object.assign(document.createElement('video'), { muted: true, playsInline: true })
   let stream: MediaStream | null = null
@@ -100,6 +109,27 @@ export function createPlayer() {
     for (const f of tone) end = end.connect(f)
     end.connect(stand.gain)
     shape()
+    wide = c.createGain()
+    const split = c.createChannelSplitter(2)
+    wide.channelCount = 2
+    wide.channelCountMode = 'explicit'
+    wide.connect(split)
+    sides = SIDES.map((at, i) => {
+      const side = place(at, 0.8, 2.2)
+      let last: AudioNode = split
+      for (const [type, frequency, gain, Q] of TELE) {
+        const f = c.createBiquadFilter()
+        f.type = type
+        f.frequency.value = frequency
+        f.gain.value = gain
+        f.Q.value = Q
+        if (last === split) split.connect(f, i)
+        else last.connect(f)
+        last = f
+      }
+      last.connect(side.gain)
+      return side
+    })
   }
 
   function leave(why = '') {
@@ -109,18 +139,22 @@ export function createPlayer() {
     stream = null
     old?.getTracks().forEach((t) => t.stop())
     video.srcObject = null
-    app = heard = false
+    app = heard = tele = false
     boost = 1
     trouble = why
   }
-  async function connect() {
-    if (stream) return leave()
+  /**
+   * For the television the picture matters: it may come without sound, and moves as smoothly as films do. `instead`
+   * asks for something else, and what is shared now goes on until that is chosen.
+   */
+  async function connect(picture = false, instead = false) {
+    if (stream && !instead) return leave()
     if (!navigator.mediaDevices?.getDisplayMedia) return void (trouble = 'This browser cannot share sound. Chrome and Edge on a computer can.')
     if (!context) return
     letGo()
     const known = navigator.mediaDevices.getSupportedConstraints() as { restrictOwnAudio?: boolean }
     const wishes: Wishes = {
-      video: { displaySurface: 'browser', frameRate: 15 },
+      video: picture ? { displaySurface: 'browser', ...FILM } : { displaySurface: 'browser', frameRate: 15 },
       // Untouched: what helps in a call spoils music. Silencing is meant for a tab. For an app, Chrome and Edge would
       // mute the whole computer instead, this page included, unless they are asked to leave out their own sound.
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: true, restrictOwnAudio: true } as MediaTrackConstraints,
@@ -139,6 +173,7 @@ export function createPlayer() {
     try {
       got = await navigator.mediaDevices.getDisplayMedia(wishes)
     } catch (e) {
+      if (stream) return
       trouble = (e as Error).name === 'NotAllowedError' ? 'Nothing was shared.' : 'The browser could not share it.'
       return
     } finally {
@@ -148,15 +183,27 @@ export function createPlayer() {
     stream = got
     app = got.getVideoTracks()[0]?.getSettings().displaySurface !== 'browser'
     for (const t of got.getTracks()) t.addEventListener('ended', () => stream === got && leave('The sharing has ended.'))
-    if (!got.getAudioTracks().length) return leave('Only the picture came, no sound. Choose a tab, and leave its sound switched on.')
-    if (app && !known.restrictOwnAudio) return leave('This version of the browser can only share a tab.')
+    // Sharing the whole computer would bring back what this page plays, unless it can be left out.
+    if (picture && app && !known.restrictOwnAudio) got.getAudioTracks().forEach((t) => (t.stop(), got.removeTrack(t)))
+    const sound = got.getAudioTracks().length > 0
+    if (!sound && !picture) return leave('Only the picture came, no sound. Choose a tab, and leave its sound switched on.')
+    if (!picture && app && !known.restrictOwnAudio) return leave('This version of the browser can only share a tab.')
     video.srcObject = got
     void video.play().catch(() => undefined)
     audio.pause()
     quiet = 0
     held = false
+    tele = picture
+    if (!sound) return
     shared = context.createMediaStreamSource(got)
     shared.connect(into!)
+    shared.connect(wide!)
+  }
+
+  /** Moves what the phone shares to the television. */
+  async function show() {
+    tele = true
+    await stream?.getVideoTracks()[0]?.applyConstraints(FILM).catch(() => undefined)
   }
 
   function play(which = Math.max(0, song)) {
@@ -172,7 +219,7 @@ export function createPlayer() {
   }
 
   return {
-    open, connect, leave, play, video, songs, audio, picker,
+    open, connect, leave, play, show, video, songs, audio, picker,
     add() {
       letGo()
       picker.click()
@@ -186,6 +233,13 @@ export function createPlayer() {
     },
     get sharing() {
       return stream !== null
+    },
+    /** Whether the television has it. */
+    get tele() {
+      return tele
+    },
+    get silent() {
+      return stream !== null && !stream.getAudioTracks().length
     },
     get app() {
       return app
@@ -220,7 +274,8 @@ export function createPlayer() {
       }
       stand.at = at
       stand.space = spaceOf(at)
-      stand.level = held ? 0 : 1.35 * volume ** 1.6 * (small ? 0.4 : 1)
+      stand.level = held || tele ? 0 : 1.35 * volume ** 1.6 * (small ? 0.4 : 1)
+      for (const s of sides) s.level = held || !tele ? 0 : 1.35 * volume ** 1.6
       const wants = !held && (stream || !audio.paused)
       if (!wants) {
         level *= Math.exp(-dt * 6)
@@ -234,7 +289,7 @@ export function createPlayer() {
       } else quiet += dt
       // An app turned down low is brought back to the loudness of ordinary music, slowly, and never while it is silent.
       if (app && level > 3e-4) boost += (Math.min(40, Math.max(1, 0.12 / level)) - boost) * (1 - Math.exp(-dt / 2.5))
-      lift!.gain.setTargetAtTime(boost, context.currentTime, 0.1)
+      for (const g of [lift!, wide!]) g.gain.setTargetAtTime(boost, context.currentTime, 0.1)
     },
   }
 }

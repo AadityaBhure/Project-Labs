@@ -14,6 +14,8 @@ export interface View {
   eye: [number, number, number]
   yaw: number
   pitch: number
+  /** How far the head is tilted, if it is, radians. */
+  roll?: number
   /** Half the vertical angle of view, radians. */
   halfAngle: number
   width: number
@@ -545,7 +547,7 @@ export function createWater(context: Context, detail: 'high' | 'low') {
 export const DEPTHS = { near: 0.15, far: 20_000 }
 
 /** `closer` magnifies, like binoculars. */
-export function lookFrom(eye: [number, number, number], yaw: number, pitch: number, width: number, height: number, closer = 1): View {
+export function lookFrom(eye: [number, number, number], yaw: number, pitch: number, width: number, height: number, closer = 1, roll = 0): View {
   const halfAngle = Math.atan(Math.tan(Math.min(0.62, Math.max(0.42, Math.atan((Math.tan(0.42) * height) / width)))) / closer)
   const f = 1 / Math.tan(halfAngle)
   const { near, far } = DEPTHS
@@ -553,8 +555,10 @@ export function lookFrom(eye: [number, number, number], yaw: number, pitch: numb
   const sy = Math.sin(yaw)
   const cp = Math.cos(pitch)
   const sp = Math.sin(pitch)
-  const right = [cy, 0, -sy]
-  const up = [sy * sp, cp, cy * sp]
+  const [level, over] = [[cy, 0, -sy], [sy * sp, cp, cy * sp]]
+  const [cr, sr] = [Math.cos(roll), Math.sin(roll)]
+  const right = level.map((v, i) => v * cr + over[i] * sr)
+  const up = over.map((v, i) => v * cr - level[i] * sr)
   const back = [sy * cp, -sp, cy * cp]
   const dot = (a: number[]) => a[0] * eye[0] + a[1] * eye[1] + a[2] * eye[2]
   const sx = (f * height) / width
@@ -571,5 +575,5 @@ export function lookFrom(eye: [number, number, number], yaw: number, pitch: numb
   m[13] = -dot(up) * f
   m[14] = -dot(back) * za + zb
   m[15] = dot(back)
-  return { eye, yaw, pitch, halfAngle, width, height, viewProjection: m }
+  return { eye, yaw, pitch, roll, halfAngle, width, height, viewProjection: m }
 }

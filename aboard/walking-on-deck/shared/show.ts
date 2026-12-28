@@ -113,6 +113,8 @@ export interface Hands {
   step(dt: number, gaze: Gaze): void
   /** How much closer things are brought by glasses held to the eyes, or null. */
   readonly closer: number | null
+  /** How far the head is tilted, radians. */
+  readonly tilt?: number
   /** Whether they hold the wheel, which then does not turn back by itself. */
   readonly steers: boolean
   /** Whether they use something that needs no mark in the middle of the picture. */
@@ -586,7 +588,7 @@ export async function show(title: string, { tests, path, load, looks: other, han
     hear(dt)
 
     const eye = turned(things.eye).map((v, i) => v + ship.pose.at[i]) as Vector
-    view = lookFrom(eye, body.heading + person.yaw, person.pitch, w, h, person.doing === 'scope' ? person.closer : hands?.closer ?? WIDE)
+    view = lookFrom(eye, body.heading + person.yaw, person.pitch, w, h, person.doing === 'scope' ? person.closer : hands?.closer ?? WIDE, hands?.tilt)
     aim()
 
     const { cabin, deck, nav } = things.lights

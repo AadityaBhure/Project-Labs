@@ -436,3 +436,15 @@ for x in (-0.62, 0.62):
     boat.lathe(p + AHEAD * 0.1 + UP * 0.045, UP, [(0.022, 0), (0.034, 0.03), (0.036, 0.055), (0.03, 0.085), (0.026, 0.1)], 'lamp-cabin', 22)
     LIGHTS['cabin'].append((p + AHEAD * 0.17 + UP * 0.1, 0.3))
 dome('aft', 0, arch(0) - 0.052, -3.12)
+# a television on the wall across from the bed, 50 inches wide from corner to corner; the page draws what is on it (radio-and-phone/shared/tele.ts)
+TV = (0.34, 1.03, -1.656)
+tv = part('part-tv', TV)
+tv.box(TV[0] - 0.2, TV[0] + 0.2, TV[1] - 0.14, TV[1] + 0.14, -1.632, -1.602, 'steel', 0.004)  # what it hangs from
+tv.box(TV[0] - 0.3, TV[0] + 0.3, TV[1] - 0.26, TV[1] + 0.1, -1.64, -1.618, 'black', 0.01)
+tv.box(TV[0] - 0.558, TV[0] + 0.558, TV[1] - 0.327, TV[1] + 0.3175, -1.655, -1.634, 'tv', 0.004)
+tv.quad((TV[0] + 0.55, TV[1] - 0.3095, -1.656), (TV[0] - 0.55, TV[1] - 0.3095, -1.656), (TV[0] - 0.55, TV[1] + 0.3095, -1.656), (TV[0] + 0.55, TV[1] + 0.3095, -1.656), 'tv', -AHEAD, X)
+# and its switch
+o = V(0.975, 0.84, -1.6)
+boat.lathe(o, -AHEAD, [(0.028, 0), (0.028, 0.003), (0.024, 0.007), (0.009, 0.008), (0.009, 0.011), (0, 0.011)], 'brass', 24)
+lever = part('part-switch-tv', (0.975, 0.84, -1.609))
+lever.lathe(o - AHEAD * 0.007, -AHEAD + UP * 0.45, [(0.003, 0), (0.0036, 0.012), (0.0052, 0.021), (0.0045, 0.0245), (0, 0.0255)], 'brass', 14)

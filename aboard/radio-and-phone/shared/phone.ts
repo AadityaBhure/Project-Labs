@@ -40,9 +40,11 @@ export interface About {
   /** Whether the speaker is still on board or afloat. */
   speaker(): boolean
   muted(): boolean
+  /** Whether the television has the sound. */
+  tv(): boolean
 }
 
-export function createPhone({ player, receiver, hours, radio, speaker, muted }: About) {
+export function createPhone({ player, receiver, hours, radio, speaker, muted, tv }: About) {
   const canvas = Object.assign(document.createElement('canvas'), { width: 512, height: 1108 })
   // Drawn by the processor: handing it from one part of the graphics card to another took ten times as long.
   const c = canvas.getContext('2d', { alpha: false, willReadFrequently: true })!
@@ -181,7 +183,7 @@ export function createPhone({ player, receiver, hours, radio, speaker, muted }: 
   function volume(y: number) {
     words(24, y - 22, 15, 'Volume', DIM)
     slider(y, player.volume, (to) => (player.volume = to))
-    words(24, y + 38, 14, muted() ? 'This page is muted. Press M to hear it' : speaker() ? 'Plays from the small speaker' : 'The speaker is lost. Plays from the phone', DIM)
+    words(24, y + 38, 14, muted() ? 'This page is muted. Press M to hear it' : tv() ? 'Plays on the TV in the aft cabin' : speaker() ? 'Plays from the small speaker' : 'The speaker is lost. Plays from the phone', DIM)
   }
   function head(title: string) {
     const back = { x: 0, y: 44, w: 60, h: 56, act: () => go('home') }

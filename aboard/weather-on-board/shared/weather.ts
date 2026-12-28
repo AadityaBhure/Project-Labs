@@ -10,6 +10,7 @@ import { createLightning } from '../../../sky/weather/shared/lightning.ts'
 import { createVeil } from '../../../sky/weather/shared/veil.ts'
 import type { Weather } from '../../../sky/weather/shared/weathers.ts'
 import { NEXT, WEATHERS } from '../../../sky/weather/shared/weathers.ts'
+import type { Finished } from '../../../visuals/light-and-lens/shared/looks.ts'
 import { createLooks } from '../../../visuals/light-and-lens/shared/looks.ts'
 import type { createDetailedShip, Extra } from '../../the-boat/shared/ship.ts'
 import type { Looks } from '../../walking-on-deck/shared/show.ts'
@@ -29,7 +30,7 @@ export function createWeather() {
   let wet: ReturnType<typeof createWet>
   let prepare = () => {}
 
-  function looks(context: Context): Looks & { extra: Extra; readonly drawn: number } {
+  function looks(context: Context): Finished {
     const gentle = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     let turnSea: (to: Settings, seconds: number) => void = () => undefined
     const change = createChange('everywhere', WEATHERS[FIRST], { sea: (to, seconds) => turnSea(seaOf(to), seconds) })
@@ -154,7 +155,7 @@ export function createWeather() {
       details: () => [...base.details(), `Rain ${veil.now.rain.toFixed(1)} mm an hour, wind ${here.wind.toFixed(0)} m/s, deck ${Math.round(wet.soaked * 100)}% wet, ${Math.round(shipped.sum.water * 1000)} litres of sea on it`],
     }
     // The finish reads its own values, so what it offers stays as it is and the weather lies over it.
-    return Object.create(base, Object.getOwnPropertyDescriptors(own)) as Looks & { extra: Extra; readonly drawn: number }
+    return Object.create(base, Object.getOwnPropertyDescriptors(own)) as Finished
   }
 
   return {

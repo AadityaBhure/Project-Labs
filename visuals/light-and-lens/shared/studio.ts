@@ -60,6 +60,9 @@ const LEVELS = 5
 /** Set by eye, against photographs taken on boats. */
 const LOOK = { contrast: 1.45, colour: 1.3, exposure: 2.15, follow: 0.45, glare: 0.05, air: 0.004, corners: 0.22, grain: 0.012, sharp: 0.35 }
 
+/** Something laid over the developed picture, which keeps its own colours: the picture on a screen. Gets how far away everything is. */
+export type Over = (depth: WebGLTexture) => void
+
 export function createStudio(context: Context, light: Light, on: Record<Effect, boolean>) {
   const { gl } = context
   const wide = gl.getExtension('EXT_color_buffer_float') ? gl.R11F_G11F_B10F : gl.RGBA16F
@@ -364,6 +367,9 @@ void main() {
   let fresh = true
   let count = 0
   let compare: Compare = 'after'
+  let steady = 0
+  let glow = 1
+  let over: Over | null = null
 
   const smooth = (t: WebGLTexture) => {
     gl.bindTexture(gl.TEXTURE_2D, t)
@@ -449,6 +455,17 @@ void main() {
     set share(to: number) {
       share = to
     },
+    /** From 0 to 1, how far the exposure stays as it is, whatever is looked at: a film brings its own. */
+    set steady(to: number) {
+      steady = to
+    },
+    /** Share of the usual glare. A bright film would lay its own over everything. */
+    set glow(to: number) {
+      glow = to
+    },
+    set over(to: Over) {
+      over = to
+    },
     /** After a jump, eyes adjust at once. */
     refresh() {
       fresh = true
@@ -482,7 +499,9 @@ void main() {
       if (has('corners') || has('air')) {
         const { at, turn } = hollow.pose
         const [cy, sy, cp, sp] = [Math.cos(view.yaw), Math.sin(view.yaw), Math.cos(view.pitch), Math.sin(view.pitch)]
-        const axes = [[cy, 0, -sy], [sy * sp, cp, cy * sp], [sy * cp, -sp, cy * cp]]
+        const [level, over] = [[cy, 0, -sy], [sy * sp, cp, cy * sp]]
+        const [cr, sr] = [Math.cos(view.roll ?? 0), Math.sin(view.roll ?? 0)]
+        const axes = [level.map((v, i) => v * cr + over[i] * sr), over.map((v, i) => v * cr - level[i] * sr), [sy * cp, -sp, cy * cp]]
         const aboard = (v: number[]) => [0, 3, 6].map((c) => turn[c] * v[0] + turn[c + 1] * v[1] + turn[c + 2] * v[2])
         const tan = Math.tan(view.halfAngle)
         nearby.use()
@@ -532,10 +551,11 @@ void main() {
 
       develop.use()
       light.bind(develop)
-      gl.uniform4f(develop.at('uHas'), has('corners') ? 1 : 0, has('air') ? LOOK.air : 0, has('glare') ? LOOK.glare : 0, on.colour ? 1 : 0)
-      gl.uniform4f(develop.at('uGrade'), LOOK.contrast, LOOK.colour, LOOK.exposure, LOOK.follow)
-      gl.uniform2f(develop.at('uLens'), on.lens ? LOOK.corners : 0, side(across))
+      gl.uniform4f(develop.at('uHas'), has('corners') ? 1 : 0, has('air') ? LOOK.air : 0, has('glare') ? LOOK.glare * glow : 0, on.colour ? 1 : 0)
+      gl.uniform4f(develop.at('uGrade'), LOOK.contrast, LOOK.colour, LOOK.exposure, LOOK.follow * (1 - steady))
+      gl.uniform2f(develop.at('uLens'), on.lens ? LOOK.corners * (1 - steady) : 0, side(across))
       paint(develop, print, [['uScene', scene], ['uDepth', depth], ['uNear', near[1].textures[0]], ['uGlare', blurred[0].textures[0]], ['uMeter', meters[metered].textures[0]]])
+      over?.(depth)
 
       last.use()
       gl.uniform4f(last.at('uSize'), width, height, across, tall)

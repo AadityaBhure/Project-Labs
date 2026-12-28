@@ -19,7 +19,7 @@ void show(TESTS[0].name, {
   path: PATH,
   looks(context) {
     const looks = weather.looks(context)
-    extra = { ...looks.extra, live: music.live }
+    extra = { ...looks.extra, live: music.live, tv: music.tv(context, looks) }
     const prepare = looks.prepare.bind(looks)
     looks.prepare = (moment) => {
       prepare(moment)

@@ -52,7 +52,8 @@ void main() {
   float age = fract(beat) / (0.55 + 0.9 * chance(n + 1u));
   // It hangs for a moment and swells before it lets go.
   float t = age - 0.12;
-  if (t > 0.72) return;
+  // Those at the back land on the roof of the aft cabin, the others on the side decks.
+  if (t > (side ? 0.54 : abs(from.x) > 1.05 ? 0.5 : 0.37)) return;
   vec3 spot = t < 0.0 ? from + vec3(0.0, -0.004, 0.0) : fallen(from, blown, t), before = t < 0.02 ? spot + vec3(0.0, 0.006, 0.0) : fallen(from, blown, max(t - 0.016, 0.0));
   vec3 p = uShip + uShipTurn * spot, q = uShip + uShipTurn * before;
   vec4 a = uView * vec4(p, 1.0), b = uView * vec4(q, 1.0);

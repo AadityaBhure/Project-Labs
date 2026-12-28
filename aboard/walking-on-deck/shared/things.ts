@@ -386,6 +386,8 @@ export function createThings(model: Pick<Model, 'parts' | 'boxes'>, ship: Pick<S
   person.yaw = spot('start').turn
   return {
     person, drive, going, lights, wiper, radio, kettle, open, aim, step, leave, mug, skip, added, knobs,
+    /** Sits down there at once, however far off it is. */
+    sit: (name: string) => take('seat', name),
     /** Goes back to where everyone starts. */
     restart() {
       leave()
