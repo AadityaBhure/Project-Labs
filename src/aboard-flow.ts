@@ -5,6 +5,7 @@
  * And the one for Switches and objects: a table seen from on board, where it is not the table that leans, but down.
  * And the one for Radio and phone: the dial of a radio, and what comes out of its loudspeaker.
  * And the one for Weather on board: the boat cut across, and rain from any side. Dyed is what it can reach.
+ * And the one for Fishing: a rod that bends as far as a fish pulls, and a reel that gives line when it pulls too hard.
  */
 
 import type { Drawing, Stage } from './drawing.ts'
@@ -807,5 +808,160 @@ function raining(stage: Stage): Drawing {
   return drawing
 }
 
-const DRAWINGS: Record<string, (stage: Stage) => Drawing> = { light: bouncing, down: leaning, dial: tuning, rain: raining }
+/** A fish on a line, in metres: the rod bends first, and the reel gives line once the pull is more than it holds. */
+function pulling(stage: Stage): Drawing {
+  let [width, high, scale] = [1, 1, 1]
+  let time = 0
+  let since = 99
+  let moving = false
+  const LONG = 2.7
+  const SOFT = 24
+  const HOLDS = 17
+  let line = 3
+  const bent: [number, number] = [0, 0]
+  let turned = 0
+  let pull = 0
+  /** Which way the fish looks: along its last few places. */
+  let faces = 0
+  const at: [number, number] = [0.72, 0.72]
+  const way: [number, number] = [Math.cos(1.02), Math.sin(1.02)]
+  const butt = (): [number, number] => [width * 0.13, high * 0.66]
+  const water = (x: number) => high * 0.68 + 4 * Math.sin(x * 0.012 + time * 1.4) + 2 * Math.sin(x * 0.027 - time * 1.9)
+
+  const grip = handle(stage, 'The fish on the line.', at, () => {
+    if (!moving) since = 0
+  })
+  grip.button.classList.add('handle--drawn')
+  /** A place along the rod, on the page. */
+  const along = (share: number): [number, number] => {
+    const [x, y] = butt()
+    const gives = share * share * (1.5 - 0.5 * share)
+    return [x + scale * (way[0] * LONG * share + bent[0] * gives), y - scale * (way[1] * LONG * share + bent[1] * gives)]
+  }
+
+  const drawing: Drawing = {
+    resize(w, h) {
+      ;[width, high, scale] = [w, h, Math.min(h / 3.9, w / 7)]
+      moving = true
+      grip.fit(w, h, 72, 44)
+      moving = false
+      line = (0.6 * w) / scale
+    },
+    step(seconds) {
+      time += seconds
+      since += seconds
+      if (since > 3) {
+        // Left alone, it runs, tires, and comes in again.
+        const to = [0.66 + 0.2 * Math.sin(time * 0.55) + 0.05 * Math.sin(time * 1.7), 0.84 + 0.05 * Math.sin(time * 0.9)]
+        const was = at[0]
+        moving = true
+        for (const i of [0, 1]) at[i] += (to[i] - at[i]) * Math.min(1, seconds * 1.6)
+        grip.fit(width, high, 72, 44)
+        moving = false
+        faces += (Math.sign(at[0] - was) - faces) * Math.min(1, seconds * 4)
+      } else faces += (1 - faces) * Math.min(1, seconds * 4)
+      const steps = 4
+      for (let i = 0; i < steps; i++) {
+        const dt = seconds / steps
+        const [x, y] = along(1)
+        const off = [(at[0] * width - x) / scale, (y - at[1] * high) / scale]
+        const far = Math.hypot(...off)
+        const wants = Math.max(0, SOFT * (far - line))
+        pull += (wants - pull) * Math.min(1, dt * 14)
+        const was = line
+        if (pull > HOLDS) line += Math.min(6, (pull - HOLDS) * 0.5) * dt
+        else line -= Math.max(0, 1 - pull / HOLDS) * 0.75 * dt
+        line = Math.max(1.4, line)
+        turned += (line - was) * 9
+        // Only what pulls across the rod bends it.
+        const lengthwise = (off[0] * way[0] + off[1] * way[1]) / far
+        const bends = 1.35 * (1 - Math.exp(-pull / 26))
+        for (const k of [0, 1] as const) bent[k] += ((off[k] / far - lengthwise * way[k]) * bends - bent[k]) * Math.min(1, dt * 12)
+      }
+    },
+    draw(pen, { ink, stream, dye }) {
+      pen.lineJoin = pen.lineCap = 'round'
+      const [fx, fy] = [at[0] * width, at[1] * high]
+      pen.strokeStyle = stream
+      pen.lineWidth = 1.4
+      pen.beginPath()
+      const stern = width * 0.18
+      for (let x = stern; x <= width; x += 8) pen.lineTo(x, water(x))
+      pen.stroke()
+      // The stern of the boat, with its rail.
+      pen.strokeStyle = ink
+      pen.lineWidth = 2
+      pen.beginPath()
+      pen.moveTo(0, high * 0.86)
+      pen.lineTo(stern, high * 0.86)
+      pen.quadraticCurveTo(stern - 2, high * 0.95, stern - 14, high)
+      pen.moveTo(0, high * 0.72)
+      pen.lineTo(stern - 6, high * 0.72)
+      pen.lineTo(stern - 6, high * 0.86)
+      pen.stroke()
+
+      // The rod, thinner towards its tip, and the hand's end of it.
+      pen.strokeStyle = pen.fillStyle = ink
+      for (let i = 0; i < 24; i++) {
+        pen.lineWidth = i < 3 ? 9 : 4.4 - 3 * (i / 24)
+        pen.beginPath()
+        pen.moveTo(...along(i / 24))
+        pen.lineTo(...along((i + 1) / 24))
+        pen.stroke()
+      }
+      // The reel, and its two handles.
+      const [rx, ry] = along(0.1)
+      const [cx, cy, r] = [rx + 0.17 * scale * way[1], ry + 0.17 * scale * way[0], 0.13 * scale]
+      pen.lineWidth = 2
+      pen.beginPath()
+      pen.arc(cx, cy, r, 0, 2 * Math.PI)
+      pen.moveTo(rx, ry)
+      pen.lineTo(cx, cy)
+      pen.stroke()
+      for (const side of [0, Math.PI]) {
+        pen.beginPath()
+        pen.arc(cx + 0.62 * r * Math.cos(turned + side), cy + 0.62 * r * Math.sin(turned + side), 3, 0, 2 * Math.PI)
+        pen.fill()
+      }
+
+      // The line: straight while something pulls, hanging when nothing does.
+      const [tx, ty] = along(1)
+      const slack = Math.min(1, Math.max(0, line - Math.hypot(fx - tx, fy - ty) / scale))
+      pen.strokeStyle = dye
+      pen.lineWidth = 2.5
+      pen.beginPath()
+      const f = Math.abs(faces) < 0.15 ? 0.15 * (Math.sign(faces) || 1) : faces
+      const mouth = fx + 30 * f
+      pen.moveTo(cx + 0.7 * r, cy - 0.7 * r)
+      // Through its rings, a little below the rod.
+      for (const share of [0.3, 0.5, 0.7, 0.86, 1]) {
+        const [x, y] = along(share)
+        const off = 0.075 * scale * (1 - share)
+        pen.lineTo(x + off * way[1], y + off * way[0])
+      }
+      pen.quadraticCurveTo((tx + mouth) / 2, (ty + fy) / 2 + 0.7 * scale * Math.sqrt(slack), mouth, fy)
+      pen.stroke()
+
+      // The fish, with its head to where it wants to go.
+      const beat = Math.sin(time * (5 + pull * 0.5)) * 5
+      pen.strokeStyle = ink
+      pen.lineWidth = 2
+      pen.beginPath()
+      pen.moveTo(fx + 30 * f, fy)
+      pen.quadraticCurveTo(fx + 6 * f, fy - 19, fx - 26 * f, fy + beat * 0.4)
+      pen.lineTo(fx - 42 * f, fy - 12 + beat)
+      pen.lineTo(fx - 37 * f, fy + beat)
+      pen.lineTo(fx - 42 * f, fy + 12 + beat)
+      pen.lineTo(fx - 26 * f, fy + beat * 0.4)
+      pen.quadraticCurveTo(fx + 6 * f, fy + 17, fx + 30 * f, fy)
+      pen.stroke()
+      pen.beginPath()
+      pen.arc(fx + 19 * f, fy - 3, 2, 0, 2 * Math.PI)
+      pen.fill()
+    },
+  }
+  return drawing
+}
+
+const DRAWINGS: Record<string, (stage: Stage) => Drawing> = { light: bouncing, down: leaning, dial: tuning, rain: raining, rod: pulling }
 for (const tank of document.querySelectorAll<HTMLElement>('.flow')) mount(tank, DRAWINGS[tank.dataset.flow ?? ''] ?? walking)

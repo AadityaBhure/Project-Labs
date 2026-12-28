@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Fishing, Vogelkop27 Labs</title>
+    <meta name="description" content="Is it worth sitting still for a fish? A cane rod at the stern of a wooden yacht, a float on real waves, and six kinds of fish that pull as hard as their size allows." />
+    <meta name="theme-color" content="#101c21" />
+    <link rel="canonical" href="https://labs.vogelkop27.com/aboard/fishing/" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      if (localStorage.getItem('theme') === 'light') document.documentElement.dataset.theme = 'light'
+    </script>
+    <link rel="stylesheet" href="/src/labs.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="bar">
+        <nav class="path" aria-label="Where you are"><a href="/">Labs</a><a href="/aboard/">Aboard</a></nav>
+        <button class="theme" type="button" hidden>Light theme</button>
+      </div>
+      <div class="opening">
+        <div>
+          <h1>Fishing</h1>
+          <p>Is it worth sitting still for a fish? There is a cane rod in a holder at the stern now, next to the bench. Cast it, watch the float, and see what bites.</p>
+          <p class="answer">So far: the line, the float and the fish work. About half a minute passes before a bite, and a large fish takes another half to bring in. Every fish goes back into the sea.</p>
+          <p><a class="button" href="./a-line-out/">Take the rod</a></p>
+        </div>
+        <a href="./a-line-out/" tabindex="-1" aria-hidden="true"><img src="./pictures/rod.jpg" width="1280" height="720" alt="" /></a>
+      </div>
+    </header>
+    <main class="body">
+      <nav class="contents" aria-label="On this page">
+        <a href="#tests">The test</a>
+        <a href="#answer">How it works</a>
+        <a href="#things">What there is to do</a>
+        <a href="#results">Results</a>
+        <a href="#limits">Not yet</a>
+        <a href="#sources">Sources</a>
+      </nav>
+      <div>
+        <section id="tests">
+          <h2>The test</h2>
+        <div class="tests">
+          <a href="./a-line-out/">
+            <img src="./pictures/float.jpg" width="1280" height="720" loading="lazy" alt="" />
+            <strong>A line out</strong>
+            <span>Is it worth sitting still for a fish?</span>
+          </a>
+        </div>
+        <p>You come aboard on a fair evening. Walk to the stern and take the rod out of its holder. Hold the mouse button to swing back, and let go to cast: the longer you hold, the farther it flies. When the float goes under, click. Then hold to reel in, and let go when the fish pulls hard.</p>
+        </section>
+        <section id="answer">
+          <h2>How it works</h2>
+          <figure>
+            <div class="flow" data-flow="rod"></div>
+            <figcaption>Drag the fish. The rod gives way first, and when the fish pulls too hard, the reel lets line go. Together they keep a thin line, here dyed, from breaking.</figcaption>
+          </figure>
+          <p>Nothing here is played from a recording. The rod is a spring, the line is a string of 26 points, and the fish pushes with its tail against the water and the line. What you see comes from those forces.</p>
+        <dl class="terms">
+          <dt>The rod</dt><dd>It bends as far as the line pulls, more towards its thin end, and swings when it is let go.</dd>
+          <dt>The line</dt><dd>It hangs, blows in the wind and lies on the water. A drifting boat takes more line off the reel, up to 48 metres. After that the float is pulled along.</dd>
+          <dt>The float</dt><dd>It rides on the same waves as the boat. A few small dips are nibbles. When it goes under and stays there, a fish has the hook, for about three seconds.</dd>
+          <dt>The fish</dt><dd>Its length decides its weight, and its weight how hard it pulls. It runs, rests, and grows tired from pulling against you. Some leap.</dd>
+          <dt>The reel</dt><dd>It gives line when the pull is too strong. Hold it against a running fish for too long and the line breaks.</dd>
+          <dt>Which fish</dt><dd>Six kinds that live near the surface of the Arabian Sea. Some feed by day, some at dusk, and bigeye scad mostly at night. They gather under a boat that drifts, and leave when the engines push it along.</dd>
+        </dl>
+        </section>
+        <section id="things">
+          <h2>What there is to do</h2>
+        <div class="pair">
+          <figure>
+            <img src="./pictures/caught.jpg" width="1280" height="720" loading="lazy" alt="A yellow and blue mahi-mahi hangs from a line beside a cane rod with a wooden reel, with the evening sea behind it." />
+            <figcaption>A fish hangs in front of you until you click to let it go. The panel remembers your longest.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/bench.jpg" width="1280" height="720" loading="lazy" alt="The fishing rod in its holder at the stern rail with its line out, seen from the bench beside it." />
+            <figcaption>Put the rod back with F while the line is out. A small bell on it rings when something bites.</figcaption>
+          </figure>
+        </div>
+        <ul>
+          <li>Make tea, sit down on the bench at the stern and wait for the bell.</li>
+          <li>Fish from the bow or the side decks as well. The rod goes wherever you go on deck.</li>
+          <li>Drift for a few minutes with the engines off. Bites come sooner.</li>
+          <li>Come back at night, with the lamp on deck switched on, for bigeye scad.</li>
+          <li>Try it in a gale, and look for the float between the waves.</li>
+        </ul>
+        </section>
+        <section id="results">
+          <h2>Results</h2>
+        <p>Worked out on 28 December 2026 with 240 fishing trips that a script played, at all hours and in moderate waves.</p>
+        <dl class="terms">
+          <dt>Until something bites</dt><dd>24 seconds in the middle, and between 10 and 58 seconds in eight of ten trips.</dd>
+          <dt>To bring it in</dt><dd>13 to 18 seconds for small fish, 27 for a skipjack tuna and 35 for a mahi-mahi. The longest fight took 56 seconds.</dd>
+          <dt>Broken lines</dt><dd>15 of 240. The script never let go of the reel in a third of the trips.</dd>
+          <dt>Work for the processor</dt><dd>0.05 thousandths of a second for each picture.</dd>
+          <dt>Weak graphics</dt><dd>About 0.3 thousandths of a second more for each picture, where the whole boat, sea and sky take 20. Measured on graphics built into a processor.</dd>
+        </dl>
+        </section>
+        <section id="limits">
+          <h2>What it cannot do yet</h2>
+        <ul>
+          <li>There is one rod, one hook and no choice of bait or depth.</li>
+          <li>You see no hand on the rod.</li>
+          <li>The rod and the fish cast no shadow, and the water does not mirror them.</li>
+          <li>A fish cannot be kept or cooked. All of them go back.</li>
+          <li>No fish can be seen in the water before it bites.</li>
+        </ul>
+        </section>
+        <section id="sources">
+          <h2>Sources</h2>
+        <ul>
+          <li>B. Orue and others, <a href="https://www.ncbi.nlm.nih.gov/pmc/articles/PMC6333346/">a study of drifting floats in the western Indian Ocean</a>, 2019. Fish gather under things that drift. Here it takes minutes instead of days.</li>
+          <li>T. B. Retheesh and others, <a href="https://eprints.cmfri.org.in/15163/">Length-weight relationships of <cite>Coryphaena hippurus</cite> and <cite>Coryphaena equiselis</cite> from Southeastern Arabian Sea</a>, 2021. How heavy a mahi-mahi of each length is.</li>
+          <li>FishBase, <a href="https://www.fishbase.se/summary/4278">Rough triggerfish</a>. Its weight for each length.</li>
+          <li>The weights of the other four kinds, how hard each fish pulls and how often it bites are our own estimates.</li>
+          <li><a href="/aboard/weather-on-board/">Weather on board</a> and <a href="/sound/sounds-on-board/">Sounds on board</a>. The boat, the sea and the sound around it, with their own sources.</li>
+        </ul>
+        </section>
+      </div>
+    </main>
+    <footer>
+      <p>© 2026 Aaditya Bhure</p>
+      <a href="https://github.com/AadityaBhure/Project-Labs">Source on GitHub</a>
+    </footer>
+    <script type="module" src="/src/contents.ts"></script>
+    <script type="module" src="/src/aboard-flow.ts"></script>
+    <script type="module" src="/src/theme.ts"></script>
+  </body>
+</html>
