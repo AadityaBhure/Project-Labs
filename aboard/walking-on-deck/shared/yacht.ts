@@ -210,6 +210,7 @@ export function createYacht(start: { x: number; z: number; heading: number }) {
     air.z = (wind.x * s + wind.z * c) * strong
   }
 
+  const wash: [number, number] = [0, 0]
   function run(i: 0 | 1, orders: Orders, inflow: number, h: number) {
     const engine = engines[i]
     const lever = orders.levers[i]
@@ -238,11 +239,17 @@ export function createYacht(start: { x: number; z: number; heading: number }) {
       engine.load = orders.running[i] ? 0.06 : 0
     }
     engine.thrust = thrust
+    const met = Math.max(0, inflow * Math.sign(thrust))
+    wash[i] = Math.sign(thrust) * (Math.sqrt(met ** 2 + (8 * Math.abs(thrust)) / (WATER * Math.PI * PROP.size ** 2)) - met)
     return thrust
   }
 
   return {
     body, mass, depths, engines,
+    /** How much faster than the water around it each propeller sends its water off, m/s: astern, or ahead if below 0. */
+    wash,
+    /** Where the propellers are. */
+    propellers: PROP,
     /** The water at each place along the hull, stern first: to port, in the middle and to starboard. Its height, and how fast it rises, m/s. */
     water: { level, rising, ahead: stations as readonly number[], half: outer as readonly number[] },
     /** The rudder's angle, radians, positive to port. */

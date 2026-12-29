@@ -50,6 +50,9 @@ export interface Hollow {
    *   bool dry(vec3 spot)                   whether a place is inside the hull
    *   vec4 mirrored(vec3 spot, vec3 way)    what of it is seen from the water in a direction, and how much it hides
    *   float sunlit(vec3 spot)               share of the sun that gets past it
+   *   void lamplit(vec3 spot, vec3 v, vec3 n, float rough, out vec3 fell, out vec3 shines)
+   *                                         light of its lamps on the water, and what the water mirrors of them to v
+   *   vec4 uLamps                           above 0 where a lamp is lit, and how bright they look
    */
   glsl: string
   pose: Pose
@@ -275,12 +278,20 @@ void main() {${hollow ? `
       body = mix(body, boatColour(spot + way * hull) * vec3(0.55, 0.7, 0.75), clear);
     }
   }
+${hollow ? `
+  // Water full of bubbles sends more light back, paler and greener.
+  if (churn > 0.02) body += vec3(0.045, 0.125, 0.115) * smoothstep(0.02, 0.8, churn) * (SUNSHINE * shone * 0.7 * max(dot(n, SUN), 0.0) * mix(0.35, 1.0, sunny) + SKYLIGHT * 0.45);
+  vec3 lamps = vec3(0.0), shines = vec3(0.0);
+  if (uLamps.x + uLamps.y + uLamps.z > 0.0 && dot(aboard, aboard) < 1444.0) {
+    lamplit(aboard, v * uHollowTurn, n * uHollowTurn, rough, lamps, shines);
+    body += lamps * (vec3(0.006, 0.018, 0.019) + vec3(0.06, 0.11, 0.095) * smoothstep(0.02, 0.8, churn));
+  }` : ''}
 #ifdef UNDEVELOPED
   const float MOST = 12.0;
 #else
   const float MOST = 3.0;
 #endif
-  vec3 c = mix(body, reflected, mirror) + min(glitter, vec3(MOST));
+  vec3 c = mix(body, reflected, mirror) + min(glitter, vec3(MOST))${hollow ? ' + shines' : ''};
 
   // Foam covers the measured share of the sea. At a distance it blends by its likely cover rather
   // than flickering (after Dupuy and Bruneton, 2012).
@@ -326,8 +337,12 @@ void main() {${hollow ? `
   // Foam is a layer of bubbles, thicker in some places than others.
   if (foam > 0.01) foam *= 0.62 + 0.38 * mix(noise(vRest * 6.0) * 0.6 + noise(vRest * 23.0) * 0.7, 0.7, smoothstep(20.0, 80.0, far));
   foam = max(foam, splash);
-  vec3 white = vec3(0.62, 0.67, 0.71) * (SKYLIGHT * 0.5 + SUNSHINE * shone * 0.85 * max(dot(n, SUN), 0.0) * mix(0.35, 1.0, sunny));
-  c = mix(c, white, foam * 0.9);
+  vec3 white = vec3(0.62, 0.67, 0.71) * (SKYLIGHT * 0.5 + SUNSHINE * shone * 0.85 * max(dot(n, SUN), 0.0) * mix(0.35, 1.0, sunny)${hollow ? ' + lamps' : ''});
+  c = mix(c, white, foam * 0.9);${hollow ? `
+#ifdef UNDEVELOPED
+  // What a lamp lights keeps its colour in the dark.
+  byNight = clamp(1.0 - 1.4 * dot(shines + lamps * (0.05 + 0.6 * foam), vec3(0.3, 0.55, 0.15)) / max(dot(c, vec3(0.3, 0.55, 0.15)), 1e-6), 0.0, 1.0);
+#endif` : ''}
 
   c = mix(c, sky(vec3(-v.x, 0.0, -v.z)), 1.0 - exp(-pow(far / 9000.0, 1.4)));
 #ifdef VEILED

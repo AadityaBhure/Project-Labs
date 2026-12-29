@@ -75,7 +75,7 @@ export interface Looks {
   /** The sea to begin with, for a sky that brings its own weather. It then changes `state` itself, and the page offers no choice of sea. */
   sea?: Settings
   /** After the sky knows the moment, and before anything is drawn. `turnSea` lets the waves become others in so many seconds. */
-  prepare(moment: { view: View; dt: number; t: number; state: Settings; ship: Afloat; body: Yacht; afloat: ReturnType<typeof createYacht>; things: Things; measure: (label: string, work: () => void) => void; turnSea(to: Settings, seconds: number): void }): void
+  prepare(moment: { view: View; dt: number; t: number; state: Settings; ship: Afloat; body: Yacht; afloat: ReturnType<typeof createYacht>; things: Things; /** Height of the sun, -1 to 1, and of the sea at a place. */ sun: number; water(x: number, z: number): number; measure: (label: string, work: () => void) => void; turnSea(to: Settings, seconds: number): void }): void
   /** See-through things in the air, after the sea and the sky and before the glass on board. */
   draw?(view: View, t: number, dt: number): void
   finish(moment: { view: View; dt: number; ship: Afloat }): void
@@ -233,7 +233,7 @@ export async function show(title: string, { tests, path, load, looks: other, han
   let time = find(MOMENTS.find((m) => m.name === 'Golden hour')!, Date.now(), place)
   let now = heavens(time, place)
   let surface = createOcean(context, state, { resolution: phone ? 128 : 256 })
-  let wake: ReturnType<typeof createWake> | null = phone ? null : createWake(context, 'real', 256, 128)
+  let wake: ReturnType<typeof createWake> | null = phone ? null : createWake(context, 'real', 256, 128, true)
   /** Easier on weak graphics each time: fewer waves worked out, then no wake, then fewer pixels. */
   let ratio = Math.min(window.devicePixelRatio, phone ? 1.5 : 2)
   let small = phone
@@ -243,7 +243,7 @@ export async function show(title: string, { tests, path, load, looks: other, han
   const afloat = createYacht({ x: 0, z: 0, heading: start })
   const { body } = afloat
   const hands = able?.({ model, ship, walker, things, sounds, body, tow: afloat.tow, water: (x, z) => surface.height(x, z, t), wind: () => ({ x: Math.cos(state.windAngle) * state.wind, z: Math.sin(state.windAngle) * state.wind }) })
-  const hull: Hull & { depths: Float32Array } = { x: 0, z: 0, dx: 0, dz: -1, length: HULL.length, beam: HULL.beam, speed: 0, slam: 0, depths: new Float32Array(STATIONS) }
+  const hull: Hull & { depths: Float32Array; wash: Float32Array } = { x: 0, z: 0, dx: 0, dz: -1, length: HULL.length, beam: HULL.beam, speed: 0, slam: 0, depths: new Float32Array(STATIONS), wash: new Float32Array(8) }
 
   // ---------------------------------------------------------------- keys, mouse and touch
 
@@ -601,7 +601,7 @@ export async function show(title: string, { tests, path, load, looks: other, han
     ship.lamps.set([cabin ? 1 : 0, deck ? 1 : 0, nav ? 1 : 0, Math.min(0.9, 0.06 + 150 / sky.candelas)])
     timer.measure('sky', () => sky.update(now, 0.5, (2 * view.halfAngle) / h))
     looks?.prepare({
-      view, dt, t, state, ship, body, afloat, things, measure: (label, work) => timer.measure(label, work),
+      view, dt, t, state, ship, body, afloat, things, sun: now.sun[1], water: (x, z) => surface.height(x, z, t), measure: (label, work) => timer.measure(label, work),
       turnSea(to, seconds) {
         // A change still under way has to finish first, so it is not given long.
         surface.hurry?.(5)
@@ -613,6 +613,12 @@ export async function show(title: string, { tests, path, load, looks: other, han
     if (wake && dt > 0) {
       Object.assign(hull, { x: body.x, z: body.z, dx: -sy, dz: -cy, speed: Math.abs(body.speed) })
       hull.depths.set(afloat.depths)
+      const { apart, at } = afloat.propellers
+      for (const i of [0, 1]) {
+        const [x, z] = [i ? apart : -apart, -at]
+        const deep = Math.min(1, Math.max(0, (Math.abs(afloat.wash[i]) - 0.4) / 5))
+        hull.wash.set([body.x + cy * x + sy * z, body.z - sy * x + cy * z, afloat.wash[i], deep * (2 - deep)], i * 4)
+      }
       timer.measure('wake', () => (patch = wake!.step(dt, hull, [body.x + sy * 25, body.z + cy * 25], state)))
     }
     timer.measure('shadow', () => ship.castShadow(things.eye))

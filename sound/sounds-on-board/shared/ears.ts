@@ -81,6 +81,8 @@ export interface Skies {
   step(scene: Scene, here: Space): void
   /** Waves that struck the side since the last picture: where, and how hard, 0 to 1. Emptied once heard. */
   slaps?: { at: Vector; hard: number }[]
+  /** A fish was landed, which birds notice. */
+  landed?(): void
 }
 
 /** Something that goes on sounding, at a place. */

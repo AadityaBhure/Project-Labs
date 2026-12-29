@@ -74,4 +74,55 @@ vec4 mirrored(vec3 spot, vec3 way) {
   return vec4(0.0);
 }
 `
+
+/**
+ * Lamps that shine out over the water: where, which switch (0 the cabins, 1 the deck, 2 the lights for other ships),
+ * how bright, and which way they face. A window stands for the lamps behind it.
+ */
+const SHINING: { at: [number, number, number]; on: 0 | 1 | 2; colour: [number, number, number]; way: [number, number, number]; wide: number }[] = [
+  { at: [0, 2.95, -2.3], on: 1, colour: [15, 12.6, 9.3], way: [0, -0.33, -0.94], wide: 0.5 },
+  { at: [0, 2.95, 1.6], on: 1, colour: [15, 12.6, 9.3], way: [0, -0.33, 0.94], wide: 0.5 },
+  ...[-1, 1].flatMap((side) => [-1.57, 0.7].map((z) => ({ at: [side * 1.13, 2, z] as [number, number, number], on: 0 as const, colour: [3.6, 2.6, 1.7] as [number, number, number], way: [side, 0, 0] as [number, number, number], wide: 0 }))),
+  { at: [-1.17, 2.48, -1.96], on: 2, colour: [0.8, 0.06, 0.035], way: [-0.83, 0, -0.56], wide: 0.45 },
+  { at: [1.17, 2.48, -1.96], on: 2, colour: [0.05, 0.55, 0.2], way: [0.83, 0, -0.56], wide: 0.45 },
+  { at: [0, 7.4, 2.15], on: 2, colour: [1.6, 1.55, 1.4], way: [0, 0, 0], wide: 1 },
+]
+const list = (values: number[][]) => values.map((v) => `vec${v.length}(${v.map((n) => n.toFixed(3)).join(', ')})`).join(', ')
+/** Lamplight on the water, and how the water mirrors it. */
+export const LAMPLIT = /* glsl */ `
+uniform vec4 uLamps;       // cabin, deck, masthead and side lights, how bright a lamp looks
+const vec4 LAMP_AT[${SHINING.length}] = vec4[](${list(SHINING.map((l) => [...l.at, l.on]))});
+const vec3 LAMP_IN[${SHINING.length}] = vec3[](${list(SHINING.map((l) => l.colour))});
+const vec4 LAMP_TO[${SHINING.length}] = vec4[](${list(SHINING.map((l) => [...l.way, l.wide]))});
+void lamplit(vec3 spot, vec3 v, vec3 n, float rough, out vec3 fell, out vec3 shines) {
+  fell = vec3(0.0);
+  shines = vec3(0.0);
+  // A lamp is not a point, so neither is its glint.
+  float wide = rough + 0.006;
+  float fades = 1.0 - smoothstep(22.0, 38.0, length(spot));
+  for (int i = 0; i < ${SHINING.length}; i++) {
+    float on = uLamps[int(LAMP_AT[i].w)] * fades;
+    if (on <= 0.0) continue;
+    vec3 to = LAMP_AT[i].xyz - spot;
+    float far2 = dot(to, to);
+    vec3 l = to / sqrt(far2);
+    float face = max(LAMP_TO[i].w + (1.0 - LAMP_TO[i].w) * dot(-l, LAMP_TO[i].xyz), 0.0);
+    // Close to her, the deck is in the way.
+    float t = (1.35 - spot.y) / to.y;
+    vec2 edge = (spot + to * t).xz;
+    float s = -edge.y / ${(LENGTH / 2).toFixed(1)};
+    float free = t <= 0.0 || abs(s) > 1.0 ? 1.0 : smoothstep(-0.1, 0.25, abs(edge.x) - shipHalf(s, 1.3));
+    vec3 light = LAMP_IN[i] * (on * face * free * uLamps.w / (far2 + 0.5));
+    if (light.x + light.y < 2e-4) continue;
+    fell += light * max(dot(n, l), 0.0);
+    vec3 h = normalize(v + l);
+    float nh = max(dot(n, h), 1e-3);
+    float tan2 = (1.0 - nh * nh) / (nh * nh);
+    float facets = exp(-tan2 / wide) / (3.14159 * wide * nh * nh * nh * nh);
+    shines += light * 0.8 * facets * (0.02 + 0.98 * pow(1.0 - max(dot(v, h), 0.0), 5.0)) / (4.0 * max(dot(n, v), 0.12));
+  }
+  // Never brighter than the lamps themselves, and still in their colour.
+  shines /= 1.0 + 1.1 * max(shines.x, max(shines.y, shines.z));
+}
+`
 export const HOLLOW = `${SHAPE}${MIRRORED}`

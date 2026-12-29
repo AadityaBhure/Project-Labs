@@ -10,7 +10,7 @@ import type { Context, Gl } from '../../../fluid-dynamics/sea/shared/gl.ts'
 import { bindTexture, createProgram } from '../../../fluid-dynamics/sea/shared/gl.ts'
 import { lightOf } from '../../../fluid-dynamics/sea/shared/light.ts'
 import type { Hollow, Pose, View } from '../../../fluid-dynamics/sea/shared/water.ts'
-import { HOLLOW } from './hull.ts'
+import { LAMPLIT, HOLLOW } from './hull.ts'
 import type { Model, Vector } from './model.ts'
 import { CORNER, SCALE } from './model.ts'
 
@@ -308,12 +308,13 @@ void main() {
   }
 
   const hollow: Hollow = {
-    glsl: `${HOLLOW}${SHADE}${SHADOW}
+    glsl: `${HOLLOW}${LAMPLIT}${SHADE}${SHADOW}
 float sunlit(vec3 spot) { return unshaded(shadeAt(spot, uHollowTurn)); }`,
     pose,
     bind(p) {
       bindTexture(gl, UNIT, shade)
       gl.uniform1i(p.at('uShade'), UNIT)
+      gl.uniform4fv(p.at('uLamps'), lamps)
     },
   }
 

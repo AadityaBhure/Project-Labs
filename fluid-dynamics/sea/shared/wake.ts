@@ -37,6 +37,8 @@ export interface Hull {
   /** Places at which the boat wants to know its own waves, x and z in turn, and the answers. */
   points?: Float32Array
   own?: Float32Array
+  /** For a wake that churns, each of two propellers: x, z, how fast it sends its water astern, m/s, and how white that is. */
+  wash?: Float32Array
 }
 
 export type WakeKind = 'real' | 'simple'
@@ -100,7 +102,46 @@ float edge(ivec2 cell) {
   return 1.0 - 0.12 * e * e;
 }`
 
-const PUSH = /* glsl */ `${SOURCES}
+/** Water thrown back by the propellers, only for boats that have them. */
+const CHURNED = /* glsl */ `
+uniform vec4 uWash[2];
+uniform float uClock;
+float chance(vec2 p) {
+  vec3 q = fract(vec3(p.xyx) * 0.1031);
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z);
+}
+/** Boils that come up and go again, 0 to 1. */
+float boils(vec2 p) {
+  p = p * 0.8 + vec2(1.7, -1.1) * uClock;
+  vec2 i = floor(p), f = p - i;
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(chance(i), chance(i + vec2(1, 0)), f.x), mix(chance(i + vec2(0, 1)), chance(i + vec2(1, 1)), f.x), f.y);
+}
+/** How fast the water streams here, x and z, and how white it is. */
+vec3 streaming(vec2 p) {
+  vec3 sum = vec3(0.0);
+  vec2 ahead = uHull.zw, side = vec2(-ahead.y, ahead.x);
+  for (int i = 0; i < 2; i++) {
+    vec4 w = uWash[i];
+    float back = -dot(p - w.xy, ahead) * sign(w.z);
+    if (w.w <= 0.0 || back < 0.0 || back > 40.0) continue;
+    float across = dot(p - w.xy, side);
+    // Going astern, it meets the hull and comes up along both her sides.
+    if (w.z < 0.0) {
+      float own = dot(w.xy - uHull.xy, side);
+      across += own - sign(own) * (1.55 + 0.12 * back);
+    }
+    // A jet widens as it slows (Blaauw and van de Kaa, 1978).
+    float wide = 0.4 + 0.12 * back;
+    float strong = exp(-across * across / (wide * wide));
+    sum.xy -= ahead * w.z * min(1.0, 3.6 / (back + 1.0)) * strong;
+    sum.z += w.w * strong * smoothstep(0.6, 2.4, back) * exp(-max(back - 2.5, 0.0) / (1.5 + 0.8 * abs(w.z)));
+  }
+  return sum;
+}`
+
+const PUSH = (churns: boolean) => /* glsl */ `${SOURCES}${churns ? CHURNED : ''}
 out vec4 state;  // height, potential, height added by the hull
 void main() {
   ivec2 cell = ivec2(gl_FragCoord.xy);
@@ -114,7 +155,7 @@ void main() {
     vec2 around = 0.25 * (before(cell + ivec2(1, 0)).xy + before(cell - ivec2(1, 0)).xy + before(cell + ivec2(0, 1)).xy + before(cell - ivec2(0, 1)).xy);
     s = mix(s, around, breaking * min(0.8, 4.0 * 0.7 * uShape.w / (uSquare.z * uSquare.z)));
   }
-  s.x += tapped(p) + poured(p);
+  s.x += tapped(p) + poured(p);${churns ? '\n  s.x += (boils(p * 1.3 + 40.0) - 0.5) * streaming(p).z * uShape.w * 0.6;' : ''}
   state = vec4(s * edge(cell), displaced(p), 0.0);
 }`
 
@@ -166,7 +207,7 @@ void main() {
   state = vec4(vec2(s.x + rise * uShape.w + tapped(p) + poured(p) + displaced(p), rise) * edge(cell), 0.0, 0.0);
 }`
 
-const SHOW = (kind: WakeKind) => /* glsl */ `${SOURCES}
+const SHOW = (kind: WakeKind, churns: boolean) => /* glsl */ `${SOURCES}${churns ? CHURNED : ''}
 uniform sampler2D uBefore;
 uniform vec2 uChurn;  // speed 0 to 1, slam 0 to 1
 out vec4 shown;       // height, slope x, slope z, foam
@@ -184,14 +225,21 @@ void main() {
                     texelFetch(uState, min(cell + ivec2(0, 1), most), 0).x - texelFetch(uState, max(cell - ivec2(0, 1), ivec2(0)), 0).x) / (2.0 * uSquare.z);`}
   float dt = uShape.w;
   // Foam spreads a little as it fades.
-  float near = 0.25 * (old(cell + ivec2(1, 0)) + old(cell - ivec2(1, 0)) + old(cell + ivec2(0, 1)) + old(cell - ivec2(0, 1)));
-  float foam = mix(old(cell), near, min(0.5, dt * 1.2)) * exp(-dt / 7.0);
+  ${churns ? `// The wash carries it along. What is left of it long after is a pale trail.
+  vec3 stream = streaming(worldAt(cell));
+  vec2 from = vec2(cell) - stream.xy * dt / uSquare.z;
+  vec2 part = fract(from);
+  ivec2 at = ivec2(floor(from));
+  float sw = old(at), se = old(at + ivec2(1, 0)), nw = old(at + ivec2(0, 1)), ne = old(at + ivec2(1, 1));
+  float here = mix(mix(sw, se, part.x), mix(nw, ne, part.x), part.y);
+  ` : 'float here = old(cell);\n  '}float near = 0.25 * (old(cell + ivec2(1, 0)) + old(cell - ivec2(1, 0)) + old(cell + ivec2(0, 1)) + old(cell - ivec2(0, 1)));
+  float foam = mix(here, near, min(0.5, dt * 1.2)) * exp(-dt / ${churns ? 'mix(22.0, 7.0, smoothstep(0.15, 0.45, here))' : '7.0'});
   vec2 d = worldAt(cell) - uHull.xy;
   float along = dot(d, uHull.zw) / uShape.x;
   float across = abs(dot(d, vec2(-uHull.w, uHull.z))) / uShape.y;
   float stern = smoothstep(-1.5, -1.05, along) * (1.0 - smoothstep(-0.95, -0.7, along)) * (1.0 - smoothstep(0.35, 0.85, across));
   float bow = smoothstep(0.35, 0.7, along) * (1.0 - smoothstep(1.0, 1.25, along)) * (1.0 - smoothstep(0.7, 1.5, across));
-  foam = max(foam, max(stern * uChurn.x * 0.95, bow * uChurn.y));
+  foam = max(foam, max(stern * uChurn.x * 0.95, bow * uChurn.y));${churns ? '\n  foam = max(foam, min(1.0, stream.z) * (0.4 + 0.75 * boils(worldAt(cell))));' : ''}
   for (int i = 0; i < 2; i++) {
     float away = distance(worldAt(cell), uFalls[i].xy) / max(uFalls[i].z, 0.01);
     foam = max(foam, uFalls[i].w * (1.0 - smoothstep(0.35, 1.0, away)));
@@ -223,16 +271,17 @@ export interface Wake {
   dispose(): void
 }
 
-export function createWake(context: Context, kind: WakeKind, N: number, size: number): Wake {
+/** With `churns`, the propellers of the hull stir up the water behind them. */
+export function createWake(context: Context, kind: WakeKind, N: number, size: number, churns = false): Wake {
   const { gl, precise } = context
   const cell = size / N
   const working = precise ? gl.RGBA32F : gl.RGBA16F
   const real = kind === 'real'
   const fft = real ? createFft(context, N, 1, 1, working) : null
   const pair: [Target, Target] = fft?.targets ?? [createTarget(gl, N, N, working), createTarget(gl, N, N, working)]
-  const first = createProgram(gl, FULLSCREEN, real ? PUSH : SIMPLE)
+  const first = createProgram(gl, FULLSCREEN, real ? PUSH(churns) : SIMPLE)
   const turn = real ? createProgram(gl, FULLSCREEN, TURN) : null
-  const show = createProgram(gl, FULLSCREEN, SHOW(kind))
+  const show = createProgram(gl, FULLSCREEN, SHOW(kind, churns))
   // The heights a boat asks for come back a frame or two later, so nothing ever waits for them.
   const probe = createProgram(gl, FULLSCREEN, PROBE)
   const probed = createTarget(gl, 27, 1, working)
@@ -288,6 +337,7 @@ export function createWake(context: Context, kind: WakeKind, N: number, size: nu
   let was: { at: [number, number, number, number]; depths: Float32Array } | null = null
   const resting = new Float32Array(STATIONS).fill(DRAUGHT)
   const taps: [number, number, number, number][] = []
+  let clock = 0
 
   function draw(target: Target) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, target.frame)
@@ -312,6 +362,7 @@ export function createWake(context: Context, kind: WakeKind, N: number, size: nu
       const depths = hull ? (hull.depths ?? resting) : new Float32Array(STATIONS)
       was ??= { at, depths: depths.slice() }
       const tap = taps.shift() ?? [0, 0, 1, 0]
+      clock = (clock + dt) % 1000
       gl.disable(gl.DEPTH_TEST)
       gl.disable(gl.BLEND)
       const common = (p: typeof first) => {
@@ -328,6 +379,9 @@ export function createWake(context: Context, kind: WakeKind, N: number, size: nu
         gl.uniform4fv(p.at('uFalls'), hull?.falls ?? NOTHING)
         gl.uniform4fv(p.at('uThrown'), hull?.thrown ?? NOTHING)
         gl.uniform4f(p.at('uTap'), ...(tap as [number, number, number, number]))
+        if (!churns) return
+        gl.uniform4fv(p.at('uWash'), hull?.wash ?? NOTHING)
+        gl.uniform1f(p.at('uClock'), clock)
       }
 
       common(first)

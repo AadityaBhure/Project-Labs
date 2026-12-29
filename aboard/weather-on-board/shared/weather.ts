@@ -14,7 +14,10 @@ import type { Finished } from '../../../visuals/light-and-lens/shared/looks.ts'
 import { createLooks } from '../../../visuals/light-and-lens/shared/looks.ts'
 import type { createDetailedShip, Extra } from '../../the-boat/shared/ship.ts'
 import type { Looks } from '../../walking-on-deck/shared/show.ts'
+import { createBirds } from './birds.ts'
 import { createDrips } from './drips.ts'
+import type { Gull } from './gulls.ts'
+import { createGulls } from './gulls.ts'
 import { createShipped } from './shipped.ts'
 import { createSkies } from './skies.ts'
 import { createThrown } from './thrown.ts'
@@ -44,7 +47,10 @@ export function createWeather(first = 'steady-rain') {
     wet = createWet(context, shipped)
     const drops = createDrops(context, phone ? 5000 : 18_000, wet.shelter)
     const drips = createDrips(context)
-    prepare = () => [drops, drips, lightning, thrown].forEach((it) => it.prepare())
+    const birds = createBirds(context)
+    const gulls = createGulls()
+    skies.landed = gulls.fish
+    prepare = () => [birds, drops, drips, lightning, thrown].forEach((it) => it.prepare())
     let chosen = FIRST
     let length = 1
     let alone = false
@@ -60,6 +66,12 @@ export function createWeather(first = 'steady-rain') {
     let early = 3
     let refresh = () => {}
 
+    /** Where a gull is from the boat, in her own directions. */
+    function seen({ at }: Gull): [number, number, number] {
+      if (!pose) return [0, 10, 40]
+      const [x, y, z] = at.map((v, i) => v - pose!.at[i])
+      return [0, 3, 6].map((i) => pose!.turn[i] * x + pose!.turn[i + 1] * y + pose!.turn[i + 2] * z) as [number, number, number]
+    }
     function begin(i: number) {
       chosen = i
       name = WEATHERS[i].name
@@ -72,7 +84,7 @@ export function createWeather(first = 'steady-rain') {
       clouds: WEATHERS[FIRST].clouds,
       turning: change.turning(),
       between: veil.between,
-      step(clouds, { view, dt, state, ship, body, afloat, things, turnSea: turn }) {
+      step(clouds, { view, dt, state, ship, body, afloat, things, sun, water, turnSea: turn }) {
         turnSea = turn
         if (alone && change.done >= 1 && (rest -= dt) <= 0) {
           const ways = NEXT[chosen]
@@ -103,6 +115,10 @@ export function createWeather(first = 'steady-rain') {
         const m = pose.turn
         const [x, z] = [blows[0] - body.vx, blows[1] - body.vz]
         felt = [m[0] * x + m[2] * z, m[6] * x + m[8] * z]
+        gulls.step({ x: body.x, z: body.z, vx: body.vx, vz: body.vz, heading: body.heading, wind: blows, sun, rain, water }, dt)
+        // Without sound nobody listens to them either.
+        for (const gull of gulls.cries.splice(0)) skies.calls.push(() => seen(gull))
+        skies.calls.splice(2)
         thrown.step(dt, afloat, pose)
         shipped.step(dt, [m[1], m[4], m[7]], 0.0035 + 0.0006 * Math.hypot(...blows))
         wet.step(dt, { rain, wind: blows }, [body.vx, body.vz], things.wiper)
@@ -118,7 +134,7 @@ export function createWeather(first = 'steady-rain') {
     if (import.meta.env.DEV) {
       Object.assign(window, {
         __weather: {
-          change, veil, lightning, wet, skies, blows: () => blows, shipped, thrown,
+          change, veil, lightning, gulls, wet, skies, blows: () => blows, shipped, thrown,
           set(i: number) {
             chosen = i
             early = 3
@@ -134,6 +150,7 @@ export function createWeather(first = 'steady-rain') {
       extra: { ...base.extra, wet: { glsl: wet.glsl, bind: wet.bind } },
       sea: seaOf(WEATHERS[FIRST]),
       draw(view, t, dt) {
+        birds.draw(view, gulls.birds)
         lightning.draw(view, strong)
         drops.draw(view, t, dt, veil.now.rain, blows)
         if (!pose) return

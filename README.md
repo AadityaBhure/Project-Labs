@@ -16,7 +16,7 @@ Where Vogelkop27 prototypes are built and tested, for [labs.vogelkop27.com](http
   - **The boat** (`/aboard/the-boat/`): the same yacht in full detail, with real wood grain, light that was worked out beforehand and varnish that mirrors the sea. Built by `blender/boat.py` in its own folder.
   - **Switches and objects** (`/aboard/switches-and-objects/`): on that boat, doors, drawers and levers are pulled with the mouse, and 63 loose things can be carried, thrown and spilled. They slide, roll and fall as the yacht moves.
   - **Radio and phone** (`/aboard/radio-and-phone/`): a radio that is tuned by hand to real stations, a phone that plays another browser tab or songs from the computer, a small speaker to carry around the boat, and a television that shows a shared tab.
-  - **Weather on board** (`/aboard/weather-on-board/`): the ten weathers of Sky over the boat, with rain that wets what it can reach, spray and water on deck, wipers, and thunder that arrives late.
+  - **Weather on board** (`/aboard/weather-on-board/`): the ten weathers of Sky over the boat, with rain that wets what it can reach, spray and water on deck, wipers, thunder that arrives late, and gulls in fair weather.
   - **Fishing** (`/aboard/fishing/`): a cane rod to cast from anywhere on deck, a float on the real waves, and six kinds of fish that pull by their weight and are let go again.
   - **Pastimes** (`/aboard/pastimes/`): an anchor on a chain that holds the boat by its weight, a logbook that writes itself, a game of patience on a tray, and a pan to fry the fish you caught.
 - **Visuals** (`/visuals/`): light, lenses and colour, to make the same scenes look more real.

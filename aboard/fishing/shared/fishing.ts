@@ -205,6 +205,7 @@ export function createFishing(weather: Skies, kitchen?: Kitchen) {
         drawing?.splash(at, hard)
         bench.sounds.splash(0.3 * hard, { name: 'fish', mass: heavy, at: here, speed: 2 + 2.5 * hard })
       } else if (sign === 'landed') {
+        weather.landed?.()
         const one = tackle.fish!
         const { name } = KINDS[one.kind]
         const cm = Math.round(one.long * 100)

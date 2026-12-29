@@ -1,19 +1,20 @@
-/* Rain and thunder, put in their places around the boat. */
+/* Rain, thunder and gulls, put in their places around the boat. */
 
 import type { Strike } from '../../../sky/weather/shared/lightning.ts'
 import type { Skies, Stand } from '../../../sound/sounds-on-board/shared/ears.ts'
 import type { Space } from '../../../sound/sounds-on-board/shared/rooms.ts'
 import type { Vector } from '../../walking-on-deck/shared/model.ts'
+import { cry, RATE as CRIED } from './cry.ts'
 import address from './falls.ts?worker&url'
 import type { Fall } from './rain.ts'
 import { OUT, OUTS } from './rain.ts'
 import { hidden, RATE, thunder } from './thunder.ts'
 
 /** How loud each is, next to the sea and the engines in ears.ts. */
-export const LOUD = { roof: 0.2, above: 0.2, deck: 0.4, glass: 0.3, sea: 0.7, drips: 0.35, thunder: 1.5, shaken: 0.2 }
+export const LOUD = { roof: 0.2, above: 0.2, deck: 0.4, glass: 0.3, sea: 0.7, drips: 0.35, thunder: 1.5, shaken: 0.2, gulls: 0.12 }
 const FAR = 40
 
-export function createSkies(): Skies & { slaps: NonNullable<Skies['slaps']>; tell(fall: Fall): void; struck(strike: Strike): void; readonly waiting: number } {
+export function createSkies(): Skies & { slaps: NonNullable<Skies['slaps']>; tell(fall: Fall): void; struck(strike: Strike): void; readonly waiting: number; calls: (() => Vector)[]; landed: () => void } {
   let context: AudioContext | null = null
   let node: AudioWorkletNode | null = null
   /** Deep notes that come straight through the planks. */
@@ -25,8 +26,15 @@ export function createSkies(): Skies & { slaps: NonNullable<Skies['slaps']>; tel
   /** Bangs that have not arrived yet. */
   const coming: { left: number; bolt: Float32Array; way: [number, number]; made: ReturnType<typeof thunder> | null }[] = []
 
+  /** Two gulls can be heard at once. */
+  const cries: AudioBuffer[] = []
+  const gulls: { stand: Stand; at: (() => Vector) | null; until: number }[] = []
+
   return {
     slaps: [],
+    /** Gulls that call, each with where it is now, seen from the boat. Emptied once heard. */
+    calls: [],
+    landed: () => undefined,
     get waiting() {
       return coming.length
     },
@@ -61,6 +69,13 @@ export function createSkies(): Skies & { slaps: NonNullable<Skies['slaps']>; tel
       shaken.frequency.value = 190
       for (const [at, space] of [[[0, 1.6, 0], 'house'], [[0, 0.6, -3.8], 'fore'], [[0, 0.8, 3.4], 'aft']] as [Vector, Space][]) shaken.connect(Object.assign(stand(at, space, LOUD.shaken, 3, true), { level: 1 }).gain)
       for (let i = 0; i < 3; i++) rolls.push({ stand: stand([0, 10, -FAR], 'out', LOUD.thunder, FAR, true), from: null, way: [0, -1], until: 0 })
+      // Made now, because each takes a few milliseconds.
+      for (let i = 0; i < 6; i++) {
+        const samples = cry()
+        cries.push(c.createBuffer(1, samples.length, CRIED))
+        cries[i].copyToChannel(samples as Float32Array<ArrayBuffer>, 0)
+      }
+      for (let i = 0; i < 2; i++) gulls.push({ stand: stand([0, 10, 10], 'out', LOUD.gulls, 14), at: null, until: 0 })
       c.audioWorklet.addModule(address).then(() => {
         node = new AudioWorkletNode(c, 'rain', { numberOfInputs: 0, numberOfOutputs: OUTS, outputChannelCount: Array.from({ length: OUTS }, () => 1) })
         places.forEach(([output], i) => node!.connect(stands[i].gain, output))
@@ -68,6 +83,22 @@ export function createSkies(): Skies & { slaps: NonNullable<Skies['slaps']>; tel
     },
     step({ dt, body }) {
       if (!context) return
+      const calls = this.calls.splice(0)
+      for (const g of gulls) {
+        if (g.until < context.currentTime) {
+          const at = calls.shift()
+          if (!at) continue
+          const from = context.createBufferSource()
+          from.buffer = cries[Math.floor(Math.random() * cries.length)]
+          // No two calls are the same.
+          from.playbackRate.value = 0.93 + 0.14 * Math.random()
+          from.connect(g.stand.gain)
+          from.start()
+          Object.assign(g, { at, until: context.currentTime + from.buffer.duration / from.playbackRate.value })
+          g.stand.level = 1
+        }
+        g.stand.at = g.at!()
+      }
       if (node && (sent -= dt) <= 0) {
         sent = 0.1
         node.port.postMessage(fall)
