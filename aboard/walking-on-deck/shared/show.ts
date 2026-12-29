@@ -70,6 +70,8 @@ export interface Tools {
 /** Another way to make the picture: its own sky, and something done to it before it is shown. */
 export interface Looks {
   sky: Sky
+  /** The times of day to choose from, the first one to begin with, if not the usual ones. */
+  times?: string[]
   /** Makes room for a page of this many pixels, and says how many to draw. */
   open(width: number, height: number): [number, number]
   /** The sea to begin with, for a sky that brings its own weather. It then changes `state` itself, and the page offers no choice of sea. */
@@ -234,7 +236,9 @@ export async function show(title: string, { tests, path, load, looks: other, han
   if (ears) drive.cranks = ears.cranks
 
   let state: Settings = { ...DEFAULTS, ...PRESETS.find((p) => p.name === SEAS[0])!.sea, ...looks?.sea }
-  let time = find(MOMENTS.find((m) => m.name === 'Golden hour')!, Date.now(), place)
+  const times = looks?.times ?? TIMES
+  const begins = looks?.times?.[0] ?? 'Golden hour'
+  let time = find(MOMENTS.find((m) => m.name === begins)!, Date.now(), place)
   let now = heavens(time, place)
   let surface = createOcean(context, state, { resolution: phone ? 128 : 256 })
   let wake: ReturnType<typeof createWake> | null = phone ? null : createWake(context, 'real', 256, 128, true)
@@ -427,8 +431,8 @@ export async function show(title: string, { tests, path, load, looks: other, han
     form.append(box)
     return input
   }
-  choice('Time of day', TIMES, TIMES.indexOf('Golden hour'), (i) => {
-    time = find(MOMENTS.find((m) => m.name === TIMES[i])!, time, place)
+  choice('Time of day', times, times.indexOf(begins), (i) => {
+    time = find(MOMENTS.find((m) => m.name === times[i])!, time, place)
   })
   if (!looks?.sea) choice('Sea', SEAS, 0, (i) => {
     state = { ...DEFAULTS, ...PRESETS.find((p) => p.name === SEAS[i])!.sea }

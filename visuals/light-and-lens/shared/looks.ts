@@ -43,11 +43,13 @@ export interface Finished extends Looks {
   steady(how: number, glow: number): void
   /** Draws something over the developed picture. */
   over(draw: Over): void
+  /** Contrast, colour, exposure and how much of each step. */
+  grade(to: Partial<ReturnType<typeof createStudio>['look']>): void
 }
 
-export function createLooks(context: Context, under?: Under): Finished {
+/** `sky` is the one of `SKIES` to begin with. */
+export function createLooks(context: Context, under?: Under, sky = 1): Finished {
   const { gl } = context
-  let sky = 1
   let level = phone ? 0 : 1
   const clouds = createCloudySky(context, { clouds: under?.clouds ?? { ...SKIES[sky].clouds }, way: 'volumetric', detail: DETAILS[level], turning: under?.turning }, under?.between)
   const light = undeveloped(renamed(clouds.sky.light))
@@ -86,6 +88,7 @@ export function createLooks(context: Context, under?: Under): Finished {
     },
     steady: (how, glow) => void Object.assign(studio, { steady: how, glow }),
     over: (draw) => (studio.over = draw),
+    grade: (to) => void Object.assign(studio.look, to),
     open: (w, h) => studio.open(w, h),
     prepare(moment) {
       const { view, dt, t, state, ship, measure } = moment

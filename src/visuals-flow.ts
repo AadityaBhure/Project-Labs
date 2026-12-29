@@ -2,6 +2,7 @@
  * The drawings for Visuals. "lens" is light from a lamp on its way through a glass lens, bent at both faces by
  * Snell's law. The dyed line is one of the rays. A round lens does not bring all of them to quite one place.
  * "curve" is how bright each amount of light is shown on a screen, from starlight on the left to the sun.
+ * "whale" is a humpback of stars from the side: a wave that runs from its head to its tail and grows on the way.
  */
 
 import type { Drawing, Stage } from './drawing.ts'
@@ -201,4 +202,71 @@ function curve(stage: Stage): Drawing {
   }
 }
 
-for (const tank of document.querySelectorAll<HTMLElement>('.flow')) mount(tank, tank.dataset.flow === 'curve' ? curve : lens)
+function whale(stage: Stage): Drawing {
+  /** From nose to tail, in lengths of the whale: how far back, how high its middle is, and half its height. */
+  const BODY = [[-0.35, 0.004, 0.004], [-0.31, -0.003, 0.031], [-0.26, -0.012, 0.05], [-0.2, -0.019, 0.068], [-0.12, -0.021, 0.083], [-0.03, -0.016, 0.088], [0.06, -0.008, 0.082], [0.16, 0, 0.07], [0.27, 0.006, 0.054], [0.37, 0.009, 0.04], [0.46, 0.01, 0.029], [0.54, 0.009, 0.019], [0.625, 0.008, 0.005]]
+  const FIN: Spot[] = [[-0.1, -0.06], [-0.04, -0.12], [0.07, -0.18], [0.16, -0.2], [0.1, -0.13], [-0.01, -0.08]]
+  const TAIL: Spot[] = [[0.625, 0.008], [0.7, 0.045], [0.665, 0.008], [0.7, -0.03]]
+  let [width, high] = [1, 1]
+  let time = 0
+  const at: [number, number] = [0.5, 0.45]
+  let moving = false
+  /** How hard it beats: the height of the handle. */
+  const strong = () => 0.02 + 0.13 * Math.min(1, Math.max(0, 1 - at[1]))
+  const grip = handle(stage, 'How hard the whale beats its tail.', at, () => !moving && put())
+  const long = () => Math.min(width * 0.72, high * 2.1)
+  /** It goes up and down behind the tail. */
+  function put() {
+    moving = true
+    at[0] = 0.5 + (0.62 * long()) / width
+    grip.fit(width, high, 26, 26)
+    moving = false
+  }
+  const lift = (z: number) => {
+    const b = Math.min(1, Math.max(0, (z + 0.3) / 0.96))
+    const s = b * b * (3 - 2 * b)
+    return strong() * (1.6 * s * s * Math.sin(time * 1.5 - 3.4 * z) - 0.16 * (1 - s) * Math.sin(time * 1.5 - 0.5))
+  }
+  const page = (z: number, y: number): Spot => [width * 0.5 - (0.15 - z) * long(), high * 0.44 - (y + lift(z)) * long()]
+  return {
+    resize(w, h) {
+      ;[width, high] = [w, h]
+      put()
+    },
+    step(seconds) {
+      time += seconds
+    },
+    draw(pen, { ink, stream, dye }) {
+      const line = (points: Spot[]) => {
+        pen.beginPath()
+        for (const p of points) pen.lineTo(...p)
+        pen.stroke()
+      }
+      const back = BODY.map(([z, y, h]) => page(z, y + h))
+      const belly = BODY.map(([z, y, h]) => page(z, y - h * 1.08))
+      pen.lineJoin = 'round'
+      pen.lineWidth = 1
+      pen.strokeStyle = stream
+      // Pleats along the throat, and the lines that people draw between stars.
+      for (const part of [0.35, 0.6, 0.85]) line(BODY.slice(1, 7).map(([z, y, h]) => page(z, y - h * part)))
+      line(belly)
+      for (const i of [2, 5, 8, 10]) line([back[i], belly[i - 1]])
+      const fin = FIN.map(([z, y]) => page(z, y + Math.abs(y + 0.06) * 0.35 * Math.sin(time * 0.75)))
+      const tail = TAIL.map(([z, y]) => page(z, y))
+      line([...fin, fin[0]])
+      line([...tail, tail[0]])
+      pen.strokeStyle = dye
+      pen.lineWidth = 3
+      line(back)
+      pen.fillStyle = ink
+      ;[...back, ...belly, ...fin, ...tail, page(-0.215, -0.03)].forEach(([x, y], i) => {
+        pen.beginPath()
+        pen.arc(x, y, 2 + 1.6 * (0.5 + 0.5 * Math.sin(time * (0.7 + (i % 5) * 0.2) + i * 2.4)), 0, 2 * Math.PI)
+        pen.fill()
+      })
+    },
+  }
+}
+
+const DRAWINGS: Record<string, (stage: Stage) => Drawing> = { lens, curve, whale }
+for (const tank of document.querySelectorAll<HTMLElement>('.flow')) mount(tank, DRAWINGS[tank.dataset.flow ?? ''] ?? lens)

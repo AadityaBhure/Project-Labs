@@ -342,6 +342,9 @@ ${hollow ? `
 #ifdef UNDEVELOPED
   // What a lamp lights keeps its colour in the dark.
   byNight = clamp(1.0 - 1.4 * dot(shines + lamps * (0.05 + 0.6 * foam), vec3(0.3, 0.55, 0.15)) / max(dot(c, vec3(0.3, 0.55, 0.15)), 1e-6), 0.0, 1.0);
+#endif
+#ifdef GLOWING
+  c = glowing(c, vRest, vWorld, toEye, far, facing, foam, churn, crest, aboard);
 #endif` : ''}
 
   c = mix(c, sky(vec3(-v.x, 0.0, -v.z)), 1.0 - exp(-pow(far / 9000.0, 1.4)));
