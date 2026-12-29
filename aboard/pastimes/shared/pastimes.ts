@@ -380,6 +380,11 @@ export function createPastimes(weather: { skies: Skies; readonly name: string })
   return {
     skies: sounds.skies,
     kitchen,
+    /** A fish is in the hands. */
+    get holding() { return carried !== null },
+    lose: () => void (carried = null),
+    get anchored() { return anchor.state !== 'up' },
+    note: (text: string) => book.write(text),
     gadgets: [book.gadget, tray.gadget],
     looks(context: Context, base: Finished): Finished {
       drawing = createDrawing(context)

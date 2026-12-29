@@ -34,6 +34,8 @@ export function createWeather(first = 'steady-rain') {
   const skies = createSkies()
   let wet: ReturnType<typeof createWet>
   let prepare = () => {}
+  let sprays: ReturnType<typeof createThrown>
+  let puddles: ReturnType<typeof createShipped>
   let name = WEATHERS[FIRST].name
 
   function looks(context: Context): Finished {
@@ -44,6 +46,7 @@ export function createWeather(first = 'steady-rain') {
     const lightning = createLightning(context, gentle, (strike) => skies.struck(strike))
     const shipped = createShipped()
     const thrown = createThrown(context, phone ? 1200 : 4000, shipped)
+    ;[sprays, puddles] = [thrown, shipped]
     wet = createWet(context, shipped)
     const drops = createDrops(context, phone ? 5000 : 18_000, wet.shelter)
     const drips = createDrips(context)
@@ -184,6 +187,10 @@ export function createWeather(first = 'steady-rain') {
     skies,
     /** What it is, or is becoming. */
     get name() { return name },
+    /** Something falls into the sea, at a place in the world. */
+    splash: (...what: Parameters<typeof sprays.burst>) => sprays.burst(...what),
+    /** Someone wet drips on the deck: so many litres. */
+    drips: (x: number, z: number, litres: number) => puddles.add(x, z, litres / 1000, 0, 0.22),
     /** Tells the rain what it falls on. */
     shelter(ship: ReturnType<typeof createDetailedShip>) {
       wet.ship = ship

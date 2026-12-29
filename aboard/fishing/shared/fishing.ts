@@ -236,7 +236,7 @@ export function createFishing(weather: Skies, kitchen?: Kitchen) {
     if (said.left > 0) said.left -= dt
     const { things, ship, body, walker } = bench
     if (dt <= 0) return
-    if (taken && (things.person.doing === 'helm' || things.person.doing === 'scope')) putBack()
+    if (taken && (things.person.doing === 'helm' || things.person.doing === 'scope' || things.person.doing === 'swim')) putBack()
     if (taken && !things.gliding && !inTheOpen()) putBack('The rod stays outside, in its holder at the stern')
     if (drawn !== null) drawn += dt
 
@@ -299,6 +299,8 @@ export function createFishing(weather: Skies, kitchen?: Kitchen) {
 
   return {
     skies: sounds.skies,
+    /** The rod is in the hands. */
+    get holding() { return taken },
     looks(context: Context, base: Finished): Finished {
       drawing = createDrawing(context)
       const draw = base.draw!.bind(base)

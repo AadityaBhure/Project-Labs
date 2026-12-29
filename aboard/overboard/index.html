@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Overboard, Vogelkop27 Labs</title>
+    <meta name="description" content="Can you go over the side of a yacht at sea, and get back on board by yourself? Jump in, swim in real waves, call the boat back and climb out at the stern." />
+    <meta name="theme-color" content="#101c21" />
+    <link rel="canonical" href="https://labs.vogelkop27.com/aboard/overboard/" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      if (localStorage.getItem('theme') === 'light') document.documentElement.dataset.theme = 'light'
+    </script>
+    <link rel="stylesheet" href="/src/labs.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="bar">
+        <nav class="path" aria-label="Where you are"><a href="/">Labs</a><a href="/aboard/">Aboard</a></nav>
+        <button class="theme" type="button" hidden>Light theme</button>
+      </div>
+      <div class="opening">
+        <div>
+          <h1>Overboard</h1>
+          <p>Can you go over the side, and get back on board by yourself? Look down at the water from the rail and jump, or hurry along the deck in a gale and be thrown.</p>
+          <p class="answer">So far: yes, in every sea we have. You float with your head above the waves, swim to the stern and climb out on the platform. If the boat has gone too far, you call her and she comes back for you.</p>
+          <p><a class="button" href="./over-the-side/">Jump in</a></p>
+        </div>
+        <a href="./over-the-side/" tabindex="-1" aria-hidden="true"><img src="./pictures/dusk.jpg" width="1280" height="720" alt="" /></a>
+      </div>
+    </header>
+    <main class="body">
+      <nav class="contents" aria-label="On this page">
+        <a href="#tests">The test</a>
+        <a href="#answer">How it works</a>
+        <a href="#things">What to try</a>
+        <a href="#results">Results</a>
+        <a href="#limits">Not yet</a>
+        <a href="#sources">Sources</a>
+      </nav>
+      <div>
+        <section id="tests">
+          <h2>The test</h2>
+        <div class="tests">
+          <a href="./over-the-side/">
+            <img src="./pictures/stern.jpg" width="1280" height="720" loading="lazy" alt="" />
+            <strong>Over the side</strong>
+            <span>Can you go over the side, and get back on board by yourself?</span>
+          </a>
+        </div>
+        <p>Everything from the other tests is still there: the weather, the fishing rod, the anchor and the cards. Stand at the rail, look down at the water and click. W A S D swims, Shift swims faster, and Space calls the boat back. At the platform, click to climb out.</p>
+        </section>
+        <section id="answer">
+          <h2>How it works</h2>
+          <figure>
+            <div class="flow" data-flow="back"></div>
+            <figcaption>The sea from above, with the wind blowing down the page. Drag the person in the water. The dyed line is the way the boat takes back to them: she glides on, turns, and stops on the side the wind comes from, so that she drifts towards them.</figcaption>
+          </figure>
+          <p>In the water you are carried by the same waves that carry the boat. They lift you, move you to and fro, and hide her from you when you are in a trough. Your view no longer turns with her.</p>
+        <dl class="terms">
+          <dt>The fall</dt><dd>You keep the speed that the boat had, and hit the water after a little under a second. Foam covers your eyes for a moment. Your head never goes under.</dd>
+          <dt>Swimming</dt><dd>About one metre a second, or 1.6 in a hurry, in strokes with a glide after each. In a strong wind a wave breaks in your face now and then.</dd>
+          <dt>The engines</dt><dd>A small sender on your belt takes them out of gear when you go over. The boat still glides on for about 50 metres.</dd>
+          <dt>Calling her back</dt><dd>The autopilot steers by the same rudder, propellers and wind as you do at the wheel. When she cannot turn on the spot against the wind, she turns under way. Near you her propellers stand still.</dd>
+          <dt>Losing your balance</dt><dd>What counts is how far the deck seems to lean for someone who stands on it. If you walk or run along the rail while she rolls hard, you are told to hold on. Stop, and nothing happens. A box in the controls turns this off.</dd>
+          <dt>Afterwards</dt><dd>You drip on the deck for a while, and the logbook has a new line.</dd>
+        </dl>
+        </section>
+        <section id="things">
+          <h2>What to try</h2>
+        <div class="pair">
+          <figure>
+            <img src="./pictures/side.jpg" width="1280" height="720" loading="lazy" alt="The cream side of a wooden yacht towers over the water, seen by someone who swims beside it, and the sea mirrors its colours." />
+            <figcaption>A small yacht is large when you swim beside her.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/far.jpg" width="1280" height="720" loading="lazy" alt="A wooden yacht some way off on a rough sea under dark clouds, seen from just above the water." />
+            <figcaption>In a gale she is soon far off. Space calls her back.</figcaption>
+          </figure>
+        </div>
+        <ul>
+          <li>Turn on the cabin lights at dusk, jump in and look back.</li>
+          <li>Anchor in fair weather and swim all the way around her.</li>
+          <li>Go over at full speed, and see how small she gets.</li>
+          <li>Run along the side deck in a thunderstorm.</li>
+        </ul>
+        </section>
+        <section id="results">
+          <h2>Results</h2>
+        <p>Worked out on 29 December 2026. A script fell off the boat 32 times at almost full speed, in four winds, called her back when she was more than 25 metres away, and swam to the stern.</p>
+        <dl class="terms">
+          <dt>Back on board</dt><dd>32 times out of 32, after 9 to 112 seconds.</dd>
+          <dt>Her way back</dt><dd>She needed 53 to 69 seconds from the call until she lay still nearby.</dd>
+          <dt>The propellers</dt><dd>They never turned with the swimmer closer than 4.5 metres.</dd>
+          <dt>The head</dt><dd>It stayed at least 23 centimetres above the waves, also in a storm worse than any on this page.</dd>
+          <dt>In a gale</dt><dd>She drifts almost as fast as you swim. At an easy pace one of the first 40 swimmers never caught up with her. With Shift everyone did.</dd>
+        </dl>
+        </section>
+        <section id="limits">
+          <h2>What it cannot do yet</h2>
+        <ul>
+          <li>You do not see your own arms.</li>
+          <li>You cannot dive. The view always stays above the water.</li>
+          <li>The sea is never cold, and nobody gets tired.</li>
+          <li>Boats do not come back by themselves like this yet. Real senders stop the engine and mark the place; we found none that steers back.</li>
+          <li>The ring on the rail is only there to be looked at.</li>
+          <li>It needs a keyboard, so on a phone you stay on board.</li>
+        </ul>
+        </section>
+        <section id="sources">
+          <h2>Sources</h2>
+        <ul>
+          <li>BoatUS, <a href="https://boatus.geico.com/expert-advice/expert-advice-archive/2020/april/5-man-overboard-safety-devices-tested">5 man overboard safety devices tested</a>, 2020. Senders that stop the engine when someone who is alone falls in.</li>
+          <li>Royal Yachting Association, <a href="https://www.rya.org.uk/water-safety/man-overboard">Man overboard</a>. Stop the boat first. A platform at the stern is a way out of the water in calm weather only; in ours it always works.</li>
+          <li>How fast you swim, how far the deck may lean and where she stops are our own estimates.</li>
+          <li><a href="/aboard/the-boat/">The boat</a>, <a href="/aboard/weather-on-board/">Weather on board</a> and <a href="/aboard/pastimes/">Pastimes</a>. The boat and the sea around her, with their own sources.</li>
+        </ul>
+        </section>
+      </div>
+    </main>
+    <footer>
+      <p>© 2026 Aaditya Bhure</p>
+      <a href="https://github.com/AadityaBhure/Project-Labs">Source on GitHub</a>
+    </footer>
+    <script type="module" src="/src/contents.ts"></script>
+    <script type="module" src="/src/aboard-flow.ts"></script>
+    <script type="module" src="/src/theme.ts"></script>
+  </body>
+</html>

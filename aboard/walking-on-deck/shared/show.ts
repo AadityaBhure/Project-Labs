@@ -111,6 +111,8 @@ export interface Hands {
   throws(): void
   key(code: string, down: boolean): boolean
   step(dt: number, gaze: Gaze): void
+  /** Moves someone who is in the water, and says where their eyes are, in the boat's own directions. */
+  swim?(dt: number, going: { ahead: number; right: number; hurry: boolean }): Vector
   /** How much closer things are brought by glasses held to the eyes, or null. */
   readonly closer: number | null
   /** How far the head is tilted, radians. */
@@ -135,6 +137,8 @@ export interface Bench {
   tow: ReturnType<typeof createYacht>['tow']
   /** Height of the sea at a place in the world, and how it blows. */
   water(x: number, z: number): number
+  /** How the water there moves to and fro, m/s. */
+  flows(x: number, z: number): [number, number]
   wind(): { x: number; z: number }
 }
 /** What someone hears from: where they are on board, and what is going on. Places and directions are the boat's own. */
@@ -242,7 +246,12 @@ export async function show(title: string, { tests, path, load, looks: other, han
   const start = Math.atan2(-now.sun[0], -now.sun[2]) + 0.5
   const afloat = createYacht({ x: 0, z: 0, heading: start })
   const { body } = afloat
-  const hands = able?.({ model, ship, walker, things, sounds, body, tow: afloat.tow, water: (x, z) => surface.height(x, z, t), wind: () => ({ x: Math.cos(state.windAngle) * state.wind, z: Math.sin(state.windAngle) * state.wind }) })
+  function flows(x: number, z: number): [number, number] {
+    if (!surface.rest) return [0, 0]
+    const [was, now] = [surface.rest(x, z, t - 0.05), surface.rest(x, z, t)]
+    return [(was[0] - now[0]) / 0.05, (was[1] - now[1]) / 0.05]
+  }
+  const hands = able?.({ model, ship, walker, things, sounds, body, tow: afloat.tow, water: (x, z) => surface.height(x, z, t), flows, wind: () => ({ x: Math.cos(state.windAngle) * state.wind, z: Math.sin(state.windAngle) * state.wind }) })
   const hull: Hull & { depths: Float32Array; wash: Float32Array } = { x: 0, z: 0, dx: 0, dz: -1, length: HULL.length, beam: HULL.beam, speed: 0, slam: 0, depths: new Float32Array(STATIONS), wash: new Float32Array(8) }
 
   // ---------------------------------------------------------------- keys, mouse and touch
@@ -579,6 +588,7 @@ export async function show(title: string, { tests, path, load, looks: other, han
     ship.pose.turn.set([cy * cr - sy * sp * sr, -cp * sr, -sy * cr - cy * sp * sr, cy * sr + sy * sp * cr, cp * cr, -sy * sr + cy * sp * cr, sy * cp, -sp, cy * cp])
 
     if (person.doing === 'walk' && !things.gliding) walker.step(dt, person.yaw, { ahead, right, hurry: held.has('hurry') })
+    if (person.doing === 'swim' && hands?.swim) things.swims.eye = hands.swim(dt, { ahead, right, hurry: held.has('hurry') })
     Object.assign(things.going, { heading: body.heading, knots: body.speed * 1.944, hours: shipHours(time, place.longitude), rpm: afloat.engines.map((e) => e.rpm) })
     // The flag streams away from the wind that is felt on board.
     const wind = back([afloat.air.x - body.vx, 0, afloat.air.z - body.vz])

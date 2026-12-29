@@ -19,6 +19,7 @@ Where Vogelkop27 prototypes are built and tested, for [labs.vogelkop27.com](http
   - **Weather on board** (`/aboard/weather-on-board/`): the ten weathers of Sky over the boat, with rain that wets what it can reach, spray and water on deck, wipers, thunder that arrives late, and gulls in fair weather.
   - **Fishing** (`/aboard/fishing/`): a cane rod to cast from anywhere on deck, a float on the real waves, and six kinds of fish that pull by their weight and are let go again.
   - **Pastimes** (`/aboard/pastimes/`): an anchor on a chain that holds the boat by its weight, a logbook that writes itself, a game of patience on a tray, and a pan to fry the fish you caught.
+  - **Overboard** (`/aboard/overboard/`): jump from the rail or be thrown over it in a gale, swim in the same waves that carry the boat, call her back, and climb out at the stern.
 - **Visuals** (`/visuals/`): light, lenses and colour, to make the same scenes look more real.
   - **Light and lens** (`/visuals/light-and-lens/`): the boat at sea under real clouds with a finishing stage: film-like colour, exposure, glare, shade in corners, light off the water and sharper edges, each with its own switch, before and after side by side.
 - **Sound** (`/sound/`): engines, water, wind and wood, made from how they move instead of from recordings.

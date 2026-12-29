@@ -9,7 +9,7 @@ import type { Context, Program } from '../../../fluid-dynamics/sea/shared/gl.ts'
 import { bindTexture, createProgram, FULLSCREEN } from '../../../fluid-dynamics/sea/shared/gl.ts'
 import { lightOf } from '../../../fluid-dynamics/sea/shared/light.ts'
 import type { Hollow, Pose, View } from '../../../fluid-dynamics/sea/shared/water.ts'
-import { LAMPLIT, MIRRORED, SHAPE } from '../../walking-on-deck/shared/hull.ts'
+import { deckAt, halfAt, LAMPLIT, LENGTH, MIRRORED, SHAPE } from '../../walking-on-deck/shared/hull.ts'
 import type { Vector } from '../../walking-on-deck/shared/model.ts'
 import type { Motion } from '../../walking-on-deck/shared/ship.ts'
 import { createShade, placedAt, SHADE, SHADOW } from '../../walking-on-deck/shared/ship.ts'
@@ -504,7 +504,9 @@ void main() { colour = vec4(around(normalize(uSide * vec3(vAt, 1.0)), 0.0), 1.0)
     }
     return false
   }
-  const whereIs = (p: Vector) => ROOMS.findIndex(({ low, high }) => p.every((v, a) => v > low[a] && v < high[a]))
+  /** Which room a place is in. Beside the bow, in the water, is in none. */
+  const outside = ([x, y, z]: Vector) => y < deckAt(-z / (LENGTH / 2)) && Math.abs(x) > halfAt(-z / (LENGTH / 2), Math.max(-0.2, y)) + 0.05
+  const whereIs = (p: Vector) => outside(p) ? -1 : ROOMS.findIndex(({ low, high }) => p.every((v, a) => v > low[a] && v < high[a]))
 
   /** The blocks from near to far: what the near ones hide is then never coloured. */
   function nearest(cells: Cell[], from: Vector): Cell[] {

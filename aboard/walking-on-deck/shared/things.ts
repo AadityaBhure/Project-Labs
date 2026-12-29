@@ -121,11 +121,13 @@ export function createThings(model: Pick<Model, 'parts' | 'boxes'>, ship: Pick<S
   /** The simple boat has one lever and one needle for both engines. */
   const twin = model.parts.some((p) => p.name === 'part-throttle-2')
 
-  type Doing = 'walk' | 'seat' | 'helm' | 'scope'
+  type Doing = 'walk' | 'seat' | 'helm' | 'scope' | 'swim'
   const person = { doing: 'walk' as Doing, where: '', yaw: 0, pitch: -0.05, closer: 1 }
   /** Eyes move smoothly from where they were when someone sits, stands or climbs. */
   let glide: { from: Vector; done: number; secs: number } | null = null
   let eye: Vector = [0, 0, 0]
+  /** The eyes of someone in the water, on board's own terms. The page that lets people swim says where they are. */
+  const swims = { eye: [0, 0, 0] as Vector }
   /** Where switches and levers are seen to be. */
   const shown = new Map<string, number>()
 
@@ -133,7 +135,7 @@ export function createThings(model: Pick<Model, 'parts' | 'boxes'>, ship: Pick<S
     glide = { from: [...eye], done: 0, secs }
   }
   function leave() {
-    if (person.doing === 'walk') return
+    if (person.doing === 'walk' || person.doing === 'swim') return
     glideFrom(0.55)
     const back = person.doing === 'seat' ? spot(`${person.where}-stand`) : person.doing === 'helm' ? spot(person.where) : spot('telescope')
     walker.put(...back.at)
@@ -373,7 +375,8 @@ export function createThings(model: Pick<Model, 'parts' | 'boxes'>, ship: Pick<S
       // The eyepiece swings round as the telescope turns.
       const at = model.parts.find((p) => p.name === 'part-telescope')!.at
       to = [at[0] + sy * cp * 0.55, at[1] - sp * 0.55, at[2] + cy * cp * 0.55]
-    } else to = [seat!.at[0], seat!.at[1] + (person.doing === 'seat' ? SITTING : STANDING), seat!.at[2]]
+    } else if (person.doing === 'swim') to = swims.eye
+    else to = [seat!.at[0], seat!.at[1] + (person.doing === 'seat' ? SITTING : STANDING), seat!.at[2]]
     const e = glide ? glide.done * glide.done * (3 - 2 * glide.done) : 1
     eye = glide ? to.map((v, i) => glide!.from[i] + (v - glide!.from[i]) * e) as Vector : to
 
@@ -389,12 +392,13 @@ export function createThings(model: Pick<Model, 'parts' | 'boxes'>, ship: Pick<S
 
   person.yaw = spot('start').turn
   return {
-    person, drive, going, lights, wiper, radio, kettle, moka, open, aim, step, leave, mug, skip, added, knobs,
+    person, swims, drive, going, lights, wiper, radio, kettle, moka, open, aim, step, leave, mug, skip, added, knobs,
     /** Sits down there at once, however far off it is. */
     sit: (name: string) => take('seat', name),
     /** Goes back to where everyone starts. */
     restart() {
       leave()
+      person.doing = 'walk'
       walker.put(...spot('start').at)
       person.yaw = spot('start').turn
       person.pitch = -0.05

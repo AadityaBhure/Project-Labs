@@ -11,6 +11,7 @@
  */
 
 import type { Vector } from '../../../aboard/walking-on-deck/shared/model.ts'
+import { deckAt, halfAt, LENGTH } from '../../../aboard/walking-on-deck/shared/hull.ts'
 import { createNoise } from './filters.ts'
 
 export type Space = 'out' | 'house' | 'fore' | 'aft' | 'bilge' | 'sea' | 'water'
@@ -19,7 +20,9 @@ const SPACES: Space[] = ['out', 'house', 'fore', 'aft', 'bilge', 'sea', 'water']
 /** Which space a place on board is in. */
 export function spaceOf([x, y, z]: Vector): Space {
   const f = -z
-  if (Math.abs(x) < 1.65 && f > -5.5 && f < 6.1) {
+  // Beside the bow, in the water, is not in the cabin behind the planks.
+  const s = f / (LENGTH / 2)
+  if (Math.abs(x) < 1.65 && f > -5.5 && f < 6.1 && (y > deckAt(s) || Math.abs(x) < halfAt(s, Math.max(-0.2, y)) + 0.05)) {
     if (f > -1.56 && f < 2.36 && Math.abs(x) < 1.14 && y > 0.42 && y < 2.65) return 'house'
     if (f >= 2.36 && y < 1.36) return 'fore'
     if (f <= -1.56 && y < 1.62) return 'aft'

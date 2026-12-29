@@ -7,6 +7,7 @@
  * And the one for Weather on board: the boat cut across, and rain from any side. Dyed is what it can reach.
  * And the one for Fishing: a rod that bends as far as a fish pulls, and a reel that gives line when it pulls too hard.
  * And the one for Pastimes: a boat at anchor, held by the weight of the chain that she has to lift.
+ * And the one for Overboard: the sea from above, someone in it, and the way that the boat takes back to them.
  */
 
 import type { Drawing, Stage } from './drawing.ts'
@@ -1113,5 +1114,162 @@ function anchored(stage: Stage): Drawing {
   }
 }
 
-const DRAWINGS: Record<string, (stage: Stage) => Drawing> = { light: bouncing, down: leaning, dial: tuning, rain: raining, rod: pulling, anchor: anchored }
+/** From above: metres to the right and down the page, headings clockwise from the right. The wind blows down the page. */
+function returning(stage: Stage): Drawing {
+  let [width, high, scale] = [1, 1, 1]
+  let time = 0
+  /** Who is in the water, metres from the middle, and where the boat is. */
+  const who: [number, number] = [-6, 8]
+  const at: [number, number] = [0.5, 0.5]
+  const boat = { x: 0, y: 0, heading: 0, speed: 3 }
+  /** Seconds that she glides on, before she turns, and that she has lain beside them. */
+  let glides = 0
+  let lies = 0
+  let stopped = false
+  let moving = false
+  const path: [number, number][] = []
+  const PASSES = 6.5
+
+  const X = (m: number) => width / 2 + m * scale
+  const Y = (m: number) => high / 2 + m * scale
+  const grip = handle(stage, 'The person in the water.', at, () => {
+    if (moving) return
+    const [w, h] = [width / 2 / scale - 3, high / 2 / scale - 3]
+    who[0] = Math.min(w, Math.max(-w, (at[0] * width - width / 2) / scale))
+    who[1] = Math.min(h, Math.max(-h + 6, (at[1] * high - high / 2) / scale))
+    if (stopped) {
+      stopped = false
+      path.length = 0
+    }
+    glides = lies = 0
+    if (!path.length) path.push([boat.x, boat.y])
+    put()
+  })
+  function put() {
+    moving = true
+    ;[at[0], at[1]] = [X(who[0]) / width, Y(who[1]) / high]
+    grip.fit(width, high, 40, 40)
+    moving = false
+  }
+  /** Someone falls in beside her while she is under way. */
+  function falls() {
+    const ahead = Math.max(-26, 9 - width / scale / 2)
+    who[1] = Math.min(8, high / 2 / scale - 4)
+    Object.assign(boat, { x: ahead, y: who[1] - 2.6, heading: -0.12, speed: 4.6 })
+    who[0] = ahead
+    who[1] = boat.y + 2.6
+    glides = Math.min(6.5, width / scale / 15)
+    lies = 0
+    stopped = false
+    path.length = 0
+    path.push([boat.x, boat.y])
+    put()
+  }
+  function sail(dt: number) {
+    if (stopped) {
+      lies += dt
+      if (lies > 9) falls()
+      return
+    }
+    // Upwind of them, so that she drifts towards them.
+    const [dx, dy] = [who[0] - boat.x, who[1] - PASSES - boat.y]
+    const far = Math.hypot(dx, dy)
+    const off = Math.atan2(Math.sin(Math.atan2(dy, dx) - boat.heading), Math.cos(Math.atan2(dy, dx) - boat.heading))
+    glides -= dt
+    if (glides > 0) boat.speed += (1.8 - boat.speed) * dt * 0.3
+    else {
+      const wanted = far < 1.5 ? 0 : Math.min(3.4, 0.7 + far * 0.16) * (Math.abs(off) > 1.2 ? 0.45 : 1)
+      boat.speed += (wanted - boat.speed) * dt * 0.9
+      boat.heading += Math.max(-0.42, Math.min(0.42, off * 1.2)) * dt * Math.min(1, far / 4)
+      if (far < 1.5 && boat.speed < 0.5) stopped = true
+    }
+    boat.x += Math.cos(boat.heading) * boat.speed * dt
+    boat.y += Math.sin(boat.heading) * boat.speed * dt
+    const last = path[path.length - 1]
+    if (Math.hypot(boat.x - last[0], boat.y - last[1]) > 0.3) path.push([boat.x, boat.y])
+  }
+
+  return {
+    resize(w, h) {
+      ;[width, high] = [w, h]
+      scale = Math.min(w / 58, h / 34)
+      falls()
+      // So that a still picture shows the whole way.
+      for (let i = 0; i < 900 && !stopped; i++) sail(1 / 30)
+      put()
+    },
+    step(seconds) {
+      time += seconds
+      sail(seconds * 1.6)
+    },
+    draw(pen, { ink, stream, dye }) {
+      // Crests, square to the wind, and moving with it.
+      pen.strokeStyle = stream
+      pen.lineWidth = 1
+      const gap = 4.6 * scale
+      for (let row = -1; row < high / gap + 1; row++) {
+        const y0 = row * gap + ((time * 0.5 * scale) % gap)
+        pen.beginPath()
+        for (let x = -5; x <= width + 5; x += 9) {
+          const m = x / scale
+          const y = y0 + scale * (0.5 * Math.sin(m * 0.23 + row * 1.9) + 0.22 * Math.sin(m * 0.61 - row * 2.7))
+          // Broken where the hull lies.
+          const [bx, by] = [(x - X(boat.x)) / scale, (y - Y(boat.y)) / scale]
+          const along = bx * Math.cos(boat.heading) + by * Math.sin(boat.heading)
+          const across = -bx * Math.sin(boat.heading) + by * Math.cos(boat.heading)
+          if (Math.abs(along) < 7.1 && Math.abs(across) < 1.9) {
+            pen.stroke()
+            pen.beginPath()
+          } else pen.lineTo(x, y)
+        }
+        pen.stroke()
+      }
+      // The way she took since someone fell in.
+      pen.lineJoin = 'round'
+      pen.strokeStyle = dye
+      pen.lineWidth = 3
+      pen.beginPath()
+      for (const [x, y] of path) pen.lineTo(X(x), Y(y))
+      pen.lineTo(X(boat.x), Y(boat.y))
+      pen.stroke()
+
+      pen.save()
+      pen.translate(X(boat.x), Y(boat.y))
+      pen.rotate(boat.heading)
+      pen.scale(scale, scale)
+      pen.lineWidth = 2 / scale
+      pen.strokeStyle = ink
+      const trace = (points: [number, number][]) => {
+        pen.beginPath()
+        for (const [x, y] of points) pen.lineTo(x, y)
+        pen.closePath()
+        pen.stroke()
+      }
+      const side = Array.from({ length: 25 }, (_, i): [number, number] => {
+        const s = -1 + i / 12
+        return [s * 7, 1.7 * (s > -0.2 ? 1 - ((s + 0.2) / 1.2) ** 3.6 : 1 - 0.18 * ((-0.2 - s) / 0.8) ** 2)]
+      })
+      trace([...side, ...side.map(([x, y]): [number, number] => [x, -y]).reverse()])
+      pen.lineWidth = 1.2 / scale
+      trace([[-1.6, 1.1], [2.4, 1.1], [2.4, -1.1], [-1.6, -1.1]])
+      trace([[-5.4, 0.95], [-1.6, 0.95], [-1.6, -0.95], [-5.4, -0.95]])
+      trace([[-7.8, 1.1], [-7, 1.1], [-7, -1.1], [-7.8, -1.1]])
+      pen.restore()
+
+      // Rings on the water around whoever is in it.
+      const [x, y] = [X(who[0]), Y(who[1])]
+      for (let i = 0; i < 3; i++) {
+        const t = (time * 0.4 + i / 3) % 1
+        pen.globalAlpha = 1 - t
+        pen.lineWidth = 1.5
+        pen.beginPath()
+        pen.arc(x, y, 7 + 22 * t, 0, 7)
+        pen.stroke()
+      }
+      pen.globalAlpha = 1
+    },
+  }
+}
+
+const DRAWINGS: Record<string, (stage: Stage) => Drawing> = { light: bouncing, down: leaning, dial: tuning, rain: raining, rod: pulling, anchor: anchored, back: returning }
 for (const tank of document.querySelectorAll<HTMLElement>('.flow')) mount(tank, DRAWINGS[tank.dataset.flow ?? ''] ?? walking)

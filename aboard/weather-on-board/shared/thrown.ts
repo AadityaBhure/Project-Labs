@@ -170,6 +170,23 @@ void main() {
   return {
     beats, slaps,
     prepare: () => void start(),
+    /** Something falls into the sea and throws up water: where in the world, how hard, 0 to 1, and what carries it along. */
+    burst([x, y, z]: [number, number, number], hard: number, [mx, , mz]: [number, number, number]) {
+      const few = Math.min(1, capacity / 4000)
+      const one = (which: number, out: number, up: number, big: number) => {
+        const a = Math.random() * 2 * Math.PI
+        const [c, s] = [Math.cos(a), Math.sin(a)]
+        const off = 0.12 + 0.35 * hard
+        throwOne(which, x + c * off, y + 0.04, z + s * off, mx + c * out, up, mz + s * out, big)
+      }
+      const swift = Math.sqrt(hard)
+      for (let i = 0; i < 160 * hard * few; i++) one(DROP, swift * (0.4 + 2.2 * Math.random()), swift * (1.2 + 3.6 * Math.random()), 0.002 + 0.006 * Math.random() ** 2)
+      // A crown of water, then mist.
+      if (hard > 0.2) {
+        for (let i = 0; i < 46 * hard * few; i++) one(CLUMP, swift * (0.7 + 1.5 * Math.random()), swift * (1.5 + 2.2 * Math.random()), 0.07 + 0.1 * Math.random())
+        for (let i = 0; i < 12 * hard * few; i++) one(MIST, 0.8 * Math.random(), 0.6 + 1.4 * Math.random(), 0.25 + 0.2 * Math.random())
+      }
+    },
     /** `pose` turns places on board into places in the world. */
     step(dt: number, { body, water, air }: Afloat, pose: Pose) {
       if (dt <= 0) return
@@ -312,7 +329,8 @@ void main() {
       const m = pose.turn
       const onBoard = (x: number, y: number, z: number) => [m[0] * x + m[1] * y + m[2] * z, m[3] * x + m[4] * y + m[5] * z, m[6] * x + m[7] * y + m[8] * z]
       const eye = onBoard(view.eye[0] - pose.at[0], view.eye[1] - pose.at[1], view.eye[2] - pose.at[2])
-      const under = eye[1] < deckHeight(eye[0], eye[2]) - 0.1 || (Math.abs(eye[0]) < 0.96 && eye[1] < 1.8 && eye[2] > 1.6 && eye[2] < 5.45)
+      const beside = Math.abs(eye[2]) > LENGTH / 2 || Math.abs(eye[0]) > halfAt(-eye[2] / (LENGTH / 2), Math.max(-0.2, eye[1])) + 0.05
+      const under = (!beside && eye[1] < deckHeight(eye[0], eye[2]) - 0.1) || (Math.abs(eye[0]) < 0.96 && eye[1] < 1.8 && eye[2] > 1.6 && eye[2] < 5.45)
       const housed = under || (Math.abs(eye[0]) < 1.1 && eye[1] < 2.7 && eye[2] > -2.46 && eye[2] < 1.6)
       let n = 0
       for (let i = 0; i < shown; i++) {
