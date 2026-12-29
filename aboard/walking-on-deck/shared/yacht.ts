@@ -32,6 +32,11 @@ const FELT = 0.7
 /** What the wind meets: from ahead and from the side, square metres, and where the middle of that is. */
 const WIND = { front: 8.5, side: 25, ahead: 0.35, up: 1.15 }
 
+/** Farther than any sea here leans her or lifts an end. Only seas that people mix themselves get this far, and nobody on board should be turned over. */
+const [HEELS, TIPS] = [0.72, 0.6]
+/** What brings her back from there, radians a second, every second. */
+const rights = (angle: number, rate: number, most: number) => (Math.abs(angle) < most ? 0 : -40 * (angle - Math.sign(angle) * most) - 5 * rate)
+
 export type Water = (x: number, z: number, t: number) => number
 /** The sea as the yacht feels it. */
 export interface Sea {
@@ -210,6 +215,8 @@ export function createYacht(start: { x: number; z: number; heading: number }) {
     air.z = (wind.x * s + wind.z * c) * strong
   }
 
+  /** How hard the propellers push, compared with the real ones. */
+  let power = 1
   const wash: [number, number] = [0, 0]
   function run(i: 0 | 1, orders: Orders, inflow: number, h: number) {
     const engine = engines[i]
@@ -238,10 +245,10 @@ export function createYacht(start: { x: number; z: number; heading: number }) {
       engine.rpm += (target - engine.rpm) * (1 - Math.exp(-h / (target ? 0.45 : 0.6)))
       engine.load = orders.running[i] ? 0.06 : 0
     }
-    engine.thrust = thrust
+    engine.thrust = thrust * power
     const met = Math.max(0, inflow * Math.sign(thrust))
     wash[i] = Math.sign(thrust) * (Math.sqrt(met ** 2 + (8 * Math.abs(thrust)) / (WATER * Math.PI * PROP.size ** 2)) - met)
-    return thrust
+    return thrust * power
   }
 
   return {
@@ -258,6 +265,9 @@ export function createYacht(start: { x: number; z: number; heading: number }) {
     },
     /** The wind over the deck's height, in the world, m/s. */
     air, tow,
+    set power(to: number) {
+      power = to
+    },
     step(sea: Sea, t: number, dt: number, orders: Orders, wind: Wind, gravity = GRAVITY) {
       if (dt <= 0) return body
       read(sea, t, dt)
@@ -401,11 +411,11 @@ export function createYacht(start: { x: number; z: number; heading: number }) {
         body.vy += (lift / heave - (gravity * mass) / heave) * h
         shook = Math.max(shook, Math.abs(body.vy - before) / h)
         body.y += body.vy * h
-        pitchRate += (pitchTorque / pitchInertia) * h
+        pitchRate += (pitchTorque / pitchInertia + rights(body.pitch, pitchRate, TIPS)) * h
         body.pitch += pitchRate * h
         const [du, dv] = [(X + mass * v * r) / surge, (Y - mass * u * r) / sway]
         // Her weight wants to go straight on while the water turns her, so she leans.
-        rollRate += ((rollTorque + K) / rollInertia) * h
+        rollRate += ((rollTorque + K) / rollInertia + rights(body.roll, rollRate, HEELS)) * h
         body.roll += rollRate * h
         u += du * h
         v += dv * h

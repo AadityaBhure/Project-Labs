@@ -141,6 +141,8 @@ export function createWalker(boxes: Box[], start: Box) {
     get eyes() {
       return eyes
     },
+    /** How fast someone walks, compared with the usual. */
+    pace: 1,
     solid: (name: string) => solids.find((s) => s.name === name)!,
     /** Whether someone stands in this box. */
     inside: (box: Box) => at[1] < box.at[1] + box.half[1] && at[1] + DUCKED > box.at[1] - box.half[1] && over(box, at[0], at[2], ROOM),
@@ -153,7 +155,7 @@ export function createWalker(boxes: Box[], start: Box) {
     /** `yaw` is where they look, from the bow, to port. */
     step(dt: number, yaw: number, going: Going) {
       const long = Math.hypot(going.ahead, going.right)
-      const pace = ((going.hurry ? HURRY : WALK) * Math.min(1, long)) / (long || 1)
+      const pace = ((going.hurry ? HURRY : WALK) * this.pace * Math.min(1, long)) / (long || 1)
       const [s, c] = [Math.sin(yaw), Math.cos(yaw)]
       const want = [(-s * going.ahead + c * going.right) * pace, (-c * going.ahead - s * going.right) * pace]
       // Nobody starts or stops at once.

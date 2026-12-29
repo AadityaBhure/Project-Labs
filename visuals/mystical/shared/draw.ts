@@ -176,12 +176,13 @@ void main() {
   }
 
   return {
-    /** `from` is where the boat rests in the world. */
-    whale(view: View, { at, heading, pitch, bank, beat, strong, bend }: Swimming, from: number[], much: number, t: number) {
+    /** `from` is where the boat rests in the world, `lost` how much light fog takes in every metre. */
+    whale(view: View, { at, heading, pitch, bank, beat, strong, bend }: Swimming, from: number[], much: number, t: number, lost = 0, size = 1) {
       const pixels = view.height / (2 * Math.tan(view.halfAngle))
       const off = at.map((v, i) => v + from[i] - view.eye[i])
+      much *= Math.exp(-lost * Math.hypot(...off))
       const [ch, sh, cp, sp, cb, sb] = [Math.cos(heading), Math.sin(heading), Math.cos(pitch), Math.sin(pitch), Math.cos(bank), Math.sin(bank)]
-      const turn = new Float32Array([ch * cb + sh * sp * sb, cp * sb, -sh * cb + ch * sp * sb, -ch * sb + sh * sp * cb, cp * cb, sh * sb + ch * sp * cb, sh * cp, -sp, ch * cp])
+      const turn = new Float32Array([ch * cb + sh * sp * sb, cp * sb, -sh * cb + ch * sp * sb, -ch * sb + sh * sp * cb, cp * cb, sh * sb + ch * sp * cb, sh * cp, -sp, ch * cp].map((v) => v * size))
       const eyed = fromEye(view)
       added(() => {
         for (const p of [veil, dots]) {
@@ -204,9 +205,10 @@ void main() {
         }
       })
     },
-    lights(view: View, lights: readonly Drifter[], much: number) {
+    lights(view: View, lights: readonly Drifter[], much: number, lost = 0, big = 1) {
       lights.slice(0, MOST).forEach(({ at, size, bright, tint }, i) => {
-        data.set([at[0] - view.eye[0], at[1] - view.eye[1], at[2] - view.eye[2], size, ...tint, bright * much], i * 8)
+        const off = at.map((v, k) => v - view.eye[k])
+        data.set([...off, size * big, ...tint, bright * much * Math.exp(-lost * Math.hypot(...off))], i * 8)
       })
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, data)

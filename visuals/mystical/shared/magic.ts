@@ -11,7 +11,7 @@ import { createLooks } from '../../light-and-lens/shared/looks.ts'
 import { createDrawing } from './draw.ts'
 import { createLights, NEAR } from './lights.ts'
 import { call, chime, chord, LOW, notes, RATE } from './song.ts'
-import { createSpell, GLOWING, LIT, NEAREST } from './spell.ts'
+import { createSpell, GLOWING, LIT, NEAREST, TASTE } from './spell.ts'
 import type { Swimming } from './whale.ts'
 import { LONG, START, swim } from './whale.ts'
 
@@ -20,20 +20,35 @@ export const LOUD = { chord: 0.16, chimes: 0.16, whale: 0.55 }
 /** Seconds in which magic comes and goes. */
 const TURNS = 2.5
 
-export function createMagic() {
-  let on = true
+/** `begins` is how much magic there is to begin with, 0 to 1. */
+export function createMagic(begins = 1) {
+  let wanted = begins
+  /** What it goes back to when it is switched on again. */
+  let last = begins || 1
+  /** How much light fog takes in every metre. */
+  let lost = 0
+  let hides = 1
+  let thick = 0
+  let ready = () => {}
   /** From 0 to 1, and less in daylight. */
   let much = 0
   let told = 0
   let ticked: HTMLInputElement | null = null
   const small = createLights()
+  let taste = TASTE
   let whale: Swimming | null = null
   let faced = 0
   let seconds = START
 
-  function looks(context: Context): Finished {
-    // A clear night, so that nothing hides the sky.
-    const plain = createLooks(context, undefined, 0)
+  function set(to: number) {
+    wanted = Math.min(1, Math.max(0, to))
+    if (wanted) last = wanted
+    if (ticked) ticked.checked = wanted > 0
+  }
+
+  /** Without other looks to lie over it is a clear night, so that nothing hides the sky. */
+  function looks(context: Context, over?: Finished): Finished {
+    const plain = over ?? createLooks(context, undefined, 0)
     const magic = createSpell(context)
     const { spell } = magic
     const { sky } = plain
@@ -43,13 +58,11 @@ export function createMagic() {
     const rests = [0, 0, 0]
     let begun = false
 
-    function change(to: boolean) {
-      on = to
-      if (ticked) ticked.checked = to
-    }
+    // Drawn with the light that is made above, so it can only be built once the page has it.
+    ready = () => void (drawing ??= createDrawing(context))
 
     return Object.create(plain, Object.getOwnPropertyDescriptors({
-      times: ['Milky Way', 'Full moon', 'Blue hour', 'Sunset', 'First light'],
+      ...(over ? {} : { times: ['Milky Way', 'Full moon', 'Blue hour', 'Sunset', 'First light'] }),
       sky: Object.create(sky, { light: { value: light } }) as typeof sky,
       extra: {
         ...plain.extra,
@@ -63,29 +76,33 @@ export function createMagic() {
       prepare(moment) {
         plain.prepare(moment)
         const { dt, ship, things, sun, view, measure } = moment
-        // Drawn with the light that is made above, so it can only be built once the page has it.
-        drawing ??= createDrawing(context)
+        ready()
         const { pose } = ship
         if (!begun) {
           rests.splice(0, 3, pose.at[0], 0, pose.at[2])
           faced = view.yaw
           begun = true
-          things.lights.cabin = true
+          if (!over) things.lights.cabin = true
         }
         // The whale follows the boat, but not every wave under it.
         const follows = 1 - Math.exp(-dt / 3)
         for (const i of [0, 2]) rests[i] += (pose.at[i] - rests[i]) * follows
-        told += Math.sign((on ? 1 : 0) - told) * Math.min(Math.abs((on ? 1 : 0) - told), dt / TURNS)
-        const dark = Math.min(1, Math.max(0, (0.06 - sun) / 0.2))
+        told += Math.sign(wanted - told) * Math.min(Math.abs(wanted - told), dt / TURNS)
+        const dark = Math.max(taste.day, Math.min(1, Math.max(0, (0.06 - sun) / 0.2)))
         much = told * told * (3 - 2 * told) * dark * dark * (3 - 2 * dark)
         spell.much = much
-        spell.t += dt
-        seconds += dt
+        spell.open = hides
+        spell.fog = thick
+        spell.taste = taste
+        spell.t += dt * taste.quick
+        seconds += dt * taste.whaleQuick
 
         whale = swim(seconds, faced)
+        for (const i of [0, 2]) whale.at[i] *= taste.whaleFar
         const low = whale.at[1]
-        spell.visitor = [whale.at[0] + rests[0], whale.at[2] + rests[2], much * Math.exp(-((Math.max(0, low - 3) / 13) ** 2)) * Math.min(1, Math.max(0, (low + 34) / 20)), 15]
+        spell.visitor = [whale.at[0] + rests[0], whale.at[2] + rests[2], much * Math.min(1.5, taste.whale) * Math.exp(-((Math.max(0, low - 3) / 13) ** 2)) * Math.min(1, Math.max(0, (low + 34) / 20)), 15]
 
+        Object.assign(small.taste, { many: taste.lights, bright: taste.lightsBright })
         small.step(dt, spell.t, things.eye, pose)
         const near = small.lights.slice(0, NEAR).map((l) => ({ l, d: Math.hypot(...l.aboard.map((v, i) => v - things.eye[i])) - 2 * l.bright })).sort((a, b) => a.d - b.d)
         for (let i = 0; i < NEAREST; i++) {
@@ -96,25 +113,27 @@ export function createMagic() {
           spell.tints.set(l.tint, i * 3)
         }
         // Darker than a full moon would be, so that small lights count.
-        plain.grade({ exposure: 2.15 - 0.6 * much })
+        plain.grade({ exposure: 2.15 - 0.6 * much * taste.dusk })
         measure('sky', () => magic.paint())
       },
-      draw(view, t) {
+      draw(view, t, dt) {
+        plain.draw?.(view, t, dt)
         if (much <= 0 || !drawing || !whale) return
-        drawing.whale(view, whale, rests, much, t)
-        drawing.lights(view, small.lights, much)
+        if (taste.whale > 0) drawing.whale(view, whale, rests, much * taste.whale, t, lost, taste.whaleSize)
+        if (taste.lights > 0) drawing.lights(view, small.lights, much, lost, taste.lightsSize)
       },
-      controls({ tick }) {
-        ticked = tick('Magic', on, change)
+      controls(tools) {
+        if (over) return plain.controls(tools)
+        ticked = tools.tick('Magic', wanted > 0, (on) => set(on ? last : 0))
       },
       key(code) {
         if (code !== 'KeyV') return false
-        change(!on)
+        set(wanted ? 0 : last)
         return true
       },
       keys: [['V', 'with and without magic']],
       lighten: () => magic.lighten() || plain.lighten(),
-      ...(import.meta.env.DEV ? { magic: { spell, small, lights: small.lights, set: (to: boolean) => { change(to); told = to ? 1 : 0 }, at: (s: number) => (seconds = s), get whale() { return whale } } } : {}),
+      ...(import.meta.env.DEV ? { magic: { spell, small, lights: small.lights, set: (to: boolean | number) => { set(Number(to)); told = wanted }, at: (s: number) => (seconds = s), get whale() { return whale } } } : {}),
     } satisfies Partial<Finished> & Record<string, unknown>)) as Finished
   }
 
@@ -144,10 +163,11 @@ export function createMagic() {
     return {
       open(c, stand) {
         context = c
-        chords = [-1, 1].map((side) => stand([side * 24, 9, 0], 'out', LOUD.chord, 60, true))
+        const part = (name: string, it: Stand) => Object.assign(it, { part: name })
+        chords = [-1, 1].map((side) => part('chord', stand([side * 24, 9, 0], 'out', LOUD.chord, 60, true)))
         for (const s of chords) s.level = 0
-        for (let i = 0; i < 3; i++) bowls.push({ stand: stand([0, 2, 0], 'out', LOUD.chimes, 1.6), until: 0 })
-        sings = stand([0, 30, -90], 'out', LOUD.whale, 60)
+        for (let i = 0; i < 3; i++) bowls.push({ stand: part('chimes', stand([0, 2, 0], 'out', LOUD.chimes, 1.6)), until: 0 })
+        sings = part('whale', stand([0, 30, -90], 'out', LOUD.whale, 60))
         sings.level = 0
         for (let i = 0; i < notes; i++) todo.push(() => chimes.push(kept(chime(i))))
         for (let i = 0; i < 4; i++) todo.push(() => calls.push(kept(call())))
@@ -170,12 +190,31 @@ export function createMagic() {
         sings.at = [x * c - z * s, y, x * s + z * c] as Vector
         // Under the water it is still heard, softer.
         sings.level = much * Math.min(1, Math.max(0.35, (y + LONG / 6) / 12))
-        if ((next -= dt) > 0 || !calls.length || much < 0.2) return
+        if ((next -= dt) > 0 || !calls.length || much < 0.2 || taste.whale <= 0) return
         next = 26 + 22 * Math.random()
         play(calls[Math.floor(Math.random() * calls.length)], sings)
       },
     }
   })()
 
-  return { looks, skies }
+  return {
+    looks, skies, set,
+    /** What someone changed by hand; the rest is as usual. */
+    taste: (to: Partial<typeof TASTE>) => void (taste = { ...TASTE, ...to }),
+    /** How much is asked for, 0 to 1. By day less of it shows. */
+    get wanted() { return wanted },
+    /** What it was before it was switched off. */
+    get last() { return last },
+    /** How much shows now. */
+    get much() { return much },
+    /** Makes the programs before the first picture, once the page has its light. */
+    prepare: () => ready(),
+    /** What is between the eyes and the magic: how much of the sky is covered, 0 to 1, and how far one sees, in km. */
+    air(cover: number, sight: number) {
+      hides = 1 - 0.8 * cover
+      lost = sight >= 40 ? 0 : 0.003912 / sight
+      // As with sight itself, ratios count: 4 km is halfway between clear air and 400 m.
+      thick = Math.min(1, Math.max(0, Math.log(40 / sight) / Math.log(100))) ** 1.5
+    },
+  }
 }

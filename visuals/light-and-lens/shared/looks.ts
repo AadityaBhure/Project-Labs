@@ -43,6 +43,12 @@ export interface Finished extends Looks {
   steady(how: number, glow: number): void
   /** Draws something over the developed picture. */
   over(draw: Over): void
+  /** How someone likes the picture, in shares of the usual. */
+  taste(to: Partial<ReturnType<typeof createStudio>['taste']>): void
+  /** Pixels drawn along one of the page's, and how fine clouds are, 0 to 3. Without one the page finds what the device can do. */
+  quality(share?: number, level?: number): void
+  /** How fine clouds are now, 0 to 3. */
+  readonly level: number
   /** Contrast, colour, exposure and how much of each step. */
   grade(to: Partial<ReturnType<typeof createStudio>['look']>): void
 }
@@ -75,6 +81,8 @@ export function createLooks(context: Context, under?: Under, sky = 1): Finished 
   const whole = Object.create(clouds.sky, { light: { value: light }, starlight: { value: starlight } }) as typeof clouds.sky
   let compared: HTMLSelectElement | null = null
   let [struggled, easy] = [false, 0]
+  let fixed: { share?: number; level?: number } = {}
+  const share = () => (studio.share = fixed.share ?? SHARES[small])
   function compare(to: Compare) {
     studio.compare = to
     if (compared) compared.selectedIndex = COMPARES.findIndex(([c]) => c === to)
@@ -86,8 +94,17 @@ export function createLooks(context: Context, under?: Under, sky = 1): Finished 
     get drawn() {
       return studio.share
     },
+    get level() {
+      return level
+    },
     steady: (how, glow) => void Object.assign(studio, { steady: how, glow }),
     over: (draw) => (studio.over = draw),
+    taste: (to) => void Object.assign(studio.taste, to),
+    quality(wide, fine) {
+      fixed = { share: wide, level: fine }
+      share()
+      if (fine !== undefined && fine !== level) clouds.redraw('volumetric', DETAILS[(level = fine)])
+    },
     grade: (to) => void Object.assign(studio.look, to),
     open: (w, h) => studio.open(w, h),
     prepare(moment) {
@@ -118,14 +135,16 @@ export function createLooks(context: Context, under?: Under, sky = 1): Finished 
     keys: [['V', 'before, after, or both']],
     lighten() {
       struggled = true
-      if (level > 0) clouds.redraw('volumetric', DETAILS[--level])
-      else if (small < SHARES.length - 1) studio.share = SHARES[++small]
-      else return false
+      if (level > 0 && fixed.level === undefined) clouds.redraw('volumetric', DETAILS[--level])
+      else if (small < SHARES.length - 1 && fixed.share === undefined) {
+        small++
+        share()
+      } else return false
       return true
     },
     easy() {
       // Clouds in finer detail, where there is time for it.
-      if (struggled || phone || level >= 2 || ++easy < 4) return
+      if (struggled || phone || level >= 2 || fixed.level !== undefined || ++easy < 4) return
       easy = 0
       clouds.redraw('volumetric', DETAILS[++level])
     },

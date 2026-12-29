@@ -15,6 +15,7 @@ import { createWake } from '../../../fluid-dynamics/sea/shared/wake.ts'
 import type { Patch, View } from '../../../fluid-dynamics/sea/shared/water.ts'
 import { lookFrom } from '../../../fluid-dynamics/sea/shared/water.ts'
 import { createWholeSea } from '../../../fluid-dynamics/sea/shared/whole-sea.ts'
+import type { Place } from '../../../sky/day-and-night/shared/heavens.ts'
 import { heavens, shipHours } from '../../../sky/day-and-night/shared/heavens.ts'
 import { find, MOMENTS, PLACES } from '../../../sky/day-and-night/shared/moments.ts'
 import { createStars } from '../../../sky/day-and-night/shared/night.ts'
@@ -72,6 +73,10 @@ export interface Looks {
   sky: Sky
   /** The times of day to choose from, the first one to begin with, if not the usual ones. */
   times?: string[]
+  /** A clock of the page's own: what time it is after so many seconds. The page then offers no times of day. */
+  clock?(time: number, dt: number): number
+  /** What a page lets people set, read in every frame: where on Earth, how wide they see, and shares of the usual brightness and pace. */
+  own?: { place: Place; wide: number; lamps: number; stars: number; pace: number }
   /** Makes room for a page of this many pixels, and says how many to draw. */
   open(width: number, height: number): [number, number]
   /** The sea to begin with, for a sky that brings its own weather. It then changes `state` itself, and the page offers no choice of sea. */
@@ -169,6 +174,8 @@ export interface Ears extends Sounds {
   /** Seconds of cranking before each engine runs. */
   cranks: [number, number]
   hear(scene: Scene): void
+  /** Shares of the usual loudness, by the names of `PARTS` in ears.ts. */
+  mix(to: Record<string, number>): void
   controls(tools: Tools): void
   details(): string[]
 }
@@ -431,7 +438,7 @@ export async function show(title: string, { tests, path, load, looks: other, han
     form.append(box)
     return input
   }
-  choice('Time of day', times, times.indexOf(begins), (i) => {
+  if (!looks?.clock) choice('Time of day', times, times.indexOf(begins), (i) => {
     time = find(MOMENTS.find((m) => m.name === times[i])!, time, place)
   })
   if (!looks?.sea) choice('Sea', SEAS, 0, (i) => {
@@ -551,8 +558,9 @@ export async function show(title: string, { tests, path, load, looks: other, han
     const high = Math.max(1, Math.round(canvas.clientHeight * ratio))
     if (canvas.width !== wide || canvas.height !== high) Object.assign(canvas, { width: wide, height: high })
     const [w, h] = looks?.open(wide, high) ?? [wide, high]
-    time += dt * 1000
-    now = heavens(time, place)
+    time = looks?.clock?.(time, dt) ?? time + dt * 1000
+    now = heavens(time, looks?.own?.place ?? place)
+    walker.pace = looks?.own?.pace ?? 1
 
     // The levers stay where they are left. The wheel does too, until water past the rudder brings it back.
     const [ahead, right] = [(held.has('ahead') ? 1 : 0) - (held.has('back') ? 1 : 0), (held.has('right') ? 1 : 0) - (held.has('left') ? 1 : 0)]
@@ -607,12 +615,12 @@ export async function show(title: string, { tests, path, load, looks: other, han
     hear(dt)
 
     const eye = turned(things.eye).map((v, i) => v + ship.pose.at[i]) as Vector
-    view = lookFrom(eye, body.heading + person.yaw, person.pitch, w, h, person.doing === 'scope' ? person.closer : hands?.closer ?? WIDE, hands?.tilt)
+    view = lookFrom(eye, body.heading + person.yaw, person.pitch, w, h, person.doing === 'scope' ? person.closer : hands?.closer ?? looks?.own?.wide ?? WIDE, hands?.tilt)
     aim()
 
     const { cabin, deck, nav } = things.lights
     // Eyes used to daylight hardly notice a lamp; in the dark it fills the room.
-    ship.lamps.set([cabin ? 1 : 0, deck ? 1 : 0, nav ? 1 : 0, Math.min(0.9, 0.06 + 150 / sky.candelas)])
+    ship.lamps.set([cabin ? 1 : 0, deck ? 1 : 0, nav ? 1 : 0, Math.min(0.9, 0.06 + 150 / sky.candelas) * (looks?.own?.lamps ?? 1)])
     timer.measure('sky', () => sky.update(now, 0.5, (2 * view.halfAngle) / h))
     looks?.prepare({
       view, dt, t, state, ship, body, afloat, things, sun: now.sun[1], water: (x, z) => surface.height(x, z, t), measure: (label, work) => timer.measure(label, work),
@@ -640,7 +648,7 @@ export async function show(title: string, { tests, path, load, looks: other, han
       patch,
       before: () => ship.draw(view, target?.act ? target.part ?? `part-${target.name}` : null),
       after() {
-        stars.draw(view, now, sky.candelas, still ? 0 : t, ratio, view.halfAngle < 0.3 ? person.closer : 1)
+        stars.draw(view, now, sky.candelas / Math.max(1e-3, looks?.own?.stars ?? 1), still ? 0 : t, ratio, view.halfAngle < 0.3 ? person.closer : 1)
         looks?.draw?.(view, t, dt)
         ship.drawGlass(view)
       },

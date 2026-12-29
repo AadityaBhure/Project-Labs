@@ -80,6 +80,8 @@ export function createLights(chance: () => number = Math.random) {
   return {
     lights,
     met,
+    /** How many of them shine, 0 to 1, and how brightly, compared with the usual. */
+    taste: { many: 1, bright: 1 },
     /** `eye` is where someone looks from, on board. */
     step(dt: number, t: number, eye: readonly number[], { at: boat, turn: m }: Boat) {
       const from = [0, 1, 2].map((r) => m[r] * eye[0] + m[3 + r] * eye[1] + m[6 + r] * eye[2] + boat[r])
@@ -107,7 +109,8 @@ export function createLights(chance: () => number = Math.random) {
         const now = rests.map((v, k) => v + o.push[k]) as Place
         const off = now.map((v, k) => v - from[k])
         const d = Math.max(0.05, Math.hypot(...off))
-        const near = Math.max(0, 1 - d / SHY)
+        const shows = Math.min(1, Math.max(0, (this.taste.many * 1.05 - ((i * 0.618034) % 1)) * 20))
+        const near = shows && Math.max(0, 1 - d / SHY)
         if (near > 0.15 && o.quiet <= 0) {
           o.quiet = 5
           o.flare = 1
@@ -127,7 +130,7 @@ export function createLights(chance: () => number = Math.random) {
         l.aboard = aboard(now)
         // Each breathes at its own pace, and comes out of the dark slowly as the boat draws near.
         const breath = 0.62 + 0.38 * Math.sin(t * (0.55 + 0.3 * Math.sin(o.seed)) + o.seed * 7)
-        l.bright = (breath * breath + 1.6 * o.flare) * smooth((1 - (2 * Math.hypot(dx, dz)) / side) / 0.35)
+        l.bright = shows * this.taste.bright * (breath * breath + 1.6 * o.flare) * smooth((1 - (2 * Math.hypot(dx, dz)) / side) / 0.35)
       })
     },
   }

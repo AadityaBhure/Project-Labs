@@ -20,6 +20,7 @@ Where Vogelkop27 prototypes are built and tested, for [labs.vogelkop27.com](http
   - **Fishing** (`/aboard/fishing/`): a cane rod to cast from anywhere on deck, a float on the real waves, and six kinds of fish that pull by their weight and are let go again.
   - **Pastimes** (`/aboard/pastimes/`): an anchor on a chain that holds the boat by its weight, a logbook that writes itself, a game of patience on a tray, and a pan to fry the fish you caught.
   - **Overboard** (`/aboard/overboard/`): jump from the rail or be thrown over it in a gale, swim in the same waves that carry the boat, call her back, and climb out at the stern.
+  - **World settings** (`/aboard/world-settings/`): all of it on one boat, with a panel for the hour, how fast time passes, the weather, the swell and the magic, nearly 90 finer settings under Advanced, and worlds to save in the browser.
 - **Visuals** (`/visuals/`): light, lenses and colour, to make the same scenes look more real.
   - **Light and lens** (`/visuals/light-and-lens/`): the boat at sea under real clouds with a finishing stage: film-like colour, exposure, glare, shade in corners, light off the water and sharper edges, each with its own switch, before and after side by side.
   - **Mystical** (`/visuals/mystical/`): the same boat on a night of magic: a sea that glows where it is stirred, northern lights, small lights that make way, and a whale made of stars.

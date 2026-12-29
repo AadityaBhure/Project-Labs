@@ -24,6 +24,12 @@ const GROUPS: [string, Group[]][] = [['Everything', ['engines', 'sea', 'things',
 /** How loud each kind is, so that together they stand as they would on a real boat. */
 export const LOUD = { block: 1.15, exhaust: 0.36, prop: 0.5, hull: 1.1, around: 1.5, rigging: 1.1, ears: 0.5, things: 0.5, wiper: 0.3, steps: 0.32, clock: 0.12, creaks: 0.16, slam: 0.8, radio: 0.9, horn: 1.6 }
 
+/** What can be made louder or softer by itself, and which of the levels above belong to it. */
+export const PARTS: Record<string, (keyof typeof LOUD)[]> = {
+  all: [], echo: [], engines: ['block', 'exhaust', 'prop'], hull: ['hull', 'slam'], around: ['around'], wind: ['rigging', 'ears'], creaks: ['creaks'],
+  steps: ['steps'], clock: ['clock'], things: ['things', 'wiper'], horn: ['horn'], radio: ['radio'], rain: [], thunder: [], gulls: [], chord: [], chimes: [], whale: [],
+}
+
 /** How loud all of it is together. */
 const FULL = 1.5
 
@@ -60,6 +66,8 @@ export interface Stand {
   level: number
   /** What goes in here is heard from there. */
   gain: GainNode
+  /** Which of `PARTS` it belongs to. */
+  part?: string
 }
 /** Music that a page brings itself, instead of the tune on the radio. */
 export interface Band {
@@ -101,6 +109,8 @@ interface Voice {
   plain: boolean
   /** Now, 0 or more. */
   level: number
+  /** Which of `PARTS` it belongs to. Sounds that end soon have none, as their loudness is already right. */
+  part?: string
   /** A loop, which is only let in while it is heard: silence costs time too. */
   loop?: AudioBufferSourceNode
   joined?: boolean
@@ -118,6 +128,10 @@ export function createEars(_model?: unknown, band?: Band, skies?: Skies): Ears {
   let out: GainNode
   const groups = new Map<Group, GainNode>()
   let shown = GROUPS[0][1]
+  /** Shares of the usual loudness, by the names in `PARTS`, and the levels of short sounds that follow from them. */
+  let shares: Record<string, number> = {}
+  const loud = { ...LOUD }
+  const full = () => (muted || !own ? 0 : FULL * (shares.all ?? 1))
   const echoes = new Map<Space, GainNode>()
   let room: GainNode
   const voices = new Map<string, Voice>()
@@ -177,7 +191,7 @@ export function createEars(_model?: unknown, band?: Band, skies?: Skies): Ears {
     for (const [p, to] of [[v.panner.positionX, x], [v.panner.positionY, y], [v.panner.positionZ, z]] as const) if (Math.abs(p.value - to) > 0.002) p.value = to
     // What came through a door has already travelled to it, and water along the planks had to come up over her side.
     const before = way.from ? v.near / (v.near + (v.space === 'water' ? 1 : 0.5) * Math.hypot(x - v.at[0], y - v.at[1], z - v.at[2])) : 1
-    const to = v.level * v.loud * way.much * before
+    const to = v.level * v.loud * way.much * before * (v.part ? shares[v.part] ?? 1 : 1)
     // The sea comes in through every plank at once, so what is let in already holds most of its echo.
     const inside = here === 'out' ? 0 : v.group === 'sea' ? 0.14 : 0.42
     const far = Math.hypot(x - eye[0], y - eye[1], z - eye[2])
@@ -204,7 +218,7 @@ export function createEars(_model?: unknown, band?: Band, skies?: Skies): Ears {
     if (context) return void (own && context.resume())
     const c = (context = new AudioContext({ latencyHint: 'interactive' }))
     out = c.createGain()
-    out.gain.value = muted || !own ? 0 : FULL
+    out.gain.value = full()
     // Only the loudest moments are held back, as ears do for themselves.
     const squash = c.createDynamicsCompressor()
     for (const [p, v] of [[squash.threshold, -14], [squash.knee, 10], [squash.ratio, 6], [squash.attack, 0.004], [squash.release, 0.18]] as const) p.value = v
@@ -232,7 +246,7 @@ export function createEars(_model?: unknown, band?: Band, skies?: Skies): Ears {
     steaming = c.currentTime
 
     // A small speaker in a wooden box: no deep notes, a hump in the middle and few high ones.
-    voices.set('radio', place(RADIO, 'house', 'radio', LOUD.radio, 0.8))
+    voices.set('radio', Object.assign(place(RADIO, 'house', 'radio', LOUD.radio, 0.8), { part: 'radio' }))
     tuned = c.createBiquadFilter()
     tuned.type = 'highpass'
     tuned.frequency.value = 190
@@ -247,20 +261,20 @@ export function createEars(_model?: unknown, band?: Band, skies?: Skies): Ears {
     }
     end.connect(voices.get('radio')!.gain)
     band?.open(c, tuned, voices.get('radio')!, (at, loud, near) => {
-      const v = place(at, spaceOf(at), 'radio', loud, near)
+      const v = Object.assign(place(at, spaceOf(at), 'radio', loud, near), { part: 'radio' })
       voices.set(`band-${voices.size}`, v)
       return v
     })
 
     skies?.open(c, (at, space, loud, near, plain) => {
-      const v = place(at, space, 'sea', loud, near, plain)
+      const v = Object.assign(place(at, space, 'sea', loud, near, plain), { part: 'things' })
       voices.set(`sky-${voices.size}`, v)
       return v
     })
 
     // Loops, silent until something moves or boils.
     const loop = (name: string, make: () => Float32Array, at: Vector, space: Space, loud: number, group: Group = 'things') => {
-      const v = place(at, space, group, loud)
+      const v = Object.assign(place(at, space, group, loud), { part: 'things' })
       const from = c.createBufferSource()
       Object.assign(from, { buffer: keep(name, make), loop: true })
       from.start()
@@ -289,7 +303,7 @@ export function createEars(_model?: unknown, band?: Band, skies?: Skies): Ears {
       const node = new AudioWorkletNode(c, 'diesel', { numberOfInputs: 0, numberOfOutputs: 3, outputChannelCount: [1, 1, 1], processorOptions: { seed: side + 1 } })
       const x = side ? 0.62 : -0.62
       ;([['block', [x, -0.2, -0.5], 'bilge', LOUD.block, 1.3], ['exhaust', [x * 1.1, 0.1, STERN], 'out', LOUD.exhaust, 1.4], ['prop', [x, -0.85, 5.1], 'sea', LOUD.prop, 1.6]] as [string, Vector, Space, number, number][]).forEach(([name, at, space, loud, near], i) => {
-        const v = place(at, space, 'engines', loud, near, name !== 'exhaust')
+        const v = Object.assign(place(at, space, 'engines', loud, near, name !== 'exhaust'), { part: 'engines' })
         v.level = 1
         node.connect(v.gain, i)
         voices.set(name + side, v)
@@ -298,7 +312,7 @@ export function createEars(_model?: unknown, band?: Band, skies?: Skies): Ears {
     }
     water = new AudioWorkletNode(c, 'water', { numberOfInputs: 0, numberOfOutputs: OUTPUTS, outputChannelCount: Array.from({ length: OUTPUTS }, () => 1) })
     const sea = (name: string, output: number, at: Vector, space: Space, loud: number, near: number) => {
-      const v = place(at, space, 'sea', loud, near, name.startsWith('around'))
+      const v = Object.assign(place(at, space, 'sea', loud, near, name.startsWith('around')), { part: name.startsWith('around') ? 'around' : name === 'rigging' ? 'wind' : 'hull' })
       v.level = 1
       water!.connect(v.gain, output)
       voices.set(name, v)
@@ -338,7 +352,7 @@ export function createEars(_model?: unknown, band?: Band, skies?: Skies): Ears {
   function play(samples: Float32Array, loud: number, at: Vector, group: Group = 'things', near = 1, space?: Space, after = 0) {
     if (!context || loud < 1e-3 || context.state !== 'running') return
     const v = spots[next++ % spots.length]
-    Object.assign(v, { at, space: space ?? spaceOf([at[0], at[1] + 0.05, at[2]]), group, near, level: 1, loud })
+    Object.assign(v, { at, space: space ?? spaceOf([at[0], at[1] + 0.05, at[2]]), group, near, level: 1, loud, part: undefined })
     v.panner.refDistance = near
     v.panner.disconnect()
     v.panner.connect(groups.get(group)!)
@@ -362,7 +376,7 @@ export function createEars(_model?: unknown, band?: Band, skies?: Skies): Ears {
     }
     if (horn) return
     const c = context!
-    const v = place(HORN, 'out', 'things', LOUD.horn, 2.2)
+    const v = place(HORN, 'out', 'things', loud.horn, 2.2)
     v.level = 1
     aim(v, true)
     // Two trumpets, each a steel tongue that opens and shuts, and a bell that favours some of its overtones.
@@ -415,40 +429,40 @@ export function createEars(_model?: unknown, band?: Band, skies?: Skies): Ears {
       for (const n of ['rub', 'rolls']) rates.get(n)!.setTargetAtTime(Math.min(1.7, 0.6 + 0.5 * (what.speed ?? 0.5)), context!.currentTime, 0.06)
     },
     strike(feel: string, _: number, { name = feel, on = '', at = eye, speed = 1 }: What = {}) {
-      if (/^(door|cupboard|drawer|hatch)/.test(name)) return play(strike(rate(), under(name.startsWith('door') || name === 'hatch' ? 'door' : 'cupboard'), under('side'), Math.min(2.5, speed)), LOUD.things * 0.6, at)
+      if (/^(door|cupboard|drawer|hatch)/.test(name)) return play(strike(rate(), under(name.startsWith('door') || name === 'hatch' ? 'door' : 'cupboard'), under('side'), Math.min(2.5, speed)), loud.things * 0.6, at)
       const a = thing(name)
-      if (on === 'hand') return play(strike(rate(), a, under('cushion'), 0.4), LOUD.things, at)
+      if (on === 'hand') return play(strike(rate(), a, under('cushion'), 0.4), loud.things, at)
       const b = /^(loose|part)-/.test(on) ? thing(on) : under(floorAt(at, on))
-      play(strike(rate(), a, b, Math.min(6, speed)), LOUD.things, at)
+      play(strike(rate(), a, b, Math.min(6, speed)), loud.things, at)
     },
     click({ kind = 'switch', at = eye, name }: What = {}) {
-      play(click(rate(), kind), LOUD.things * 0.55, at)
+      play(click(rate(), kind), loud.things * 0.55, at)
       if (name !== 'cooker') return
       // Sparks until the gas is alight.
       if (voices.get('flame')!.level) return
-      for (const t of [0.12, 0.2, 0.28]) play(click(rate(), 'knob'), LOUD.things * 0.28, at, 'things', 1, undefined, t)
+      for (const t of [0.12, 0.2, 0.28]) play(click(rate(), 'knob'), loud.things * 0.28, at, 'things', 1, undefined, t)
     },
     wipe(long: number) {
       // Four strokes, made once, take turns: making one takes a third of a picture's time.
       const i = Math.floor(Math.random() * 4)
-      play((strokes[i] ??= wipe(rate(), long)), LOUD.wiper * (0.9 + 0.2 * Math.random()), WIPERS, 'things', 1, 'house')
+      play((strokes[i] ??= wipe(rate(), long)), loud.wiper * (0.9 + 0.2 * Math.random()), WIPERS, 'things', 1, 'house')
     },
     splash(_: number, { name, mass = 0.3, at = eye, speed = 4 }: What = {}) {
-      if (name === 'tea') return play(pour(rate(), 0.35, 0.3), LOUD.things * 1.4, at)
-      play(splash(rate(), Math.min(0.12, 0.05 * mass ** 0.33 * 1.3), Math.min(1, 0.2 + speed / 9)), LOUD.things * 1.6, at, 'things', 1.5, 'out')
+      if (name === 'tea') return play(pour(rate(), 0.35, 0.3), loud.things * 1.4, at)
+      play(splash(rate(), Math.min(0.12, 0.05 * mass ** 0.33 * 1.3), Math.min(1, 0.2 + speed / 9)), loud.things * 1.6, at, 'things', 1.5, 'out')
     },
-    pour: ({ at = eye }: What = {}) => play(pour(rate(), 2.2), LOUD.things * 2.6, at),
+    pour: ({ at = eye }: What = {}) => play(pour(rate(), 2.2), loud.things * 2.6, at),
     sip({ name, at = eye }: What = {}) {
-      if (name !== 'cooker') return play(sip(rate()), LOUD.things, [eye[0], eye[1] - 0.1, eye[2]], 'things', 1, here)
+      if (name !== 'cooker') return play(sip(rate()), loud.things, [eye[0], eye[1] - 0.1, eye[2]], 'things', 1, here)
       // The gas catches.
       const x = new Float32Array(Math.ceil(0.5 * rate()))
       breath(x, rate(), Math.round(0.02 * rate()), 90, 900, 0.025, 0.07, 0.9)
-      play(x, LOUD.things * 0.45, at, 'things', 1, undefined, 0.3)
+      play(x, loud.things * 0.45, at, 'things', 1, undefined, 0.3)
     },
     step() {},
     slide() {},
-    thud: () => play(strike(rate(), under('cupboard'), under('side'), 0.8), LOUD.things * 0.6, eye),
-    clink: () => play(strike(rate(), thing('mug'), under('table'), 0.4), LOUD.things, eye),
+    thud: () => play(strike(rate(), under('cupboard'), under('side'), 0.8), loud.things * 0.6, eye),
+    clink: () => play(strike(rate(), thing('mug'), under('table'), 0.4), loud.things, eye),
     horn() {
       blow(true)
       setTimeout(() => blow(false), 1500)
@@ -481,7 +495,7 @@ export function createEars(_model?: unknown, band?: Band, skies?: Skies): Ears {
     const ear = context.listener
     const [sy, cy, sp, cp] = [Math.sin(scene.yaw), Math.cos(scene.yaw), Math.sin(scene.pitch), Math.cos(scene.pitch)]
     for (const [p, v] of [[ear.positionX, eye[0]], [ear.positionY, eye[1]], [ear.positionZ, eye[2]], [ear.forwardX, -sy * cp], [ear.forwardY, sp], [ear.forwardZ, -cy * cp], [ear.upX, sy * sp], [ear.upY, cp], [ear.upZ, cy * sp]] as const) if (p) p.value = v
-    for (const [space, gain] of echoes) gain.gain.setTargetAtTime(space === here ? 0.5 : 0, now, 0.09)
+    for (const [space, gain] of echoes) gain.gain.setTargetAtTime(space === here ? 0.5 * (shares.echo ?? 1) : 0, now, 0.09)
     if (!alive()) return
 
     // ---------------------------------------------------------- the engines
@@ -512,7 +526,7 @@ export function createEars(_model?: unknown, band?: Band, skies?: Skies): Ears {
       const open = here === 'out' ? 1 : 0.5 * Math.max(0, ways.get('out')!.much - 0.3)
       wind.forEach((g, i) => {
         const towards = blows > 0.1 ? ((i ? -1 : 1) * (scene.wind[0] * cy - scene.wind[2] * sy)) / blows : 0
-        g.gain.setTargetAtTime(LOUD.ears * open * (0.62 + 0.38 * towards), now, 0.08)
+        g.gain.setTargetAtTime(loud.ears * open * (0.62 + 0.38 * towards), now, 0.08)
       })
     }
 
@@ -525,18 +539,18 @@ export function createEars(_model?: unknown, band?: Band, skies?: Skies): Ears {
     if (creaking < 0) {
       creaking = 0.3 + 1.6 * Math.random()
       const at = JOINTS[Math.floor(Math.random() * JOINTS.length)]
-      play(creak(rate(), 22 + 60 * Math.random(), 0.18 + 0.5 * Math.random()), LOUD.creaks * (0.35 + 0.8 * strain * Math.random()), at)
+      play(creak(rate(), 22 + 60 * Math.random(), 0.18 + 0.5 * Math.random()), loud.creaks * (0.35 + 0.8 * strain * Math.random()), at)
     }
     if (body.slam > 0.25 && now > slammed) {
       slammed = now + 0.9
-      play(slam(rate(), Math.min(1, body.slam)), LOUD.slam, [0, 0, BOW * 0.8], 'sea', 3, 'sea')
+      play(slam(rate(), Math.min(1, body.slam)), loud.slam, [0, 0, BOW * 0.8], 'sea', 3, 'sea')
     }
-    for (const { at, hard } of skies?.slaps?.splice(0) ?? []) play(slam(rate(), 0.5 * Math.min(1, hard)), LOUD.slam, at, 'sea', 2, 'sea')
+    for (const { at, hard } of skies?.slaps?.splice(0) ?? []) play(slam(rate(), 0.5 * Math.min(1, hard)), loud.slam, at, 'sea', 2, 'sea')
     // Cups stir when an engine shakes them at just their pace.
     const shakes = Math.max(...engines.map((e) => Math.exp(-(((e.rpm - 830) / 70) ** 2))))
     if (shakes > 0.3 && (rattling -= dt * shakes) < 0) {
       rattling = 0.05 + 0.3 * Math.random()
-      play(strike(rate(), thing('cup'), thing('cup'), 0.05 + 0.05 * Math.random()), LOUD.things * 0.5, [-0.35, 0.86, -2.5])
+      play(strike(rate(), thing('cup'), thing('cup'), 0.05 + 0.05 * Math.random()), loud.things * 0.5, [-0.35, 0.86, -2.5])
     }
     // A rope against the mast, in gusts.
     halyard -= dt * Math.max(0, blows - 6) * 0.12
@@ -545,19 +559,19 @@ export function createEars(_model?: unknown, band?: Band, skies?: Skies): Ears {
       const x = new Float32Array(Math.ceil(0.4 * rate()))
       const much = 0.3 + 0.7 * Math.random()
       for (const [f, d, a] of [[186, 26, 0.5], [412, 38, 0.4], [905, 60, 0.3], [1610, 95, 0.2], [2740, 150, 0.1]]) ring(x, rate(), 0, f * (0.98 + 0.04 * Math.random()), d, a * much, 0.0008)
-      play(x, 0.14, [0, 3.4, -3], 'sea', 1.6, 'out')
+      play(x, 0.14 * (shares.wind ?? 1), [0, 3.4, -3], 'sea', 1.6, 'out')
     }
     clockwork -= dt
     if (clockwork < 0) {
       clockwork = clockwork < -0.5 ? 0.5 : clockwork + 0.5
       tock = !tock
-      play(tick(rate(), tock), LOUD.clock, CLOCK, 'things', 0.7)
+      play(tick(rate(), tock), loud.clock, CLOCK, 'things', 0.7)
     }
 
     // ---------------------------------------------------------- steps, doors, the galley
     if (scene.steps) {
       const at: Vector = [eye[0], eye[1] - 1.65, eye[2]]
-      play(step(rate(), floorAt(at), scene.hurry ? 1 : 0), LOUD.steps, [at[0], at[1] + 0.1, at[2]], 'things', 1.4)
+      play(step(rate(), floorAt(at), scene.hurry ? 1 : 0), loud.steps, [at[0], at[1] + 0.1, at[2]], 'things', 1.4)
     }
     let fastest = 0
     for (const [name, it] of things.open) {
@@ -626,7 +640,7 @@ export function createEars(_model?: unknown, band?: Band, skies?: Skies): Ears {
     if (own) simple.rest()
     else if (context) simple.wake()
     if (!context) return
-    out.gain.setTargetAtTime(muted || !own ? 0 : FULL, context.currentTime, 0.05)
+    out.gain.setTargetAtTime(full(), context.currentTime, 0.05)
     void (own ? context.resume() : context.suspend())
   }
   simple.muted = true
@@ -663,6 +677,11 @@ export function createEars(_model?: unknown, band?: Band, skies?: Skies): Ears {
     level: pass('level'), strike: pass('strike'), click: pass('click'), splash: pass('splash'), pour: pass('pour'), sip: pass('sip'), step: pass('step'), slide: pass('slide'),
     wipe: pass('wipe'), thud: pass('thud'), clink: pass('clink'), horn: pass('horn'), blow: pass('blow'), slam: pass('slam'), diesel: pass('diesel'), radio: pass('radio'), crank: pass('crank'),
     hear,
+    mix(to) {
+      shares = to
+      for (const [part, names] of Object.entries(PARTS)) for (const name of names) loud[name] = LOUD[name] * (to[part] ?? 1)
+      if (context && out) out.gain.setTargetAtTime(full(), context.currentTime, 0.05)
+    },
     controls({ choice, tick }: Tools) {
       if (band) band.controls({ choice, tick })
       else choice('Sound', ['New', 'As it was before'], 0, (i) => {

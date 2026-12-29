@@ -24,7 +24,13 @@ void show(TESTS[0].name, {
     const model = await loadDetailed(detail)
     // Before the boat is built, which gives the sheets of light away.
     probes = createProbes(model)
-    return { model, build: (context) => createDetailedShip(context, model, detail, extra) }
+    return {
+      model,
+      build(context) {
+        magic.prepare()
+        return createDetailedShip(context, model, detail, extra)
+      },
+    }
   },
   ears: (model) => createEars(model, undefined, magic.skies),
   hands: (bench) => createHands(bench, probes),

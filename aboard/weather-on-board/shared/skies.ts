@@ -63,19 +63,19 @@ export function createSkies(): Skies & { slaps: NonNullable<Skies['slaps']>; tel
         [OUT.drips, [-1.25, 1.2, 0.6], 'out', LOUD.drips, 1, false],
         [OUT.drips, [1.25, 1.2, -0.4], 'out', LOUD.drips, 1, false],
       ]
-      const stands = places.map(([, at, space, loud, near, plain]) => Object.assign(stand(at, space, loud, near, plain), { level: 1 }))
+      const stands = places.map(([, at, space, loud, near, plain]) => Object.assign(stand(at, space, loud, near, plain), { level: 1, part: 'rain' }))
       shaken = c.createBiquadFilter()
       Object.assign(shaken, { type: 'lowpass' })
       shaken.frequency.value = 190
-      for (const [at, space] of [[[0, 1.6, 0], 'house'], [[0, 0.6, -3.8], 'fore'], [[0, 0.8, 3.4], 'aft']] as [Vector, Space][]) shaken.connect(Object.assign(stand(at, space, LOUD.shaken, 3, true), { level: 1 }).gain)
-      for (let i = 0; i < 3; i++) rolls.push({ stand: stand([0, 10, -FAR], 'out', LOUD.thunder, FAR, true), from: null, way: [0, -1], until: 0 })
+      for (const [at, space] of [[[0, 1.6, 0], 'house'], [[0, 0.6, -3.8], 'fore'], [[0, 0.8, 3.4], 'aft']] as [Vector, Space][]) shaken.connect(Object.assign(stand(at, space, LOUD.shaken, 3, true), { level: 1, part: 'thunder' }).gain)
+      for (let i = 0; i < 3; i++) rolls.push({ stand: Object.assign(stand([0, 10, -FAR], 'out', LOUD.thunder, FAR, true), { part: 'thunder' }), from: null, way: [0, -1], until: 0 })
       // Made now, because each takes a few milliseconds.
       for (let i = 0; i < 6; i++) {
         const samples = cry()
         cries.push(c.createBuffer(1, samples.length, CRIED))
         cries[i].copyToChannel(samples as Float32Array<ArrayBuffer>, 0)
       }
-      for (let i = 0; i < 2; i++) gulls.push({ stand: stand([0, 10, 10], 'out', LOUD.gulls, 14), at: null, until: 0 })
+      for (let i = 0; i < 2; i++) gulls.push({ stand: Object.assign(stand([0, 10, 10], 'out', LOUD.gulls, 14), { part: 'gulls' }), at: null, until: 0 })
       c.audioWorklet.addModule(address).then(() => {
         node = new AudioWorkletNode(c, 'rain', { numberOfInputs: 0, numberOfOutputs: OUTS, outputChannelCount: Array.from({ length: OUTS }, () => 1) })
         places.forEach(([output], i) => node!.connect(stands[i].gain, output))

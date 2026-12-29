@@ -169,6 +169,8 @@ void main() {
 
   return {
     beats, slaps,
+    /** How much spray waves throw up along her side, compared with the usual. */
+    much: 1,
     prepare: () => void start(),
     /** Something falls into the sea and throws up water: where in the world, how hard, 0 to 1, and what carries it along. */
     burst([x, y, z]: [number, number, number], hard: number, [mx, , mz]: [number, number, number]) {
@@ -243,12 +245,12 @@ void main() {
           // It climbs as high as its speed takes it. What gets above the rail comes aboard.
           const over = level + (meets * meets) / (2 * G) - (deckY + 0.07)
           if (over > 0) {
-            const flow = 0.045 * over * Math.sqrt(2 * G * over) * long * dt
+            const flow = 0.045 * over * Math.sqrt(2 * G * over) * long * dt * this.much
             const z = -f + rough() * long
             shipped.add(side * Math.max(0.05, halfAt(-z / (LENGTH / 2), 1.2) - 0.16), z, flow, 1, 0.3)
             beats.deck = Math.max(beats.deck, Math.min(1, over * 1.6))
           }
-          owed[j] = Math.min(60, owed[j] + dt * hard * hard * 150 * (capacity / 4000))
+          owed[j] = Math.min(60, owed[j] + dt * hard * hard * 150 * (capacity / 4000) * this.much)
           while (owed[j] >= 1) {
             owed[j]--
             const z = -(f + rough() * long)

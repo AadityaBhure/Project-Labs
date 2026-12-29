@@ -91,6 +91,10 @@ nav a:hover {
   font-size: 0.9375rem;
 }
 
+.others:not(:has(a)) {
+  display: none;
+}
+
 .others a {
   text-decoration: none;
 }

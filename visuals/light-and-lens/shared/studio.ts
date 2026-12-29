@@ -60,6 +60,9 @@ const LEVELS = 5
 /** Set by eye, against photographs taken on boats. */
 const LOOK = { contrast: 1.45, colour: 1.3, exposure: 2.15, follow: 0.45, glare: 0.05, air: 0.004, corners: 0.22, grain: 0.012, sharp: 0.35 }
 
+/** The same steps as someone likes them: shares of the usual, and how much warmer or colder the light is. */
+export const TASTE = { contrast: 1, colour: 1, exposure: 1, follow: 1, glare: 1, air: 1, corners: 1, grain: 1, sharp: 1, warm: 0 }
+
 /** Something laid over the developed picture, which keeps its own colours: the picture on a screen. Gets how far away everything is. */
 export type Over = (depth: WebGLTexture) => void
 
@@ -67,6 +70,7 @@ export function createStudio(context: Context, light: Light, on: Record<Effect, 
   const { gl } = context
   const wide = gl.getExtension('EXT_color_buffer_float') ? gl.R11F_G11F_B10F : gl.RGBA16F
   const empty = gl.createVertexArray()
+  const taste = { ...TASTE }
 
   // ---------------------------------------------------------------- the steps
 
@@ -241,7 +245,7 @@ uniform sampler2D uGlare;
 uniform sampler2D uMeter;
 uniform vec4 uHas;       // shade in corners, light in the air, glare, colour
 uniform vec4 uGrade;     // contrast, strength of colour, exposure, how far it follows the view
-uniform vec2 uLens;      // darker towards the corners, where the finished side begins
+uniform vec3 uLens;      // darker towards the corners, where the finished side begins, warmer light
 out vec4 colour;
 ${light.glsl}
 ${DEPTH}
@@ -285,7 +289,7 @@ void main() {
   c *= 1.0 - uLens.x * r2 * (0.6 + 0.4 * r2);
   if (uHas.w > 0.0) {
     float seen = texelFetch(uMeter, ivec2(0), 0).r;
-    c *= uGrade.z * exp2(clamp((-1.6 - seen) * uGrade.w, -0.9, 0.45));
+    c *= uGrade.z * exp2(clamp((-1.6 - seen) * uGrade.w, -0.9, 0.45)) * vec3(1.0 + uLens.z, 1.0, 1.0 - uLens.z);
     c = clamp(agx(c), 0.0, 1.0);
   } else c = developed(c);
   colour = vec4(c, dot(c, vec3(0.299, 0.587, 0.114)));
@@ -551,19 +555,20 @@ void main() {
 
       develop.use()
       light.bind(develop)
-      gl.uniform4f(develop.at('uHas'), has('corners') ? 1 : 0, has('air') ? LOOK.air : 0, has('glare') ? LOOK.glare * glow : 0, on.colour ? 1 : 0)
-      gl.uniform4f(develop.at('uGrade'), LOOK.contrast, LOOK.colour, LOOK.exposure, LOOK.follow * (1 - steady))
-      gl.uniform2f(develop.at('uLens'), on.lens ? LOOK.corners * (1 - steady) : 0, side(across))
+      gl.uniform4f(develop.at('uHas'), has('corners') ? 1 : 0, has('air') ? LOOK.air * taste.air : 0, has('glare') ? LOOK.glare * taste.glare * glow : 0, on.colour ? 1 : 0)
+      gl.uniform4f(develop.at('uGrade'), LOOK.contrast * taste.contrast, LOOK.colour * taste.colour, LOOK.exposure * taste.exposure, LOOK.follow * taste.follow * (1 - steady))
+      gl.uniform3f(develop.at('uLens'), on.lens ? LOOK.corners * taste.corners * (1 - steady) : 0, side(across), taste.warm * (1 - steady))
       paint(develop, print, [['uScene', scene], ['uDepth', depth], ['uNear', near[1].textures[0]], ['uGlare', blurred[0].textures[0]], ['uMeter', meters[metered].textures[0]]])
       over?.(depth)
 
       last.use()
       gl.uniform4f(last.at('uSize'), width, height, across, tall)
-      gl.uniform4f(last.at('uHas'), on.edges ? (share < 1 ? LOOK.sharp * 1.5 : LOOK.sharp) : 0, on.lens ? LOOK.grain : 0, side(width), count)
+      gl.uniform4f(last.at('uHas'), on.edges ? (share < 1 ? LOOK.sharp * 1.5 : LOOK.sharp) * taste.sharp : 0, on.lens ? LOOK.grain * taste.grain : 0, side(width), count)
       paint(last, null, [['uFrom', print.textures[0]]])
       gl.bindVertexArray(null)
     },
     look: LOOK,
+    taste,
   }
 }
 

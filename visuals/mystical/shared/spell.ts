@@ -17,6 +17,19 @@ export const NEAREST = 6
 /** How strong each thing is, compared with daylight as shown. */
 const STRONG = { curtains: 0.8, fromAbove: 0.07, sea: 0.75, mist: 0.55 }
 
+/** The magic as someone likes it. Shares of the usual, except colours, which are turned by so many degrees, and `day`: how much of it shows in daylight. */
+export const TASTE = {
+  curtains: 1, hue: 0, quick: 1, sea: 1, seaHue: 0, sparks: 1, drifting: 1, mist: 1, dusk: 1, day: 0,
+  lights: 1, lightsBright: 1, lightsSize: 1, whale: 1, whaleSize: 1, whaleFar: 1, whaleQuick: 1,
+}
+
+/** Turns colours round grey, for a mat3. */
+function turned(degrees: number): Float32Array {
+  const [c, s] = [Math.cos((degrees * Math.PI) / 180), Math.sin((degrees * Math.PI) / 180)]
+  const [same, next, last] = [c + (1 - c) / 3, (1 - c) / 3 + s / Math.sqrt(3), (1 - c) / 3 - s / Math.sqrt(3)]
+  return new Float32Array([same, next, last, last, same, next, next, last, same])
+}
+
 const NOISE = /* glsl */ `
 float magicHash(vec2 p) {
   vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -35,23 +48,53 @@ vec2 onSheet(vec3 d) { return vec2(atan(d.x, -d.z) / 6.28318530718, sqrt(clamp(a
 
 /** Goes after the light of a sky, and takes over its names. */
 const ADDED = /* glsl */ `
+#ifndef CROWDED
 uniform sampler2D uCurtains;
+#endif
 uniform vec4 uMagic;       // how much there is, time, mist, how much colour the eyes keep in the dark
 uniform vec3 uGlowAbove;   // light from the curtains on everything
 uniform vec3 uGlowMist;
+uniform mat3 uSeaHue;      // turns the colours of the glowing sea
+uniform vec3 uSeaTaste;    // how much of the glow, of its sparks and of what drifts in it
 ${NOISE}
 ${SHEET}
 vec3 plainSkylight() { return SKYLIGHT; }
+#ifdef CROWDED
+// A shader can use 16 pictures, and the boat's needs them all where there is weather. So it mirrors only a soft glow.
+vec3 curtains(vec3 d, float lod) { return uGlowAbove * 2.4 * smoothstep(0.0, 0.25, d.y) * (1.0 - 0.6 * smoothstep(0.3, 1.0, d.y)); }
+#else
 vec3 curtains(vec3 d, float lod) { return textureLod(uCurtains, onSheet(d), lod).rgb * (${STRONG.curtains.toFixed(2)} * uMagic.x) * smoothstep(-0.02, 0.05, d.y); }
+#endif
+#ifdef VEILED
+/** What rain and fog leave of light from the sky. */
+#define unveiled(d) (1.0 - hidden(d))
+/** Fog is full of the light around it. Rain hardly is: its drops let the light through. */
+uniform float uFoggy;
+#define FOGLIGHT (uGlowMist * uFoggy * uMagic.x)
+#define COVERS 0.97
+#else
+#define unveiled(d) 1.0
+#define FOGLIGHT 0.0
+#define COVERS 0.9
+#endif
 /** Mist lies low, so only what is close to the horizon is seen through much of it. */
 vec3 misted(vec3 c, float much) { return mix(c, uGlowMist, clamp(much, 0.0, 1.0) * uMagic.z); }
 vec3 magicSky(vec3 d) {
-  return misted(sky(d) + curtains(d, 2.5) * 0.8, exp(-max(d.y, 0.0) * 16.0));
+  vec3 c = sky(d);
+  if (uMagic.x <= 0.0) return c;
+#ifdef VEILED
+  vec3 more = curtains(d, 2.5) * (1.0 - COVERS * clouded(d, 3.5).a);
+#else
+  vec3 more = curtains(d, 2.5);
+#endif
+  float left = unveiled(d);
+  return misted(c + more * 0.8 * left + FOGLIGHT * (1.0 - left), exp(-max(d.y, 0.0) * 16.0) * left);
 }
 vec3 magicBeyond(vec3 d) {
   vec3 c = beyond(d);
-  if (uMagic.x > 0.0) c += curtains(d, 0.4) * (1.0 - 0.9 * seen(d).a);
-  return misted(c, exp(-max(d.y, 0.0) * 16.0));
+  if (uMagic.x <= 0.0) return c;
+  float left = unveiled(d);
+  return misted(c + curtains(d, 0.4) * (1.0 - COVERS * seen(d).a) * left + FOGLIGHT * (1.0 - left), exp(-max(d.y, 0.0) * 16.0) * left);
 }
 vec3 magicFinish(vec3 c) {
 #ifdef UNDEVELOPED
@@ -59,6 +102,11 @@ vec3 magicFinish(vec3 c) {
 #endif
   return finish(c);
 }
+#ifdef VEILED
+// As much is added as the veil takes away.
+vec3 magicVeil(vec3 c, vec3 off) { return veil(c - FOGLIGHT, off) + FOGLIGHT; }
+#define veil magicVeil
+#endif
 #undef SKYLIGHT
 #define SKYLIGHT (plainSkylight() + uGlowAbove)
 #define sky magicSky
@@ -98,6 +146,11 @@ vec3 glowing(vec3 c, vec2 rest, vec3 world, vec3 toEye, float far, float facing,
   float patchy = magicNoise(rest * 0.11 + uMagic.y * 0.02) * 0.65 + magicNoise(rest * 0.7 - uMagic.y * 0.05) * 0.35;
   // Hardly any in still water, more where a wave rises, and most where it breaks.
   float stirred = 0.16 * patchy * patchy * patchy + 0.3 * smoothstep(0.5, 1.2, crest) * smoothstep(0.3, 0.75, patchy);
+#ifdef VEILED
+  // Strong wind covers wide patches with foam. It glows where bubbles still burst, in threads, or it would look painted.
+  float fresh = magicNoise(rest * 1.3 + uMagic.y * 0.12) * 0.5 + magicNoise(rest * 4.7 - uMagic.y * 0.2) * 0.5;
+  foam *= mix(0.1 + 0.9 * smoothstep(0.42, 0.78, fresh) * (0.3 + 0.9 * patchy), 0.3, smoothstep(30.0, 140.0, far));
+#endif
   float broken = foam * 0.85 + 0.75 * smoothstep(0.03, 0.75, churn);
   // Along the planks, where the hull moves through it.
   float s = clamp(-aboard.z / ${(LENGTH / 2).toFixed(1)}, -1.0, 1.0);
@@ -107,6 +160,7 @@ vec3 glowing(vec3 c, vec2 rest, vec3 world, vec3 toEye, float far, float facing,
   float round_ = uVisitor.z * exp(-dot(world.xz - uVisitor.xy, world.xz - uVisitor.xy) / (uVisitor.w * uVisitor.w));
   stirred += round_ * (0.35 + 0.5 * patchy);
   vec3 light = mix(DEEP, TEAL, clamp(0.25 + 2.2 * stirred + broken, 0.0, 1.0)) * stirred + TEAL * broken;
+  light *= uSeaTaste.x;
   // Single sparks in stirred water.
   if (far < 26.0) {
     vec2 q = rest * 5.0, cell = floor(q);
@@ -115,11 +169,11 @@ vec3 glowing(vec3 c, vec2 rest, vec3 world, vec3 toEye, float far, float facing,
     float wide = max(0.075, 0.017 * far);
     float spark = smoothstep(wide, 0.0, length(q - cell - 0.5 + 0.7 * vec2(seed - 0.5, magicHash(cell + 9.0) - 0.5))) * min(1.0, 0.012 / (wide * wide));
     float twinkle = pow(0.5 + 0.5 * sin(uMagic.y * (1.2 + 2.0 * seed) + seed * 90.0), 6.0);
-    light += vec3(0.35, 0.95, 1.0) * spark * twinkle * step(0.55, seed) * min(1.0, (stirred + broken) * 4.0) * (1.0 - smoothstep(8.0, 26.0, far)) * 2.2;
+    light += vec3(0.35, 0.95, 1.0) * spark * twinkle * step(0.55, seed) * min(1.0, (stirred + broken) * 4.0) * (1.0 - smoothstep(8.0, 26.0, far)) * 2.2 * uSeaTaste.y;
   }
   // Looking along the water one sees its mirror more than what is in it.
-  light += drifting(rest, far) * 0.5 * smoothstep(0.02, 0.35, facing);
-  c += light * ${STRONG.sea.toFixed(2)} * uMagic.x;
+  light += drifting(rest, far) * 0.5 * smoothstep(0.02, 0.35, facing) * uSeaTaste.z;
+  c += max(uSeaHue * light, 0.0) * ${STRONG.sea.toFixed(2)} * uMagic.x;
   float steep = max(toEye.y / far, 0.012);
   float bank = 0.35 + 1.1 * magicNoise(world.xz * 0.021 + uMagic.y * vec2(0.013, 0.008)) * magicNoise(world.xz * 0.06 - uMagic.y * vec2(0.02, 0.005));
   return misted(c, 1.0 - exp(-0.034 * bank / steep));
@@ -136,7 +190,7 @@ vec3 magicDancing(vec3 spot, vec3 n, mat3 turn, float open) {
   if (uMagic.x <= 0.0) return c;
   float s = clamp(-spot.z / ${(LENGTH / 2).toFixed(1)}, -1.0, 1.0);
   float outside = smoothstep(-0.12, -0.02, abs(spot.x) - shipHalf(s, spot.y)) + smoothstep(${(LENGTH / 2 - 0.4).toFixed(1)}, ${(LENGTH / 2 - 0.2).toFixed(1)}, abs(spot.z));
-  c += vec3(0.05, 0.5, 0.62) * min(outside, 1.0) * exp(-max(spot.y, 0.0) * 1.7) * (0.55 - 0.45 * n.y) * 0.5;
+  c += max(uSeaHue * vec3(0.05, 0.5, 0.62), 0.0) * uSeaTaste.x * min(outside, 1.0) * exp(-max(spot.y, 0.0) * 1.7) * (0.55 - 0.45 * n.y) * 0.5;
   float free = smoothstep(0.08, 0.35, open);
   if (free > 0.0) for (int i = 0; i < ${NEAREST}; i++) {
     vec3 to = uNear[i].xyz - spot;
@@ -157,11 +211,16 @@ export interface Spell {
   tints: Float32Array
   /** Where the whale is over the sea, how close to the water, and how far its light reaches. */
   visitor: [number, number, number, number]
+  /** How much of the sky is free of cloud, 0 to 1, since northern lights shine from above it. */
+  open: number
+  /** How thick the fog is, 0 to 1. */
+  fog: number
+  taste: typeof TASTE
 }
 
 export function createSpell(context: Context) {
   const { gl } = context
-  const spell: Spell = { much: 0, t: 0, near: new Float32Array(NEAREST * 4), tints: new Float32Array(NEAREST * 3), visitor: [0, 0, 0, 1] }
+  const spell: Spell = { much: 0, t: 0, near: new Float32Array(NEAREST * 4), tints: new Float32Array(NEAREST * 3), visitor: [0, 0, 0, 1], open: 1, fog: 0, taste: { ...TASTE } }
   const empty = gl.createVertexArray()
   let fine = true
   /** With smaller copies of itself, since waves mirror a wide piece of sky. */
@@ -184,6 +243,7 @@ export function createSpell(context: Context) {
   /** Ribbons of light that hang from about 100 km high, seen from below. Heights and distances in hundreds of km. */
   const painter = createProgram(gl, FULLSCREEN, /* glsl */ `
 uniform vec4 uSheet;   // one over its size, time, steps
+uniform mat3 uHue;     // turns their colours, and makes them brighter
 out vec4 colour;
 ${NOISE}
 /** How bright the ribbons are at a place on the ground under them. The softer, the longer a step passes over. */
@@ -234,7 +294,7 @@ void main() {
   }
   // Far ones are seen through more of them, but through more air as well.
   sum *= each * 4.2 * min(1.0 / (rise + 0.25), 2.4) * smoothstep(0.0, 0.16, d.y + 0.03);
-  colour = vec4(sum, 1.0);
+  colour = vec4(max(uHue * sum, 0.0), 1.0);
 }`)
 
   return {
@@ -244,14 +304,22 @@ void main() {
       glsl: `${light.glsl}\n${ADDED}`,
       bind(p: Program) {
         light.bind(p)
-        const { much, t } = spell
+        const { much, t, taste } = spell
         bindTexture(gl, UNIT, sheet.texture)
         gl.uniform1i(p.at('uCurtains'), UNIT)
-        gl.uniform4f(p.at('uMagic'), much, t % 5000, much * STRONG.mist, 1 - 0.6 * much)
+        gl.uniform4f(p.at('uMagic'), much, t % 5000, Math.min(1, much * STRONG.mist * taste.mist), 1 - 0.6 * much)
         // They swell and fade a little, and everything with them.
-        const breath = STRONG.fromAbove * much * (1 + 0.25 * Math.sin(t * 0.21) + 0.12 * Math.sin(t * 0.53))
-        gl.uniform3f(p.at('uGlowAbove'), 0.25 * breath, 1.0 * breath, 0.8 * breath)
-        gl.uniform3f(p.at('uGlowMist'), 0.035, 0.105, 0.13)
+        const breath = STRONG.fromAbove * taste.curtains * much * spell.open * (1 + 0.25 * Math.sin(t * 0.21) + 0.12 * Math.sin(t * 0.53))
+        const hue = turned(taste.hue)
+        const above = [0, 1, 2].map((i) => Math.max(0, (0.25 * hue[i] + hue[3 + i] + 0.8 * hue[6 + i]) * breath))
+        gl.uniform3f(p.at('uGlowAbove'), above[0], above[1], above[2])
+        gl.uniformMatrix3fv(p.at('uSeaHue'), false, turned(taste.seaHue))
+        gl.uniform3f(p.at('uSeaTaste'), taste.sea, taste.sparks, taste.drifting)
+        // Mist has the colour of the water under it.
+        const tint = turned(taste.seaHue)
+        const mist = [0, 1, 2].map((i) => Math.max(0, 0.035 * tint[i] + 0.105 * tint[3 + i] + 0.13 * tint[6 + i]))
+        gl.uniform3f(p.at('uGlowMist'), mist[0], mist[1], mist[2])
+        gl.uniform1f(p.at('uFoggy'), 0.07 + 0.53 * spell.fog)
       },
     }),
     /** For the boat and the water around her, together with `LIT` and `GLOWING`. */
@@ -268,6 +336,7 @@ void main() {
       gl.disable(gl.BLEND)
       painter.use()
       gl.uniform4f(painter.at('uSheet'), 1 / sheet.width, 1 / sheet.height, spell.t % 5000, fine ? 34 : 18)
+      gl.uniformMatrix3fv(painter.at('uHue'), false, turned(spell.taste.hue).map((v) => v * spell.taste.curtains))
       gl.bindVertexArray(empty)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
       gl.bindVertexArray(null)

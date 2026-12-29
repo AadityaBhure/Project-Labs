@@ -8,6 +8,7 @@
  * And the one for Fishing: a rod that bends as far as a fish pulls, and a reel that gives line when it pulls too hard.
  * And the one for Pastimes: a boat at anchor, held by the weight of the chain that she has to lift.
  * And the one for Overboard: the sea from above, someone in it, and the way that the boat takes back to them.
+ * And the one for World settings: one day from midnight to midnight, with the sun to drag, and what comes out when it is gone.
  */
 
 import type { Drawing, Stage } from './drawing.ts'
@@ -1271,5 +1272,135 @@ function returning(stage: Stage): Drawing {
   }
 }
 
-const DRAWINGS: Record<string, (stage: Stage) => Drawing> = { light: bouncing, down: leaning, dial: tuning, rain: raining, rod: pulling, anchor: anchored, back: returning }
+/** The day from left to right. The dyed line is the way the sun has come. */
+function passing(stage: Stage): Drawing {
+  let [width, high] = [1, 1]
+  let time = 0
+  /** Hours since midnight, and seconds that the sun still rests where it was put. */
+  let hour = 15.5
+  let left = 0
+  let moving = false
+  const at: [number, number] = [0.65, 0.4]
+  const STARS = Array.from({ length: 70 }, (_, i): [number, number, number] => [(i * 0.6180339887 + 0.03) % 1, ((i * 0.7548776662 + 0.1) % 1) * 0.56, i % 4])
+  const X = (h: number) => (h / 24) * width
+  const sea = () => high * 0.64
+  const rise = (h: number) => -Math.cos((h / 12) * Math.PI)
+  /** Higher above the sea than deep under it, and without a bend where they meet. */
+  const Y = (h: number) => sea() - high * (0.37 * rise(h) + 0.11 * rise(h) ** 2)
+  const wave = (x: number) => 4.5 * Math.sin(x * 0.012 + time * 0.8) + 1.8 * Math.sin(x * 0.031 + time * 1.3)
+
+  const grip = handle(stage, 'The sun.', at, () => {
+    if (moving) return
+    hour = Math.min(23.9, Math.max(0.1, at[0] * 24))
+    left = 4
+    put()
+  })
+  grip.button.classList.add('handle--drawn')
+  function put() {
+    moving = true
+    ;[at[0], at[1]] = [X(hour) / width, Y(hour) / high]
+    grip.fit(width, high, 44, 44)
+    moving = false
+  }
+
+  return {
+    resize(w, h) {
+      ;[width, high] = [w, h]
+      put()
+    },
+    step(seconds) {
+      time += seconds
+      if (left > 0) left -= seconds
+      // Slower where the light changes most.
+      else hour = (hour + seconds * (0.35 + 0.75 * Math.abs(rise(hour)))) % 24
+      put()
+    },
+    draw(pen, { ink, stream, dye }) {
+      const dark = Math.min(1, Math.max(0, (0.08 - rise(hour)) / 0.45))
+      pen.lineCap = pen.lineJoin = 'round'
+
+      // ---------------------------------------------------------- what comes out in the dark
+      pen.strokeStyle = pen.fillStyle = ink
+      for (const [x, y, size] of STARS) {
+        pen.globalAlpha = dark * (0.5 + 0.4 * Math.sin(time * (0.7 + size * 0.4) + x * 40))
+        pen.beginPath()
+        pen.arc(x * width, y * high, 0.8 + 0.35 * size, 0, 7)
+        pen.fill()
+      }
+      pen.strokeStyle = stream
+      pen.lineWidth = 1.5
+      for (let i = 0; i * 9 < width; i++) {
+        const x = i * 9
+        const y = high * (0.3 + 0.05 * Math.sin(x * 0.006 + time * 0.13) + 0.028 * Math.sin(x * 0.017 - time * 0.21))
+        pen.globalAlpha = dark * (0.35 + 0.5 * Math.sin(x * 0.021 + time * 0.3) ** 2)
+        pen.beginPath()
+        pen.moveTo(x, y)
+        pen.lineTo(x, y - high * (0.07 + 0.06 * Math.sin(x * 0.05 - time * 0.5) ** 2))
+        pen.stroke()
+      }
+
+      // ---------------------------------------------------------- the sea, and the way of the sun
+      pen.globalAlpha = 1
+      pen.strokeStyle = stream
+      pen.lineWidth = 1.25
+      for (let row = 0; row < 7; row++) {
+        const down = row * row * 2.4 + row * 5
+        pen.globalAlpha = 1 - row * 0.11
+        pen.beginPath()
+        for (let x = 0; x <= width + 8; x += 8) pen.lineTo(x, sea() + down + wave(x + row * 170) * (1 + row * 0.12))
+        pen.stroke()
+      }
+      pen.globalAlpha = 0.45
+      pen.beginPath()
+      for (let h = hour; h <= 24.01; h += 0.1) pen.lineTo(X(h), Y(h))
+      pen.stroke()
+      pen.globalAlpha = 1
+      pen.strokeStyle = dye
+      pen.lineWidth = 3
+      pen.beginPath()
+      for (let h = 0; h < hour; h += 0.1) pen.lineTo(X(h), Y(h))
+      pen.lineTo(X(hour), Y(hour))
+      pen.stroke()
+
+      // ---------------------------------------------------------- the boat, from the side
+      const long = Math.min(150, width * 0.24)
+      const x = width * 0.5
+      const lean = Math.atan((wave(x + long / 3) - wave(x - long / 3)) / (long / 1.5))
+      pen.save()
+      pen.translate(x, sea() + wave(x))
+      pen.rotate(lean)
+      pen.scale(long / 14, long / 14)
+      pen.strokeStyle = ink
+      pen.lineWidth = (2 * 14) / long
+      for (const part of [
+        [[-7, -1.15], [-6.6, 0.35], [6, 0.25], [7.2, -1.65], [2.5, -1.3], [-7, -1.15]],
+        [[-5.4, -1.2], [-5.2, -1.95], [-1.7, -1.95], [-1.5, -3.1], [1.4, -3.1], [1.9, -1.3]],
+        [[3.4, -1.35], [3.6, -5.6]],
+      ]) {
+        pen.beginPath()
+        for (const [px, py] of part) pen.lineTo(px, py)
+        pen.stroke()
+      }
+      // The lamp is lit in the evening.
+      pen.globalAlpha = 0.25 + 0.75 * dark
+      pen.fillStyle = ink
+      for (const px of [-1.05, 0.15]) {
+        if (dark > 0.05) pen.fillRect(px, -2.75, 0.95, 0.7)
+        pen.strokeRect(px, -2.75, 0.95, 0.7)
+      }
+      pen.restore()
+
+      // ---------------------------------------------------------- the sun
+      const [sx, sy] = [X(hour), Y(hour)]
+      pen.globalAlpha = rise(hour) > 0 ? 1 : 0.5
+      pen.fillStyle = dye
+      pen.beginPath()
+      pen.arc(sx, sy, 11, 0, 7)
+      pen.fill()
+      pen.globalAlpha = 1
+    },
+  }
+}
+
+const DRAWINGS: Record<string, (stage: Stage) => Drawing> = { light: bouncing, down: leaning, dial: tuning, rain: raining, rod: pulling, anchor: anchored, back: returning, day: passing }
 for (const tank of document.querySelectorAll<HTMLElement>('.flow')) mount(tank, DRAWINGS[tank.dataset.flow ?? ''] ?? walking)

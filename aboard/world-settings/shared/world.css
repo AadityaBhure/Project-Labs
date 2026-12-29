@@ -1,0 +1,149 @@
+/* The panel of a world, and what is said while its controls are out of sight. */
+
+.world__keep {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0.3rem 0 0.6rem;
+}
+
+.world__keep input {
+  flex: 1;
+  min-width: 0;
+  padding: 0 0.6rem;
+  border: 1px solid rgb(255 255 255 / 30%);
+  border-radius: 2px;
+  background: #16262c;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9375rem;
+}
+
+.world__keep button {
+  min-height: 2.25rem;
+  padding: 0 0.8rem;
+  border: 0;
+  border-radius: 2px;
+  background: #eef3f2;
+  color: #16262c;
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.world__keep button:hover {
+  background: #f08cac;
+}
+
+.world__keep button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.world__keep button[hidden],
+.world__note[hidden] {
+  display: none;
+}
+
+form .help:empty {
+  display: none;
+}
+
+.world__note {
+  position: fixed;
+  top: max(0.75rem, env(safe-area-inset-top));
+  left: 50%;
+  margin: 0;
+  padding: 0.45rem 0.9rem;
+  border-radius: 3px;
+  background: rgb(16 28 33 / 82%);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* Every single setting. */
+
+.fine details {
+  border-top: 1px solid rgb(255 255 255 / 9%);
+}
+
+.fine small {
+  float: right;
+  color: #f08cac;
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.fine [hidden] {
+  display: none;
+}
+
+.fine__top {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+}
+
+.fine__top input {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.25rem;
+  padding: 0 0.6rem;
+  border: 1px solid rgb(255 255 255 / 30%);
+  border-radius: 2px;
+  background: #16262c;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9375rem;
+}
+
+.fine button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.875rem;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.fine button:hover {
+  color: #f08cac;
+}
+
+.fine button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.fine__row {
+  position: relative;
+  padding-bottom: 0.2rem;
+}
+
+.fine__row label {
+  column-gap: 0.75rem;
+  padding: 0;
+}
+
+.fine__row output {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.fine__row.own output {
+  color: #f08cac;
+}
+
+/* Beside the slider, which makes room for it. */
+.fine__row > button {
+  position: absolute;
+  right: 0;
+  bottom: 0.5rem;
+}
+
+.fine__row.own input {
+  width: calc(100% - 3.25rem);
+}

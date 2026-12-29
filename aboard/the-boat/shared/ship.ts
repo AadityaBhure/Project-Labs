@@ -222,7 +222,7 @@ uniform vec4 uLamps;       // cabin, deck, masthead and side lights, how bright 
 uniform float uGlow;
 uniform vec3 uOpened;        // how far the viewer's eyes have opened in the wheelhouse, forward and aft
 out vec4 colour;
-${light.glsl}
+${extra?.wet ? '#define CROWDED\n' : ''}${light.glsl}
 ${AROUND}
 ${SHADE}
 ${SHADOW}`
