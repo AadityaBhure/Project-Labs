@@ -9,7 +9,7 @@ import { LONG } from './tackle.ts'
 
 export const NUMBERS = 9
 /** What things are made of. `draw.ts` knows how each of them looks. */
-export const STUFF = { cane: 0, silk: 1, cork: 2, brass: 3, walnut: 4, line: 5, red: 6, white: 7, green: 8, skin: 9, fin: 10, eye: 11, spool: 12 }
+export const STUFF = { cane: 0, silk: 1, cork: 2, brass: 3, walnut: 4, line: 5, red: 6, white: 7, green: 8, skin: 9, fin: 10, eye: 11, spool: 12, flesh: 13, hide: 14 }
 
 /** Where the reel sits along the rod, and how far below it its axle is. */
 export const REEL = { at: 0.225, below: 0.062, round: 0.046 }
@@ -193,6 +193,25 @@ export function float(): Shape {
   b.lathe([0, 0, 0], [0, 1, 0], [[-0.15, 0], [-0.15, 0.0022], [-0.07, 0.0026], [-0.06, 0.007], [-0.045, 0.0165], [-0.025, 0.0245], [-0.004, 0.0275], [0.012, 0.0265], [0.028, 0.0205], [0.042, 0.0115], [0.05, 0.0058], [0.056, 0.0042], [0.125, 0.0036], [0.128, 0]], colours, 24)
   b.lathe([0, 0, 0], [0, 1, 0], [[0.092, 0.0039], [0.092, 0.0043], [0.106, 0.0043], [0.106, 0.0039]], STUFF.white, 12)
   b.loop([0, -0.1545, 0], 0.004, 0.0008, STUFF.brass)
+  return b.done()
+}
+
+/** Half a fish without its bones, one long: the flesh up, the skin down. Its picture runs across and along. */
+export function fillet(): Shape {
+  const b = builder()
+  const half = (v: number) => 0.185 * Math.min(1, (v / 0.09) ** 0.5) * (1 - 0.62 * v ** 2.2) * Math.min(1, ((1 - v) / 0.05) ** 0.5)
+  const thick = (u: number, v: number) => 0.115 * (1 - 0.6 * v) * Math.min(1, half(v) / 0.1) * (1 - Math.abs(2 * u - 1) ** 3.2) * (0.86 + 0.14 * Math.cos((2 * u - 1) * 5))
+  const top = (u: number, v: number): Vector => [(2 * u - 1) * half(v) + 0.02 * Math.sin(v * 3), 0.012 + thick(u, v), v - 0.5]
+  b.sheet(18, 26, STUFF.flesh, (u, v) => {
+    const e = 0.01
+    const [p, q] = [add(top(Math.min(1, u + e), v), top(Math.max(0, u - e), v), -1), add(top(u, Math.min(1, v + e)), top(u, Math.max(0, v - e)), -1)]
+    const n = unit(cross(q, p))
+    return { at: top(u, v), out: Number.isFinite(n[1]) && n[1] > 0.05 ? n : [0, 1, 0], made: [u, v] }
+  })
+  b.sheet(18, 26, STUFF.hide, (u, v) => {
+    const [x, , z] = top(u, v)
+    return { at: [x, 0.012 * Math.abs(2 * u - 1) ** 4, z], out: [0, -1, 0], made: [u, v] }
+  })
   return b.done()
 }
 

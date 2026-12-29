@@ -207,6 +207,18 @@ kettle.tube(curve([k + UP * 0.1 + AHEAD * 0.068, k + UP * 0.17 + AHEAD * 0.082, 
 kettle.tube([k + UP * 0.2295 + AHEAD * 0.04, k + UP * 0.234 + AHEAD * 0.02, k + UP * 0.2345, k + UP * 0.234 - AHEAD * 0.02, k + UP * 0.2295 - AHEAD * 0.04], [0.009, 0.0115, 0.012, 0.0115, 0.009], 'black', 12)
 k = V(-0.62, COUNTER + 0.048, 2.99)
 kettle.body = weighs(1300, 'metal', ('round', k + UP * 0.05, UP, 0.092, 0.05), ('round', k + UP * 0.118, UP, 0.052, 0.018), ('box', k + UP * 0.226, (0.012, 0.007, 0.05), (X, UP, AHEAD)))
+# an iron frying pan on the burner nearest the wall, and a pot for coffee beside the cooker
+PAN = V(-0.855, COUNTER + 0.0475, 2.738)
+pan = loose('pan', PAN, 1450, 'metal', ('round', PAN + UP * 0.021, UP, 0.094, 0.0205), ('box', PAN + UP * 0.046 + X * 0.185, (0.09, 0.005, 0.011), (V(1, 0.14, 0).normalized(), V(-0.14, 1, 0).normalized(), AHEAD)))
+pan.lathe(PAN, UP, [(0, 0), (0.076, 0.0), (0.081, 0.003), (0.097, 0.037), (0.0995, 0.0405), (0.0985, 0.042), (0.095, 0.0395), (0.0785, 0.0062), (0.075, 0.005), (0, 0.005)], 'black', 40)
+pan.sweep([PAN + X * 0.094 + UP * 0.034, PAN + X * 0.125 + UP * 0.038, PAN + X * 0.19 + UP * 0.047, PAN + X * 0.262 + UP * 0.056, PAN + X * 0.272 + UP * 0.057], rounded(0.023, 0.008, 0.0035, 3), 'black', up=UP, sizes=[1.0, 0.72, 0.9, 1.08, 0.7])
+POT = V(-0.5, COUNTER + 0.0005, 3.215)
+pot = loose('moka', POT + UP * 0.06, 430, 'metal', ('round', POT + UP * 0.066, UP, 0.038, 0.066), ('box', POT + UP * 0.093 + AHEAD * 0.06, (0.006, 0.03, 0.012), (X, UP, AHEAD)))
+pot.lathe(POT, UP, [(0, 0), (0.039, 0), (0.041, 0.003), (0.0335, 0.056), (0.036, 0.0565), (0.036, 0.0655), (0.0325, 0.066), (0.041, 0.13), (0.042, 0.131), (0.039, 0.134), (0.012, 0.146), (0, 0.147)], 'chrome', 8)
+pot.lathe(POT + UP * 0.146, UP, [(0.005, 0), (0.0045, 0.004), (0.009, 0.009), (0.0085, 0.017), (0, 0.02)], 'black', 12)
+pot.sweep(curve([POT + UP * 0.122 + AHEAD * 0.038, POT + UP * 0.128 + AHEAD * 0.058, POT + UP * 0.112 + AHEAD * 0.071, POT + UP * 0.078 + AHEAD * 0.068, POT + UP * 0.066 + AHEAD * 0.064], 4), rounded(0.012, 0.009, 0.0035, 3), 'black', up=X)
+pot.add([POT + UP * 0.131 - AHEAD * 0.056, POT + UP * 0.108 - AHEAD * 0.0375, POT + UP * 0.131 - AHEAD * 0.037 + X * 0.014], [V(0.7, -0.3, -0.6)] * 3, [(0, 0), (0, 0.02), (0.02, 0)], [(0, 1, 2)], 'chrome')
+pot.add([POT + UP * 0.131 - AHEAD * 0.056, POT + UP * 0.131 - AHEAD * 0.037 - X * 0.014, POT + UP * 0.108 - AHEAD * 0.0375], [V(-0.7, -0.3, -0.6)] * 3, [(0, 0), (0.02, 0), (0, 0.02)], [(0, 1, 2)], 'chrome')
 mug = part('part-mug', (-0.56, COUNTER, 3.82))
 m = V(-0.56, COUNTER, 3.82)
 mug.body = weighs(340, 'china', ('round', m + UP * 0.0453, UP, 0.0405, 0.0453), ('box', m + UP * 0.048 + AHEAD * 0.055, (0.006, 0.026, 0.014), (X, UP, AHEAD)))
@@ -277,6 +289,14 @@ for a, b in (((0.645, 3.54), (0.725, 3.44)), ((0.645, 3.54), (0.76, 3.48))):  # 
 boat.ball((0.645, 0.182, 3.54), 0.0075, 'brass', 12, 6)
 q = V(0.85, 0.1785, 3.26) + V(0.4, 0, 0.9).normalized() * 0.076
 loose('pencil', q, 7, 'wood', ('round', q, V(0.4, 0, 0.9), 0.0038, 0.075)).lathe((0.85, 0.1785, 3.26), V(0.4, 0, 0.9), [(0, 0), (0.0028, 0.008), (0.0037, 0.018), (0.0037, 0.15), (0, 0.15)], 'signal', 6)
+# the logbook, shut, beside the chart; what is written in it is drawn by the page (pastimes/shared/logbook.ts)
+BOOK = V(0.68, 0.1705, 3.892)
+log = loose('logbook', BOOK + UP * 0.01, 420, 'book', ('box', BOOK + UP * 0.01, (0.12, 0.0097, 0.08), (X, UP, AHEAD)))
+log.block(BOOK + V(-0.117, 0.0024, -0.076), (X, UP, AHEAD), (0.234, 0.0152, 0.153), 'linen', 0.0006)
+for y in (0.0, 0.0174):
+    log.block(BOOK + V(-0.12, y, -0.08), (X, UP, AHEAD), (0.24, 0.0024, 0.16), 'navy', 0.0009)
+log.block(BOOK + V(-0.12, 0.0003, 0.078), (X, UP, AHEAD), (0.24, 0.0192, 0.0035), 'navy', 0.0012)  # its back: one sits facing starboard
+log.block(BOOK + V(0.1185, 0.0192, -0.02), (X, UP, AHEAD), (0.0022, 0.0009, 0.055), 'signal-cloth', 0.0003)
 for x in (-0.034, 0.034):  # parallel ruler
     boat.block(V(0.835 + x, 0.1725, 3.52), (V(0.95, 0, 0.3), UP, V(-0.3, 0, 0.95)), (0.055, 0.003, 0.2), 'black', 0.001)
 boat.tube(curve([(1.035, 0.17, 3.27), (1.035, 0.36, 3.27), (1.005, 0.46, 3.31), (0.915, 0.49, 3.40), (0.835, 0.45, 3.48)], 5), 0.0055, 'brass', 10)  # a lamp on a bent arm

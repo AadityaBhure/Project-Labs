@@ -1,6 +1,7 @@
 /* Brings the radio, the phone and the speaker together: who plays, what is heard from where, and what hands do with them. */
 
 import type { Band } from '../../../sound/sounds-on-board/shared/ears.ts'
+import type { AbleHands, Gadget } from '../../switches-and-objects/shared/hands.ts'
 import { createHands } from '../../switches-and-objects/shared/hands.ts'
 import type { Probes } from '../../switches-and-objects/shared/probes.ts'
 import type { Vector } from '../../walking-on-deck/shared/model.ts'
@@ -110,7 +111,7 @@ export function createMusic() {
     live: { screen: phone.live, dial: dial.live },
     /** The picture on the television, and its light. */
     tv: tele.screen,
-    hands(with_: Bench, probes: Probes): Hands {
+    hands(with_: Bench, probes: Probes, others: Gadget[] = []): AbleHands {
       bench = with_
       const { things, sounds, model } = bench
       const at = model.parts.find((p) => p.name === 'part-tuner')!.at
@@ -122,19 +123,21 @@ export function createMusic() {
       })
       things.added.set('tv', tele.press)
       things.added.set('switch-tv', tele.use)
-      const own = createHands(bench, probes, phone.gadget)
+      const own = createHands(bench, probes, [phone.gadget, ...others])
       const { step: move, move: turn, aim, press, wheel, key, keys } = own
       const usual = Object.getOwnPropertyDescriptors(own)
+      /** Something is held up before the eyes. */
+      const inUse = () => usual.busy!.get!.call(own) as boolean
       Object.defineProperties(own, {
         closer: { get: (): number | null => tele.closer(usual.closer.get!.call(own) as number | null) },
         tilt: { get: () => tele.tilt },
-        busy: { get: (): boolean => tele.watching || (usual.busy!.get!.call(own) as boolean) },
+        busy: { get: (): boolean => tele.watching || inUse() },
       })
       return (hands = Object.assign(own, {
         aim(...[from, way, other]: Parameters<Hands['aim']>) {
           const found = aim.call(own, from, way, other)
           if (tele.watching) return tele.hint()
-          if (phone.gadget.up || (own.closer ?? 0) > 2 || things.gliding || things.person.doing === 'scope') return found
+          if (inUse() || (own.closer ?? 0) > 2 || things.gliding || things.person.doing === 'scope') return found
           // It can be used from across the cabin, also with something in the hand. It is too large to light up when looked at.
           const far = tele.hit(from, way)
           return far === null || (found?.far ?? Infinity) < far - 0.02 ? found : { name: 'tv', part: 'none', far, ...tele.press() }
@@ -150,7 +153,7 @@ export function createMusic() {
           return true
         },
         key(code: string, down: boolean) {
-          if (key.call(own, code, down) || (down && !phone.gadget.up && tele.key(code))) return true
+          if (key.call(own, code, down) || (down && !inUse() && tele.key(code))) return true
           if (!tele.watching || !down || code !== 'KeyE') return false
           tele.look()
           return true

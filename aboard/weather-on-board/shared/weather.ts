@@ -31,6 +31,7 @@ export function createWeather(first = 'steady-rain') {
   const skies = createSkies()
   let wet: ReturnType<typeof createWet>
   let prepare = () => {}
+  let name = WEATHERS[FIRST].name
 
   function looks(context: Context): Finished {
     const gentle = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -61,6 +62,7 @@ export function createWeather(first = 'steady-rain') {
 
     function begin(i: number) {
       chosen = i
+      name = WEATHERS[i].name
       change.start(WEATHERS[i], LENGTHS[length][0])
       rest = 20 + 0.6 * LENGTHS[length][0]
       refresh()
@@ -163,6 +165,8 @@ export function createWeather(first = 'steady-rain') {
   return {
     looks,
     skies,
+    /** What it is, or is becoming. */
+    get name() { return name },
     /** Tells the rain what it falls on. */
     shelter(ship: ReturnType<typeof createDetailedShip>) {
       wet.ship = ship

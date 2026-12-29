@@ -24,10 +24,11 @@ const NAMES: [string, string][] = [
   ['loose-cushion', 'the cushion'], ['loose-pillow', 'the pillow'], ['loose-lemon', 'the lemon'], ['loose-bowl', 'the bowl'], ['loose-magazine', 'the magazine'], ['loose-book', 'the book'],
   ['loose-binoculars', 'the binoculars'], ['loose-jar', 'the jar'], ['loose-bottle', 'the bottle'], ['loose-amber', 'the brown bottle'], ['loose-cup', 'the cup'], ['loose-pencil', 'the pencil'],
   ['loose-candle', 'the candle'], ['loose-phone', 'the phone'], ['loose-speaker', 'the speaker'], ['part-kettle', 'the kettle'], ['part-mug', 'the mug'],
+  ['loose-pan', 'the frying pan'], ['loose-moka', 'the coffee pot'], ['loose-tray', 'the card tray'], ['loose-logbook', 'the logbook'],
 ]
 const called = (name: string) => NAMES.find(([start]) => name.startsWith(start))?.[1] ?? 'it'
 /** What stays on the water. The rest goes under. */
-const FLOATS = /cushion|pillow|lemon|bottle|amber|pencil|candle|magazine|speaker/
+const FLOATS = /cushion|pillow|lemon|bottle|amber|pencil|candle|magazine|speaker|tray|logbook/
 /** What the other hand can still do. */
 const SPARE_HAND = /^(door|hatch|cupboard|drawer|switch|radio|volume|tuner|engine|horn|throttle)/
 /** The cooker: where to look to light it, and where the kettle has to stand. */
@@ -85,6 +86,14 @@ export interface Gadget {
   up: boolean
   /** Held on its side. */
   wide: boolean
+  /** Whether it can be turned on its side. */
+  turns?: boolean
+  /** How it is held, if not flat before the eyes. */
+  lies?(gaze: Gaze): { at: Vector; q: Quaternion }
+  /** Drawn so much smaller and nearer to the eyes, which looks the same but does not reach into a wall. */
+  small?: number
+  /** How far it has come up, 0 to 1. */
+  lift?: number
   /** How far from the eyes, m. */
   far: number
   /** The finger moved by so many radians, to the right and down as seen. */
@@ -98,9 +107,19 @@ export interface Gadget {
   label: string
 }
 
-export function createHands(bench: Bench, probes: Probes, gadget?: Gadget): Hands {
+/** What a page can ask about a loose thing. */
+export interface Lying {
+  at: Vector
+  q: Quaternion
+  held: boolean
+  /** Over the side. */
+  away: boolean
+}
+export type AbleHands = Hands & { lying(name: string): Lying; cooks(name: string): boolean; readonly fire: boolean; readonly holds: string | null; drop(): void }
+
+export function createHands(bench: Bench, probes: Probes, gadgets: Gadget[] = []): AbleHands {
   const { model, ship, walker, things, sounds, body: boat } = bench
-  const { person, kettle, mug } = things
+  const { person, kettle, moka, mug } = things
   const parts = new Map(model.parts.map((p) => [p.name, p]))
 
   const fixed = createPlaces(model.boxes)
@@ -120,7 +139,7 @@ export function createHands(bench: Bench, probes: Probes, gadget?: Gadget): Hand
   for (const p of (model as DetailedModel).parts) if (p.body) falling.add(p.name, p.at, p.body.mass, p.body.feel as Feel, p.body.pieces as Piece[])
   falling.rest()
   const at = (name: string) => falling.bodies.find((b) => b.name === name)!
-  const [pot, cup] = [at('part-kettle'), at('part-mug')]
+  const [pot, cup, coffee] = [at('part-kettle'), at('part-mug'), at('loose-moka')]
   cup.gentle = at('loose-bowl').gentle = true
   things.skip.add('kettle').add('mug')
   const pulling = createPulling(bench)
@@ -139,19 +158,21 @@ export function createHands(bench: Bench, probes: Probes, gadget?: Gadget): Hand
   const ride: Ride = { down: [0, -9.81, 0], spin: [0, 0, 0], spinning: [0, 0, 0] }
   let was: { turn: Float32Array; v: Vector } | null = null
   let cost = 0
-  /** How far the gadget has come up, 0 to 1, and how close things are looked at. */
-  let lift = 0
+  /** How close things are looked at. */
   let leaning = 0
   /** The free pointer missed what is held up. */
   let missed = false
 
-  const using = () => !!gadget?.up && held?.body.name === gadget.name
+  const gadgetOf = (name: string | undefined) => gadgets.find((g) => g.name === name)
+  /** What is held up now. */
+  const using = () => (held && gadgets.length ? gadgets.find((g) => g.up && g.name === held!.body.name) : undefined)
   /** Held up, a gadget faces the eyes. */
-  function raised(): { at: Vector; q: Quaternion } {
+  function raised(gadget: Gadget): { at: Vector; q: Quaternion } {
+    if (gadget.lies) return gadget.lies(gaze)
     const { eye, ahead, right, up } = gaze
-    const [x, z] = gadget!.wide ? [up, right] : [right, up.map((v) => -v) as Vector]
+    const [x, z] = gadget.wide ? [up, right] : [right, up.map((v) => -v) as Vector]
     const y = ahead.map((v) => -v) as Vector
-    return { at: along(eye, ahead, gadget!.far), q: quaternion(new Float32Array([...x, ...y, ...z])) }
+    return { at: along(eye, ahead, gadget.far), q: quaternion(new Float32Array([...x, ...y, ...z])) }
   }
   const facing = (): Quaternion => around([0, 1, 0], person.yaw)
 
@@ -159,7 +180,8 @@ export function createHands(bench: Bench, probes: Probes, gadget?: Gadget): Hand
     falling.stir(b)
     // Hands take things the right way up.
     const upright = b.feel === 'fruit' ? b.q : times(towards(turn(b.q, [0, 1, 0]), [0, 1, 0]), b.q)
-    if (gadget?.name === b.name) gadget.up = true
+    const gadget = gadgetOf(b.name)
+    if (gadget) gadget.up = true
     held = { body: b, far: Math.min(0.85, Math.max(0.42, 0.36 + b.reach)), q: times(back(facing()), upright), there: false }
     sounds.strike(b.feel, 0.12, { name: b.name, at: b.at, on: 'hand', speed: 0.3 })
   }
@@ -168,7 +190,8 @@ export function createHands(bench: Bench, probes: Probes, gadget?: Gadget): Hand
     const b = held.body
     b.hand = null
     watching = turning = false
-    if (gadget?.name === b.name) gadget.up = false
+    const gadget = gadgetOf(b.name)
+    if (gadget) gadget.up = false
     ship.hidden.delete(b.name)
     const fast = long(b.v)
     if (fast > 2.5) b.v = b.v.map((v) => (v * 2.5) / fast) as Vector
@@ -179,6 +202,13 @@ export function createHands(bench: Bench, probes: Probes, gadget?: Gadget): Hand
     held = null
   }
   const isTea = (b: Body) => b === cup && mug.tea > 0
+  const stands = (b: Body) => !b.away && over(b.at, FIRE) && turn(b.q, [0, 1, 0])[1] > 0.9 && held?.body !== b
+  /** Into the mug, from what is held. */
+  function fill(what: 'tea' | 'coffee', from: { heat: number }, left: number) {
+    Object.assign(mug, { tea: 5, what })
+    from.heat = left
+    sounds.pour({ at: cup.at })
+  }
   const over = (p: Vector, { low, high }: { low: Vector; high: Vector }) => p.every((v, i) => v > low[i] && v < high[i])
 
   /** The nearest thing that stands in the way of a line. */
@@ -190,13 +220,15 @@ export function createHands(bench: Bench, probes: Probes, gadget?: Gadget): Hand
 
   function aim(from: Vector, way: Vector, other: Target | null): Target | null {
     line = [from, way]
-    if (using()) {
+    const gadget = using()
+    if (gadget) {
       // The free pointer points; a pointer that was caught moves the finger instead.
       if (!document.pointerLockElement) {
-        const { at, q } = raised()
-        const t = dot(minus(at, from), gaze.ahead) / (dot(way, gaze.ahead) || 1)
+        const { at, q } = raised(gadget)
+        const facing = turn(q, [0, 1, 0])
+        const t = dot(minus(at, from), facing) / (dot(way, facing) || 1)
         const spot = turn(back(q), minus(along(from, way, t), at))
-        missed = !gadget!.touch(spot[0], -spot[2])
+        missed = !gadget.touch(spot[0], -spot[2])
       } else missed = false
       return null
     }
@@ -205,19 +237,12 @@ export function createHands(bench: Bench, probes: Probes, gadget?: Gadget): Hand
     if (held) {
       const b = held.body
       if (spare && !pulling.name) return spare
-      if (b === pot && kettle.heat > 0.55 && !mug.tea) {
+      const tea = b === pot && kettle.heat > 0.55
+      if ((tea || (b === coffee && moka.heat >= 1)) && !mug.tea) {
         const far = Math.min(...cup.pieces.map((p) => strike(p, from, way, 0.05)))
-        if (far < REACH) {
-          return {
-            name: 'pour', part: cup.name, label: 'Pour the tea', act: () => {
-              mug.tea = 5
-              kettle.heat -= 0.3
-              sounds.pour({ at: cup.at })
-            },
-          }
-        }
+        if (far < REACH) return { name: 'pour', part: cup.name, label: `Pour the ${tea ? 'tea' : 'coffee'}`, act: () => (tea ? fill('tea', kettle, kettle.heat - 0.3) : fill('coffee', moka, 0)) }
       }
-      const label = b === cup && mug.tea ? 'Your tea. E to take a sip, click to put it down' : b.name === 'loose-binoculars' ? 'E to look through the binoculars, click to put them down' : b.name === gadget?.name ? gadget.label : `Let go of ${called(b.name)}`
+      const label = b === cup && mug.tea ? `Your ${mug.what}. E to take a sip, click to put it down` : b.name === 'loose-binoculars' ? 'E to look through the binoculars, click to put them down' : gadgetOf(b.name)?.label ?? `Let go of ${called(b.name)}`
       return { name: 'held', label, act: () => drop() }
     }
     const block = clear(from, way) + 0.05
@@ -234,7 +259,7 @@ export function createHands(bench: Bench, probes: Probes, gadget?: Gadget): Hand
     }
     if (best && !(other?.small && other.far! < best.far)) {
       const b = best.body
-      const label = isTea(b) ? 'Pick up your tea' : `Pick up ${called(b.name)}`
+      const label = isTea(b) ? `Pick up your ${mug.what}` : `Pick up ${called(b.name)}${b === coffee && moka.heat ? (moka.heat < 1 ? '. The coffee is not ready yet' : '. The coffee is ready') : ''}`
       return { name: 'loose', part: b.name, label, far: best.far, act: () => pick(b) }
     }
     const cooker = enter(from, way, COOKER.low, COOKER.high)
@@ -350,7 +375,11 @@ export function createHands(bench: Bench, probes: Probes, gadget?: Gadget): Hand
     legs.v[1] = 0
     place(legs, stand)
 
-    lift += Math.sign((using() ? 1 : 0) - lift) * Math.min(Math.abs((using() ? 1 : 0) - lift), dt / 0.28)
+    const up = using()
+    for (const g of gadgets) {
+      const [was, to] = [g.lift ?? 0, g === up ? 1 : 0]
+      g.lift = was + Math.sign(to - was) * Math.min(Math.abs(to - was), dt / 0.28)
+    }
     leaning += ((things.knobs.size && pulling.name && (things.knobs.has(pulling.name) || pulling.name === 'volume') ? 1 : 0) - leaning) * (1 - Math.exp(-dt / 0.16))
     if (held) {
       const { body: b, far } = held
@@ -388,17 +417,22 @@ export function createHands(bench: Bench, probes: Probes, gadget?: Gadget): Hand
       if (b.away && ship.hidden.has(b.name)) continue
       const m = ship.matrices.get(b.name)!
       let { at, q } = b
-      if (lift > 0 && b.name === gadget?.name) {
+      const gadget = gadgetOf(b.name)
+      const lift = gadget?.lift ?? 0
+      let size = 1
+      if (gadget && lift > 0) {
         // In front of the eyes it is as steady as they are.
-        const to = raised()
+        const to = raised(gadget)
         const e = lift * lift * (3 - 2 * lift)
         const sign = q.reduce((sum, v, i) => sum + v * to.q[i], 0) < 0 ? -1 : 1
         at = at.map((v, i) => v + (to.at[i] - v) * e) as Vector
         q = q.map((v, i) => v + (sign * to.q[i] - v) * e) as Quaternion
         const n = Math.hypot(...q)
         q = q.map((v) => v / n) as Quaternion
+        size = 1 - e * (1 - (gadget.small ?? 1))
+        at = along(gaze.eye, minus(at, gaze.eye), size)
       }
-      const [x, y, z] = ([[1, 0, 0], [0, 1, 0], [0, 0, 1]] as Vector[]).map((a) => turn(q, a))
+      const [x, y, z] = ([[size, 0, 0], [0, size, 0], [0, 0, size]] as Vector[]).map((a) => turn(q, a))
       const h = b.heart
       m.set([...x, 0, ...y, 0, ...z, 0, at[0] - x[0] * h[0] - y[0] * h[1] - z[0] * h[2], at[1] - x[1] * h[0] - y[1] * h[1] - z[1] * h[2], at[2] - x[2] * h[0] - y[2] * h[1] - z[2] * h[2], 1])
       const moved = Math.min(1, Math.max(0, (long(minus(along(b.at, h, -1), parts.get(b.name)!.at)) - 0.1) / 0.25))
@@ -413,8 +447,9 @@ export function createHands(bench: Bench, probes: Probes, gadget?: Gadget): Hand
 
     // ---------------------------------------------------------------- the kettle, the tea and what is heard
 
-    const stands = !pot.away && over(pot.at, FIRE) && turn(pot.q, [0, 1, 0])[1] > 0.9 && held?.body !== pot
-    kettle.on = fire && stands
+    kettle.on = fire && stands(pot)
+    moka.on = fire && stands(coffee)
+    moka.heat = moka.on ? Math.min(1, moka.heat + dt / 22) : moka.heat < 1 ? Math.max(0, moka.heat - dt / 120) : coffee.away || turn(coffee.q, [0, 1, 0])[1] < 0.2 ? 0 : 1
     if (!kettle.on) kettle.heat = Math.max(0, kettle.heat - dt / 240)
     if (mug.tea && (cup.away || turn(cup.q, [0, 1, 0])[1] < UPRIGHT)) {
       mug.tea = 0
@@ -430,12 +465,13 @@ export function createHands(bench: Bench, probes: Probes, gadget?: Gadget): Hand
 
   return {
     aim, step,
-    pulls: (target) => using() || !!target && !held && (pulling.pulls(target.name) || target.name === 'horn'),
+    pulls: (target) => !!using() || !!target && !held && (pulling.pulls(target.name) || target.name === 'horn'),
     press(target) {
       if (watching) return true
-      if (using()) {
-        if (missed) gadget!.up = false
-        else gadget!.press()
+      const gadget = using()
+      if (gadget) {
+        if (missed) gadget.up = false
+        else gadget.press()
         return true
       }
       if (!target?.act && target?.name !== 'throttle') return false
@@ -450,7 +486,7 @@ export function createHands(bench: Bench, probes: Probes, gadget?: Gadget): Hand
       return true
     },
     release() {
-      gadget?.release()
+      for (const g of gadgets) g.release()
       if (horn) sounds.blow(false)
       horn = false
       const target = pressed
@@ -461,8 +497,9 @@ export function createHands(bench: Bench, probes: Probes, gadget?: Gadget): Hand
       }
     },
     move(right, down) {
-      if (using()) {
-        if (document.pointerLockElement) gadget!.slide(right, down)
+      const gadget = using()
+      if (gadget) {
+        if (document.pointerLockElement) gadget.slide(right, down)
         return true
       }
       if (held && turning) {
@@ -479,8 +516,9 @@ export function createHands(bench: Bench, probes: Probes, gadget?: Gadget): Hand
     },
     wheel(up) {
       if (!held) return false
-      if (using()) {
-        gadget!.wheel(up)
+      const gadget = using()
+      if (gadget) {
+        gadget.wheel(up)
         return true
       }
       held.far = Math.min(1.25, Math.max(0.34, held.far + up * 0.07))
@@ -492,13 +530,14 @@ export function createHands(bench: Bench, probes: Probes, gadget?: Gadget): Hand
       drop(unit(along(gaze.ahead, gaze.up, 0.16)), hard)
     },
     key(code, down) {
-      if (down && held && gadget?.name === held.body.name) {
+      const gadget = gadgetOf(held?.body.name)
+      if (down && gadget) {
         if (code === 'KeyE' || (code === 'Space' && gadget.up)) {
           gadget.up = !gadget.up
           return true
         }
         if (code === 'KeyR' && gadget.up) {
-          gadget.wide = !gadget.wide
+          if (gadget.turns) gadget.wide = !gadget.wide
           return true
         }
       }
@@ -530,12 +569,21 @@ export function createHands(bench: Bench, probes: Probes, gadget?: Gadget): Hand
     get closer() {
       if (watching) return 7
       // As far as a page without glasses sees: a little closer for a screen, and more for small print.
+      const lift = Math.max(0, ...gadgets.map((g) => g.lift ?? 0))
       const more = Math.max(0.3 * lift * lift * (3 - 2 * lift), 0.85 * leaning)
       return more > 1e-3 ? 0.76 + more : null
     },
     get busy() {
-      return using()
+      return !!using()
     },
+    lying(name) {
+      const b = at(name)
+      return { at: b.at, q: b.q, held: held?.body === b, away: b.away }
+    },
+    /** Whether it stands on the lit cooker. */
+    cooks: (name) => fire && stands(at(name)),
+    get fire() { return fire },
+    get holds() { return held?.body.name ?? null },
     buttons: [['Put everything back', () => {
       drop()
       for (const a of adrift) a.body.away = false
@@ -543,11 +591,12 @@ export function createHands(bench: Bench, probes: Probes, gadget?: Gadget): Hand
       for (const b of falling.bodies) ship.hidden.delete(b.name)
       falling.tidy()
       mug.tea = 0
-      kettle.heat = 0
+      kettle.heat = moka.heat = 0
       fire = false
     }]],
     keys: [['Hold and drag', 'pull doors, drawers, levers and the wheel'], ['F or right button', 'throw what you hold'], ['R and mouse', 'turn it over'], ['Mouse wheel', 'nearer or farther']],
+    drop: () => drop(),
     details: () => [`Loose things: ${falling.bodies.length}, ${falling.bodies.filter((b) => !b.asleep && !b.away).length} moving, ${falling.contacts} places where they touch, ${cost.toFixed(2)} ms of the processor`],
-    ...(import.meta.env.DEV ? { falling, ride, pulling, pick, drop, raised, holds: () => held, overboard: () => adrift } : {}),
+    ...(import.meta.env.DEV ? { falling, ride, pulling, pick, raised, inHand: () => held, overboard: () => adrift } : {}),
   }
 }

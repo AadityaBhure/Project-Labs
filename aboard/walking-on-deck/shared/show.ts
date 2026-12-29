@@ -131,6 +131,8 @@ export interface Bench {
   things: Things
   sounds: Sounds
   body: Yacht
+  /** What pulls at her from outside. */
+  tow: ReturnType<typeof createYacht>['tow']
   /** Height of the sea at a place in the world, and how it blows. */
   water(x: number, z: number): number
   wind(): { x: number; z: number }
@@ -240,7 +242,7 @@ export async function show(title: string, { tests, path, load, looks: other, han
   const start = Math.atan2(-now.sun[0], -now.sun[2]) + 0.5
   const afloat = createYacht({ x: 0, z: 0, heading: start })
   const { body } = afloat
-  const hands = able?.({ model, ship, walker, things, sounds, body, water: (x, z) => surface.height(x, z, t), wind: () => ({ x: Math.cos(state.windAngle) * state.wind, z: Math.sin(state.windAngle) * state.wind }) })
+  const hands = able?.({ model, ship, walker, things, sounds, body, tow: afloat.tow, water: (x, z) => surface.height(x, z, t), wind: () => ({ x: Math.cos(state.windAngle) * state.wind, z: Math.sin(state.windAngle) * state.wind }) })
   const hull: Hull & { depths: Float32Array } = { x: 0, z: 0, dx: 0, dz: -1, length: HULL.length, beam: HULL.beam, speed: 0, slam: 0, depths: new Float32Array(STATIONS) }
 
   // ---------------------------------------------------------------- keys, mouse and touch
@@ -350,6 +352,8 @@ export async function show(title: string, { tests, path, load, looks: other, han
     if (pulling?.id === e.pointerId) {
       hands!.move((e.clientX - pulling.x) * scale, (e.clientY - pulling.y) * scale)
       pulling = { id: pulling.id, x: e.clientX, y: e.clientY }
+      // What is held up follows the pointer itself.
+      pointer = share(e)
     } else if (finger?.id === e.pointerId) {
       const [dx, dy] = [e.clientX - finger.x, e.clientY - finger.y]
       finger = { id: finger.id, x: e.clientX, y: e.clientY, far: finger.far + Math.hypot(dx, dy) }
@@ -360,6 +364,7 @@ export async function show(title: string, { tests, path, load, looks: other, han
   canvas.addEventListener('pointerup', (e) => {
     if (pulling?.id === e.pointerId) {
       pulling = null
+      aim()
       return hands!.release()
     }
     if (finger?.id !== e.pointerId) return
@@ -643,6 +648,7 @@ export async function show(title: string, { tests, path, load, looks: other, han
     aimed.hidden = !label
     aimed.textContent = label
     aimed.classList.toggle('only', !target?.act)
+    aimed.classList.toggle('low', !!target?.low)
     canvas.style.cursor = !locked && target?.act ? 'pointer' : ''
     helm.hidden = !steering
     helm.textContent = text

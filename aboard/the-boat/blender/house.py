@@ -484,19 +484,33 @@ for k in range(8):  # what holds the fruit in: a floor and eight sloping sides
     a = 2 * math.pi * k / 8
     out, side = V(math.cos(a), 0, math.sin(a)), V(-math.sin(a), 0, math.cos(a))
     slope = (out * 0.048 + UP * 0.052).normalized()
-    walls.append(('box', V(0.50, 1.206, -0.66) + out * 0.081, (0.036, 0.0035, 0.034), (slope, side.cross(slope), side)))
-bowl_ = loose('bowl', (0.50, 1.19, -0.66), 420, 'china', ('round', (0.50, 1.177, -0.66), UP, 0.052, 0.007), *walls)
-bowl_.lathe((0.50, 1.17, -0.66), UP, [(0.04, 0), (0.042, 0.006), (0.05, 0.012), (0.085, 0.035), (0.106, 0.062), (0.108, 0.064), (0.103, 0.062), (0.08, 0.036), (0.045, 0.016), (0, 0.013)], 'glazed', 36)
-for k, (x, f, r) in enumerate(((0.485, -0.68, 0.031), (0.53, -0.645, 0.03), (0.488, -0.625, 0.029), (0.51, -0.665, 0.03))):
+    walls.append(('box', V(0.44, 1.206, -0.66) + out * 0.081, (0.036, 0.0035, 0.034), (slope, side.cross(slope), side)))
+bowl_ = loose('bowl', (0.44, 1.19, -0.66), 420, 'china', ('round', (0.44, 1.177, -0.66), UP, 0.052, 0.007), *walls)
+bowl_.lathe((0.44, 1.17, -0.66), UP, [(0.04, 0), (0.042, 0.006), (0.05, 0.012), (0.085, 0.035), (0.106, 0.062), (0.108, 0.064), (0.103, 0.062), (0.08, 0.036), (0.045, 0.016), (0, 0.013)], 'glazed', 36)
+for k, (x, f, r) in enumerate(((0.425, -0.68, 0.031), (0.47, -0.645, 0.03), (0.428, -0.625, 0.029), (0.45, -0.665, 0.03))):
     q = V(x, 1.17 + (0.045 if k < 3 else 0.088), f)
     a = Vector((math.sin(k * 2.0), math.cos(k * 2.0), 0.3))
     loose(f'lemon-{k + 1}', q, 110, 'fruit', ('ball', q, r * 1.04)).lathe(q - a.normalized() * r * 1.25, a, [(0, 0), (0.005, 0.001), (0.008, 0.005)] + [(max(0.01, r * math.sin(t)), r * (1.24 - 1.1 * math.cos(t))) for t in (math.pi * j / 12 for j in range(1, 12))] + [(0.006, r * 2.42), (0.004, r * 2.5), (0, r * 2.52)], 'lemon', 26)
-a = 0.22
+a = 0.03
 u, v = V(math.cos(a), 0, math.sin(a)), V(-math.sin(a), 0, math.cos(a))
-q = V(0.05, 1.172, -0.78) + u * 0.1 + v * 0.135
+q = V(0.615, 1.172, -0.876) + u * 0.1 + v * 0.135
 paper = loose('magazine', q, 180, 'paper', ('box', q, (0.1, 0.0035, 0.135), (u, UP, v)))
-paper.block(V(0.05, 1.17, -0.78), (u, UP, v), (0.2, 0.004, 0.27), 'glazed', 0.0015)
-paper.picture(V(0.05, 1.1743, -0.78), u, v, 0.2, 0.27, COVER)
+paper.block(V(0.615, 1.17, -0.876), (u, UP, v), (0.2, 0.004, 0.27), 'glazed', 0.0015)
+paper.picture(V(0.615, 1.1743, -0.876), u, v, 0.2, 0.27, COVER)
+
+# a tray for playing cards on one's lap: at sea they would slide off a table. The page lays the cards (pastimes/shared/patience.ts)
+TRAY = (0.0, 1.17, -0.62)  # the middle of its underside
+tw, tl = 0.46, 0.34
+edges = [('box', V(TRAY[0] + s * (tw / 2 - 0.006), 1.181, TRAY[2]), (0.006, 0.011, tl / 2), (X, UP, AHEAD)) for s in (-1, 1)]
+edges += [('box', V(TRAY[0], 1.181, TRAY[2] + s * (tl / 2 - 0.006)), (tw / 2, 0.011, 0.006), (X, UP, AHEAD)) for s in (-1, 1)]
+tray = loose('tray', (TRAY[0], 1.177, TRAY[2]), 620, 'wood', ('box', V(TRAY[0], 1.1735, TRAY[2]), (tw / 2, 0.0035, tl / 2), (X, UP, AHEAD)), *edges)
+tray.box(TRAY[0] - tw / 2 + 0.004, TRAY[0] + tw / 2 - 0.004, 1.17, 1.1765, TRAY[2] - tl / 2 + 0.004, TRAY[2] + tl / 2 - 0.004, 'mahogany', 0.002)
+tray.quad((TRAY[0] - tw / 2 + 0.008, 1.1772, TRAY[2] - tl / 2 + 0.008), (TRAY[0] + tw / 2 - 0.008, 1.1772, TRAY[2] - tl / 2 + 0.008), (TRAY[0] + tw / 2 - 0.008, 1.1772, TRAY[2] + tl / 2 - 0.008), (TRAY[0] - tw / 2 + 0.008, 1.1772, TRAY[2] + tl / 2 - 0.008), 'baize', (0, 1, 0))
+for s in (-1, 1):
+    x = TRAY[0] + s * (tw / 2 - 0.006)
+    tray.box(x - 0.006, x + 0.006, 1.17, 1.192, TRAY[2] - tl / 2, TRAY[2] + tl / 2, 'gold', 0.003)
+    f = TRAY[2] + s * (tl / 2 - 0.006)
+    tray.box(TRAY[0] - tw / 2 + 0.0115, TRAY[0] + tw / 2 - 0.0115, 1.17, 1.1915, f - 0.006, f + 0.006, 'gold', 0.003)
 
 # a small wireless speaker, with a loop to carry it by
 q, a = V(0.725, 1.2065, -0.47), 0.3

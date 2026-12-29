@@ -155,6 +155,9 @@ export function createYacht(start: { x: number; z: number; heading: number }) {
   const depths = new Float32Array(STATIONS)
   const air = { x: 0, z: 0, gust: 0, veer: 0, seed: 7 }
 
+  /** Something that pulls at her from outside, such as an anchor: newtons in the world, and where it is made fast, ahead and up. */
+  const tow = { force: [0, 0, 0] as [number, number, number], ahead: 0, up: 0 }
+
   const chance = () => (air.seed = (air.seed * 16807) % 2147483647) / 2147483647 - 0.5
 
   const found = [0, 0, 0]
@@ -247,7 +250,7 @@ export function createYacht(start: { x: number; z: number; heading: number }) {
       return rudder
     },
     /** The wind over the deck's height, in the world, m/s. */
-    air,
+    air, tow,
     step(sea: Sea, t: number, dt: number, orders: Orders, wind: Wind, gravity = GRAVITY) {
       if (dt <= 0) return body
       read(sea, t, dt)
@@ -370,6 +373,14 @@ export function createYacht(start: { x: number; z: number; heading: number }) {
         // From ahead it presses on the front of what it meets, from astern on the back (Blendermann).
         const from = Math.atan2(Math.abs(ws), -wa)
         shove(lean, WIND.ahead - 0.18 * (from - Math.PI / 2) * LONG, WIND.up)
+
+        if (tow.force[0] || tow.force[1] || tow.force[2]) {
+          const [fx, fy, fz] = tow.force
+          X += fx * ax + fz * az
+          shove(-fx * az + fz * ax, tow.ahead, tow.up)
+          lift += fy
+          pitchTorque += fy * (tow.ahead - middle)
+        }
 
         // At speed she sinks into the trough of her own waves and lifts her bow.
         const squat = Math.min(1, Math.max(0, (froude - 0.28) / 0.2)) ** 2 * grip

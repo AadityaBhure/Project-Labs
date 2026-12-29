@@ -155,6 +155,16 @@ export function createTackle(chance: () => number = Math.random) {
     bring()
   }
 
+  /** Off the hook and into the hand. */
+  function keep(): Fish | null {
+    if (doing !== 'landed' || !fish) return null
+    const { kind, long: size, heavy, seed } = fish
+    end = add(tip, [0, -HANGS, 0])
+    v = [0, 0, 0]
+    bring()
+    return { kind, long: size, heavy, seed }
+  }
+
   /** Never through the boat: along her side, or away from her stern. */
   function outside(around: Around, dt: number) {
     const on = around.aboard(end)
@@ -505,7 +515,7 @@ export function createTackle(chance: () => number = Math.random) {
   }
 
   return {
-    step, cast, strike, release, nodes, reel, float, heard,
+    step, cast, strike, release, keep, nodes, reel, float, heard,
     get doing() { return doing },
     get since() { return since },
     get tip() { return tip },

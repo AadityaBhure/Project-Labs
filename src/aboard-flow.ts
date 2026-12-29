@@ -6,6 +6,7 @@
  * And the one for Radio and phone: the dial of a radio, and what comes out of its loudspeaker.
  * And the one for Weather on board: the boat cut across, and rain from any side. Dyed is what it can reach.
  * And the one for Fishing: a rod that bends as far as a fish pulls, and a reel that gives line when it pulls too hard.
+ * And the one for Pastimes: a boat at anchor, held by the weight of the chain that she has to lift.
  */
 
 import type { Drawing, Stage } from './drawing.ts'
@@ -963,5 +964,154 @@ function pulling(stage: Stage): Drawing {
   return drawing
 }
 
-const DRAWINGS: Record<string, (stage: Stage) => Drawing> = { light: bouncing, down: leaning, dial: tuning, rain: raining, rod: pulling }
+/** The boat lies back on her chain. Wind pushes her, and the more chain she lifts, the harder it pulls. */
+function anchored(stage: Stage): Drawing {
+  let [width, high, scale] = [1, 1, 1]
+  let time = 0
+  let since = 99
+  let moving = false
+  /** Metres: the chain, from the sea bed up to the bow, and the sea. */
+  const LONG = 40
+  const UP = 13.6
+  const DEEP = 12
+  /** How far the bow may be from the anchor before the last link leaves the ground. */
+  const MOST = (LONG ** 2 - UP ** 2) / (2 * UP)
+  const FAR = MOST * Math.asinh(LONG / MOST)
+  /** Where the anchor lies and where the bow is, metres from the left. */
+  let anchor = 4
+  let bow = 34
+  let [heave, pitch] = [0, 0]
+  /** Where the anchor has ploughed. */
+  let furrow = 4
+  const at: [number, number] = [0.7, 0.3]
+  const line = () => high * 0.39
+  const X = (x: number) => x * scale
+  const Y = (y: number) => line() - y * scale
+  const sea = (x: number) => 0.32 * Math.sin(x * 0.24 + time * 1.05) + 0.1 * Math.sin(x * 0.62 + time * 1.7)
+  const put = () => {
+    moving = true
+    at[0] = (X(bow) + 7 * scale) / width
+    at[1] = (line() - 0.4 * scale) / high
+    grip.fit(width, high, 14 * scale, 3.4 * scale)
+    moving = false
+  }
+  const grip = handle(stage, 'The boat at anchor.', at, () => {
+    if (moving) return
+    since = 0
+    bow = Math.max(anchor + 22, (at[0] * width) / scale - 7)
+    pulled()
+  })
+  grip.button.classList.add('handle--drawn')
+  /** Pulled too far, the anchor comes along. */
+  function pulled() {
+    if (bow - anchor > FAR) anchor = bow - FAR
+  }
+  /** The chain that hangs: how it curves, by the length of it that is lifted. */
+  function curve(): number {
+    let [low, top] = [0.05, MOST]
+    for (let i = 0; i < 26; i++) {
+      const a = (low + top) / 2
+      const lifted = Math.sqrt(UP * UP + 2 * a * UP)
+      if (LONG - lifted + a * Math.asinh(lifted / a) < bow - anchor) low = a
+      else top = a
+    }
+    return low
+  }
+  return {
+    resize(w, h) {
+      ;[width, high, scale] = [w, h, Math.min(w / 58, h / 22)]
+      anchor = furrow = Math.max(2.5, w / scale / 2 - 27)
+      bow = anchor + 32
+      put()
+    },
+    step(seconds) {
+      time += seconds
+      since += seconds
+      if (since > 2.5) {
+        // Left alone, she goes to and fro with the gusts.
+        const home = Math.max(2.5, width / scale / 2 - 27)
+        const back = (home - anchor) * Math.min(1, seconds * 0.7)
+        anchor += back
+        furrow += back
+        bow += back + (anchor + 32.2 + 2 * Math.sin(time * 0.35) + 0.7 * Math.sin(time * 0.83) - bow - back) * Math.min(1, seconds * 0.55)
+      }
+      furrow = Math.min(furrow, anchor)
+      heave += ((sea(bow + 4) + sea(bow + 10)) / 2 - heave) * Math.min(1, seconds * 5)
+      pitch += ((sea(bow + 2) - sea(bow + 12)) / 10 - pitch) * Math.min(1, seconds * 4)
+      put()
+    },
+    draw(pen, { ink, stream, dye }) {
+      pen.lineJoin = pen.lineCap = 'round'
+      // The boat, with her bow to the left, where the wind comes from.
+      const boat = (f: number, y: number): [number, number] => [X(bow + 7 - f * Math.cos(pitch) + y * Math.sin(pitch)), Y(heave + f * Math.sin(pitch) + y * Math.cos(pitch))]
+      const trace = (points: [number, number][], close = false) => {
+        pen.beginPath()
+        for (const p of points) pen.lineTo(...boat(...p))
+        if (close) pen.closePath()
+        pen.stroke()
+      }
+      pen.strokeStyle = stream
+      pen.lineWidth = 1.4
+      pen.beginPath()
+      let on = false
+      for (let x = 0; x <= width + 6; x += 6) {
+        const m = x / scale
+        const f = bow + 7 - m
+        const hull = Math.abs(f) < 6.9 && sea(m) > heave + f * Math.sin(pitch) + keel(f)
+        if (!hull) pen[on ? 'lineTo' : 'moveTo'](x, Y(sea(m)))
+        on = !hull
+      }
+      pen.stroke()
+      pen.lineWidth = 1
+      trace([[-2.15, 7.4], [6.6, deck(6.6)]])
+      trace([[-2.15, 7.4], [-6.8, deck(-6.8)]])
+      pen.strokeStyle = ink
+      pen.lineWidth = 1.6
+      const along = Array.from({ length: 29 }, (_, i) => -7 + i / 2)
+      trace([...along.map((f): [number, number] => [f, deck(f)]), ...along.reverse().map((f): [number, number] => [f, keel(f)])], true)
+      trace([[-5.4, deck(-5.4)], [-5.4, 1.8], [-1.6, 1.8]])
+      trace([[-1.6, deck(-1.6)], [-1.6, 2.7], [2.2, 2.7], [2.4, 1.55], [2.4, deck(2.4)]])
+      trace([[-2.15, 1.8], [-2.15, 7.4]])
+
+      // The sea bed, with the furrow of an anchor that came along.
+      pen.strokeStyle = stream
+      pen.lineWidth = 1.4
+      const bed = (m: number) => -DEEP + 0.12 * Math.sin((m - furrow) * 0.5) - (m > furrow - 0.6 && m < anchor - 0.6 ? 0.35 + 0.1 * Math.sin(m * 7) : 0)
+      pen.beginPath()
+      for (let x = 0; x <= width + 4; x += 4) pen.lineTo(x, Y(bed(x / scale) - 0.1))
+      pen.stroke()
+
+      // The chain, dyed: along the ground first, then up in the curve that its own weight gives it.
+      const a = curve()
+      const lifted = Math.min(LONG, Math.sqrt(UP * UP + 2 * a * UP))
+      const across = a * Math.asinh(lifted / a)
+      const [ex, ey] = boat(7, deck(7))
+      pen.strokeStyle = dye
+      pen.lineWidth = 3
+      pen.beginPath()
+      pen.moveTo(X(anchor), Y(-DEEP))
+      for (let i = 0; i <= 40; i++) {
+        const t = i / 40
+        const y = a * (Math.cosh((across * t) / a) - 1)
+        pen.lineTo(X(bow - across * (1 - t)) + (ex - X(bow)) * t * t, Y(-DEEP + y) + (ey - Y(UP - DEEP)) * t * t)
+      }
+      pen.stroke()
+
+      // The anchor: its shank along the chain, its arms in the ground.
+      const [ax, ay] = [X(anchor), Y(-DEEP)]
+      const big = Math.max(9, 1.1 * scale)
+      pen.strokeStyle = ink
+      pen.lineWidth = 2.5
+      pen.beginPath()
+      pen.moveTo(ax, ay)
+      pen.lineTo(ax - big * 1.3, ay + big * 0.25)
+      pen.moveTo(ax - big * 0.75, ay - big * 0.35)
+      pen.quadraticCurveTo(ax - big * 1.5, ay - big * 0.05, ax - big * 1.25, ay + big * 0.25)
+      pen.quadraticCurveTo(ax - big * 1.2, ay + big * 0.75, ax - big * 0.45, ay + big * 0.85)
+      pen.stroke()
+    },
+  }
+}
+
+const DRAWINGS: Record<string, (stage: Stage) => Drawing> = { light: bouncing, down: leaning, dial: tuning, rain: raining, rod: pulling, anchor: anchored }
 for (const tank of document.querySelectorAll<HTMLElement>('.flow')) mount(tank, DRAWINGS[tank.dataset.flow ?? ''] ?? walking)

@@ -8,12 +8,13 @@ import { createProgram } from '../../../fluid-dynamics/sea/shared/gl.ts'
 import { lightOf } from '../../../fluid-dynamics/sea/shared/light.ts'
 import type { View } from '../../../fluid-dynamics/sea/shared/water.ts'
 import { DEPTHS } from '../../../fluid-dynamics/sea/shared/water.ts'
+import { PROBED } from '../../switches-and-objects/shared/probes.ts'
 import type { Vector } from '../../walking-on-deck/shared/model.ts'
 import { SHADE, SHADOW } from '../../walking-on-deck/shared/ship.ts'
 import type { Fish } from './fish.ts'
 import { KINDS } from './fish.ts'
 import type { Shape } from './shapes.ts'
-import { drum, fish, float, holder, NUMBERS, REEL, rod, STUFF } from './shapes.ts'
+import { drum, fillet, fish, float, holder, NUMBERS, REEL, rod, STUFF } from './shapes.ts'
 import type { Tackle } from './tackle.ts'
 import { LONG, POINTS } from './tackle.ts'
 
@@ -35,17 +36,26 @@ export interface Held {
   down: Vector
 }
 
+/** A fish that was kept, or one half of it in a pan. All in the world. */
+export interface Also {
+  fish: Fish
+  whole: boolean
+  at: Vector
+  /** To its side, up, and from nose to tail. */
+  axes: [Vector, Vector, Vector]
+  long: number
+  /** How far each side is fried: the flesh and the skin. 1 is golden, 2 is burnt. */
+  done: [number, number]
+  /** The light where it is, from probes.ts, and the ship's lamps. */
+  here: Float32Array
+  lamps: Float32Array
+}
+
 type Hollow = NonNullable<Context['hollow']>
+type Light = ReturnType<typeof lightOf>
 
-export function createDrawing(context: Context) {
-  const { gl } = context
-  let programs: { solid: Program; line: Program; water: Program } | null = null
-  const things: { array: WebGLVertexArrayObject; count: number }[] = []
-
-  function start() {
-    if (programs) return programs
-    const light = lightOf(context)
-    const common = /* glsl */ `
+/** Light on small things in the open air, for this page's own shaders and for others that lay things beside them. */
+export const outdoors = (light: Light) => /* glsl */ `
 ${light.glsl}
 /** What is seen from here in a direction: the sky, or the sea below it. */
 vec3 allAround(vec3 d, float rough) {
@@ -76,6 +86,16 @@ vec3 airy(vec3 c, vec3 way) {
 #endif
   return finish(c);
 }`
+
+export function createDrawing(context: Context) {
+  const { gl } = context
+  let programs: { solid: Program; line: Program; water: Program } | null = null
+  const things: { array: WebGLVertexArrayObject; count: number }[] = []
+
+  function start() {
+    if (programs) return programs
+    const light = lightOf(context)
+    const common = outdoors(light)
     const solid = createProgram(gl, /* glsl */ `
 layout(location = 0) in vec3 aPlace;
 layout(location = 1) in vec3 aNormal;
@@ -143,12 +163,14 @@ flat in int vStuff;
 uniform vec3 uEyeAt;       // the eye on the boat, whose shadow falls on what is held
 uniform mat3 uOnBoat;
 uniform float uTold;       // 1 while someone looks at it
+uniform vec2 uDone;        // how far a fillet is fried: its flesh and its skin
 uniform int uKind;
 uniform float uSeed;
 out vec4 colour;
 ${common}
 ${SHADE}
 ${SHADOW}
+${PROBED}
 struct Look { vec3 paint; float metal, rough, varnish, glows; };
 
 /** The skin of a fish: u from nose to tail, h from belly to back. */
@@ -214,8 +236,29 @@ Look finned(float v, float w, float facing) {
   c *= mix(1.0, 0.7 + 0.5 * rays, fine);
   return Look(c * (1.0 + 0.15 * facing), 0.0, 0.42, 0.6, 0.35);
 }
+/** Fried in butter: first it sets, then it turns golden here and there, then brown, and in the end black. */
+vec3 browned(vec3 raw, vec3 set, float done, vec3 p) {
+  vec3 c = mix(raw, set, smoothstep(0.05, 0.6, done));
+  float where = 0.55 * mottled(p * 70.0) + 0.3 * mottled(p * 190.0) + 0.15;
+  c = mix(c, vec3(0.62, 0.31, 0.075), 0.9 * smoothstep(0.35, 1.05, done * (0.55 + 0.75 * where)));
+  c = mix(c, vec3(0.2, 0.075, 0.018), smoothstep(0.95, 1.6, done * (0.5 + 0.8 * where)));
+  return mix(c, vec3(0.012), smoothstep(1.55, 2.0, done));
+}
 Look thing() {
   vec3 p = vPlace;
+  if (vStuff == ${STUFF.flesh}) {
+    // Muscle lies in layers that point towards the head.
+    float layers = vMade.y * 11.0 + 2.2 * abs(vMade.x - 0.5) * 2.0 + 0.5 * mottled(p * 30.0);
+    float line = smoothstep(0.86, 0.98, fract(layers)), seam = exp(-pow((vMade.x - 0.5) / 0.018, 2.0));
+    vec3 raw = uKind == 4 ? vec3(0.42, 0.055, 0.05) : uKind == 5 || uKind == 2 ? vec3(0.66, 0.47, 0.4) : vec3(0.6, 0.38, 0.33);
+    raw = mix(raw, vec3(0.7, 0.56, 0.5), 0.45 * line + 0.3 * seam);
+    vec3 c = browned(raw, (uKind == 4 ? vec3(0.6, 0.45, 0.36) : vec3(0.78, 0.71, 0.58)) * (1.0 - 0.16 * line), uDone.x, p + uSeed);
+    return Look(c * (0.9 + 0.2 * mottled(p * 60.0)), 0.0, 0.42, 0.8, 0.12 * (1.0 - min(1.0, uDone.x)));
+  }
+  if (vStuff == ${STUFF.hide}) {
+    vec3 c = mix(vec3(0.5, 0.52, 0.52), vec3(0.05, 0.08, 0.1), smoothstep(0.3, 0.8, vMade.x + 0.12 * (mottled(p * 50.0) - 0.5)));
+    return Look(browned(c, c * vec3(0.8, 0.7, 0.55), uDone.y * 0.92, p + uSeed), 0.0, 0.4, 0.9, 0.0);
+  }
   if (vStuff == ${STUFF.cane}) {
     // Honey-coloured, with long fibres and a darker knot now and then on each strip.
     float strip = floor(vMade.x * 6.0);
@@ -258,13 +301,15 @@ void main() {
   float rough = sqrt(min(1.0, l.rough * l.rough + blur));
   vec3 beam = SUNLIGHT * 1.55 * unshaded(shadeAt(vWay * uOnBoat + uEyeAt, uOnBoat)) * reaching(vWay);
   vec3 near = skylit(n) + lamplit(vWay);
+  float open = 1.0;
+  if (uHere[0].w > 0.5) near = roomlight(n * uOnBoat, uOnBoat, open);
   float sun = dot(n, SUN);
   vec3 c = l.paint * (1.0 - l.metal) * (near + beam * max(sun, 0.0));
   // Light that comes through thin skin, and paint that turns blue light into red.
-  c += l.paint * l.glows * (skylit(-n) + beam * max(-sun, 0.0)) * 0.8;
+  c += l.paint * l.glows * (skylit(-n) * open + beam * max(-sun, 0.0)) * 0.8;
   vec3 base = mix(vec3(0.04), l.paint, l.metal);
   vec3 r = reflect(-v, n);
-  vec3 seen = allAround(r, rough) + lamplit(vWay) * 0.35;
+  vec3 seen = mix(near * vec3(0.5, 0.42, 0.36), allAround(r, rough) + lamplit(vWay) * 0.35, smoothstep(0.12, 0.5, open));
   // Metal in the hand has the wooden deck below it, not the sea.
   if (l.metal > 0.9) seen = mix(seen, (skylit(vec3(0.0, 1.0, 0.0)) + 0.5 * SUNLIGHT * max(SUN.y, 0.0)) * vec3(0.6, 0.45, 0.33) + lamplit(vWay) * 0.3, 0.8 * smoothstep(0.25, -0.25, r.y));
   vec4 s = rough * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
@@ -273,7 +318,7 @@ void main() {
   c += seen * (base * back.x + back.y) * (1.0 - l.varnish * 0.6);
   // Varnish, and the wet skin of a fish, mirror sharply over what lies below.
   float over = l.varnish * (0.04 + 0.7 * pow(1.0 - max(facing, 0.08), 5.0));
-  c = c * (1.0 - over) + allAround(r, 0.05 + sqrt(blur)) * over;
+  c = c * (1.0 - over) + mix(near * vec3(0.5, 0.42, 0.36), allAround(r, 0.05 + sqrt(blur)), smoothstep(0.12, 0.5, open)) * over;
   vec3 h = normalize(v + SUN);
   float nh = max(dot(n, h), 0.0), nl = max(sun, 0.0), bend = pow(1.0 - max(dot(h, v), 0.0), 5.0);
   for (int k = 0; k < 2; k++) {
@@ -409,8 +454,8 @@ void main() {
     gl.bindVertexArray(null)
     return { array, count: triangles.length }
   }
-  for (const shape of [rod(), drum(), holder(), float(), ...KINDS.map(fish)]) things.push(load(shape))
-  const [ROD, DRUM, STAND, FLOAT, FISH] = [0, 1, 2, 3, 4]
+  for (const shape of [rod(), drum(), holder(), float(), ...KINDS.map(fish), fillet()]) things.push(load(shape))
+  const [ROD, DRUM, STAND, FLOAT, FISH, FILLET] = [0, 1, 2, 3, 4, 4 + KINDS.length]
 
   // Pieces of line and marks on the water, a few numbers each.
   const pieces = new Float32Array(((POINTS - 1) * FINER + 1) * 3)
@@ -467,7 +512,7 @@ void main() {
       }
       alive = alive.filter((o) => o.age < o.life && (o.kind === RING || o.v[1] > -0.5 || o.age < 0.05 || o.at[1] > water(o.at[0], o.at[2])))
     },
-    draw(view: View, hollow: Hollow, tackle: Tackle, held: Held, { lamp, sea, told }: { lamp: number; sea(x: number, z: number): number; told: boolean }) {
+    draw(view: View, hollow: Hollow, tackle: Tackle, held: Held, { lamp, sea, told, also = [] }: { lamp: number; sea(x: number, z: number): number; told: boolean; also?: Also[] }) {
       const { pose } = hollow
       const { solid, line, water } = start()
       const light = lightOf(context)
@@ -516,6 +561,7 @@ void main() {
       gl.uniform1i(solid.at('uKind'), 0)
       gl.uniform1f(solid.at('uSeed'), 0)
       gl.uniform4f(solid.at('uBent'), 0, 0, 0, 0)
+      gl.uniform4fv(solid.at('uHere[0]'), new Float32Array(12))
 
       put(STAND, from(pose.at), board([1, 0, 0]), board([0, 1, 0]), board([0, 0, 1]))
       show(STAND)
@@ -565,6 +611,17 @@ void main() {
         } else swim(f, tackle.end, f.way, cross(f.way, [0, 1, 0]), f.beat, 0.075)
       }
       for (const one of tackle.freed) if (one.age < 3) swim(one.fish, one.at, one.way, cross(one.way, [0.02, 1, 0]), one.beat, 0.08)
+      for (const one of also) {
+        const thing = one.whole ? FISH + one.fish.kind : FILLET
+        put(thing, from(one.at), ...one.axes, one.long)
+        gl.uniform1i(solid.at('uKind'), one.fish.kind)
+        gl.uniform1f(solid.at('uSeed'), one.fish.seed)
+        gl.uniform2f(solid.at('uDone'), ...one.done)
+        one.here[3] = 1
+        gl.uniform4fv(solid.at('uHere[0]'), one.here)
+        gl.uniform4fv(solid.at('uLamps'), one.lamps)
+        show(thing)
+      }
       gl.depthMask(false)
 
       {

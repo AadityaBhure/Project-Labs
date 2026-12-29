@@ -11,8 +11,9 @@ import { deckHeight } from '../../weather-on-board/shared/shipped.ts'
 import type { Bench, Gaze, Hands } from '../../walking-on-deck/shared/show.ts'
 import type { Vector } from '../../walking-on-deck/shared/model.ts'
 import { deckAt, halfAt, LENGTH } from '../../walking-on-deck/shared/hull.ts'
-import type { Drawing } from './draw.ts'
+import type { Also, Drawing } from './draw.ts'
 import { createDrawing } from './draw.ts'
+import type { Fish } from './fish.ts'
 import { described, KINDS } from './fish.ts'
 import { HOLDER, REEL } from './shapes.ts'
 import { withRod } from './sounds.ts'
@@ -47,7 +48,17 @@ function remembered(): Caught {
   return { count: 0, best: {} }
 }
 
-export function createFishing(weather: Skies) {
+/** A page where a fish can be kept and eaten. */
+export interface Kitchen {
+  /** Whether a hand is free for a fish. */
+  readonly free: boolean
+  keep(fish: Fish): void
+  landed?(fish: Fish, longest: boolean): void
+  /** Fish to be drawn elsewhere on board. */
+  also(): Also[]
+}
+
+export function createFishing(weather: Skies, kitchen?: Kitchen) {
   const tackle = createTackle()
   const sounds = withRod(weather)
   const caught = remembered()
@@ -205,7 +216,8 @@ export function createFishing(weather: Skies) {
         } catch {
           // Storage is blocked: remembered until the page closes.
         }
-        say(`${described(one)}${longest ? ', your longest' : ''}. Click to let it go`, 1e6)
+        say(`${described(one)}${longest ? ', your longest' : ''}. Click to let it go${kitchen?.free ? ', or press E to keep it for supper' : ''}`, 1e6)
+        kitchen?.landed?.(one, longest)
         reels = false
         refresh()
       } else if (sign === 'broke') {
@@ -292,7 +304,7 @@ export function createFishing(weather: Skies) {
       const controls = base.controls.bind(base)
       return Object.create(base, Object.getOwnPropertyDescriptors({
         draw(view, time, dt) {
-          drawing.draw(view, bench.ship.hollow, tackle, { butt: place(pose.butt), way: out(pose.way), down: out(pose.down) }, { lamp, sea: bench.water, told: looked && !taken })
+          drawing.draw(view, bench.ship.hollow, tackle, { butt: place(pose.butt), way: out(pose.way), down: out(pose.down) }, { lamp, sea: bench.water, told: looked && !taken, also: kitchen?.also() })
           draw(view, time, dt)
         },
         controls(tools) {
@@ -361,6 +373,13 @@ export function createFishing(weather: Skies) {
         key(code: string, down: boolean) {
           if (taken && down && (code === 'KeyF' || (code === 'Space' && things.person.doing === 'walk'))) {
             putBack()
+            return true
+          }
+          if (taken && down && code === 'KeyE' && kitchen?.free && tackle.doing === 'landed') {
+            const one = tackle.keep()
+            said.left = 0
+            putBack()
+            if (one) kitchen.keep(one)
             return true
           }
           return key.call(own, code, down)

@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Pastimes, Vogelkop27 Labs</title>
+    <meta name="description" content="Is there enough to do on board when nothing has to be done? Drop the anchor, write in the logbook, play patience and fry the fish you caught, on a wooden yacht at sea." />
+    <meta name="theme-color" content="#101c21" />
+    <link rel="canonical" href="https://labs.vogelkop27.com/aboard/pastimes/" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      if (localStorage.getItem('theme') === 'light') document.documentElement.dataset.theme = 'light'
+    </script>
+    <link rel="stylesheet" href="/src/labs.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="bar">
+        <nav class="path" aria-label="Where you are"><a href="/">Labs</a><a href="/aboard/">Aboard</a></nav>
+        <button class="theme" type="button" hidden>Light theme</button>
+      </div>
+      <div class="opening">
+        <div>
+          <h1>Pastimes</h1>
+          <p>Is there enough to do on board when nothing has to be done? The anchor works now, there is a pack of cards on the saloon table, and a logbook on the chart desk. A fish may be kept for supper.</p>
+          <p class="answer">So far: an evening fills itself. Anchor for the night, fish, fry what you caught, and play a game while the kettle boils. The logbook remembers all of it.</p>
+          <p><a class="button" href="./a-quiet-evening/">Spend the evening</a></p>
+        </div>
+        <a href="./a-quiet-evening/" tabindex="-1" aria-hidden="true"><img src="./pictures/anchor.jpg" width="1280" height="720" alt="" /></a>
+      </div>
+    </header>
+    <main class="body">
+      <nav class="contents" aria-label="On this page">
+        <a href="#tests">The test</a>
+        <a href="#answer">How it works</a>
+        <a href="#things">What there is to do</a>
+        <a href="#results">Results</a>
+        <a href="#limits">Not yet</a>
+        <a href="#sources">Sources</a>
+      </nav>
+      <div>
+        <section id="tests">
+          <h2>The test</h2>
+        <div class="tests">
+          <a href="./a-quiet-evening/">
+            <img src="./pictures/cards.jpg" width="1280" height="720" loading="lazy" alt="" />
+            <strong>A quiet evening</strong>
+            <span>Is there enough to do on board when nothing has to be done?</span>
+          </a>
+        </div>
+        <p>You come aboard in fair weather, with the sea to yourself. The winch on the foredeck drops the anchor. The card tray and the logbook open in your hands when you pick them up. To cook, catch a fish from the stern, press E to keep it, and take it down to the pan in the galley.</p>
+        </section>
+        <section id="answer">
+          <h2>How it works</h2>
+          <figure>
+            <div class="flow" data-flow="anchor"></div>
+            <figcaption>Drag the boat. It is not the anchor alone that holds her, but the weight of the chain, here dyed: the farther she goes, the more of it she has to lift. When the last link leaves the ground, the anchor drags.</figcaption>
+          </figure>
+          <p>The anchor is part of the same forces that make the boat float and turn. Nothing tells her to point into the wind. The chain holds her by the bow, the wind pushes the rest of her back, and she swings round by herself.</p>
+        <dl class="terms">
+          <dt>The chain</dt><dd>It hangs in the curve that its weight gives it, and lies on the sea bed for the rest. The sea is 15 metres deep here, wherever you anchor. 45 metres of chain go out, and you can let out 90.</dd>
+          <dt>The winch</dt><dd>It hauls the chain in and pulls the boat along with it. With the engines running ahead faster than 1.5 knots, it refuses to let go.</dd>
+          <dt>The logbook</dt><dd>It writes down when you came on board, the weather, the anchor, how far you went, what you caught and what you ate. Your own lines are in blue. It is kept in your browser only, and is there again at your next visit.</dd>
+          <dt>Patience</dt><dd>The usual game: seven piles, one card at a time, and as many rounds through the pack as you like. A click sends a card where it fits. Once every card lies open, the rest goes by itself. A game you leave is still there next time.</dd>
+          <dt>The fish</dt><dd>Two fillets, skin down first. About 25 seconds a side on the lit cooker, where a real pan takes minutes. Forget it and it burns. In a rough sea the pan needs watching too.</dd>
+          <dt>Coffee</dt><dd>A small pot next to the kettle. Put it on the flame, wait until it gurgles, and pour it into the mug.</dd>
+        </dl>
+        </section>
+        <section id="things">
+          <h2>What there is to do</h2>
+        <div class="pair">
+          <figure>
+            <img src="./pictures/pan.jpg" width="1280" height="720" loading="lazy" alt="Two fish fillets fry in a black pan on the cooker of a yacht’s galley, next to a shining kettle." />
+            <figcaption>Supper. The skin is crisp when you can turn them.</figcaption>
+          </figure>
+          <figure>
+            <img src="./pictures/book.jpg" width="1280" height="720" loading="lazy" alt="An open logbook held up in a wooden cabin, with handwritten lines about the evening on its left page." />
+            <figcaption>The logbook. Click under the last line to write your own.</figcaption>
+          </figure>
+        </div>
+        <ul>
+          <li>Anchor, lie down on the bow cushions after dark and look at the stars.</li>
+          <li>Fish at anchor. The float stays near the boat, because she no longer drifts away from it.</li>
+          <li>Try to hold her in a gale. 45 metres of chain are not enough.</li>
+          <li>Play patience in the wheelhouse while the rain falls on the roof.</li>
+          <li>Set out at noon, and read in the evening how far you came.</li>
+        </ul>
+        </section>
+        <section id="results">
+          <h2>Results</h2>
+        <p>Worked out on 29 December 2026. The anchor was tried in three winds for ten minutes each, and a script played 400 games.</p>
+        <dl class="terms">
+          <dt>In a light wind</dt><dd>She lies quietly after about four minutes. Most of the chain stays on the sea bed.</dd>
+          <dt>In a fresh breeze</dt><dd>She swings round into the wind and stays within about four metres of where the anchor took hold. The strongest pulls are those of about 460 kilograms.</dd>
+          <dt>In a gale</dt><dd>With 45 metres of chain the anchor drags about 50 metres in ten minutes. With all 90 it moves less than one.</dd>
+          <dt>Patience</dt><dd>A script that always makes the first move it sees wins 93 of 400 games. You can do better.</dd>
+          <dt>Work for the processor</dt><dd>The anchor and its chain take 0.003 thousandths of a second for each step.</dd>
+          <dt>Weak graphics</dt><dd>Cards, book, chain and steam add about 0.1 thousandths of a second to each picture, where the whole boat, sea and sky take 21. Measured on graphics built into a processor.</dd>
+        </dl>
+        </section>
+        <section id="limits">
+          <h2>What it cannot do yet</h2>
+        <ul>
+          <li>The sea bed is flat and equally deep everywhere. There is no shore to anchor behind.</li>
+          <li>The cards and the logbook need a mouse. On a phone they can be tapped, but the writing is small.</li>
+          <li>The logbook cannot be corrected, and keeps the last 400 lines.</li>
+          <li>There is one game. Patience cannot tell you when it can no longer be won.</li>
+          <li>Oil does not splash, and nobody has to wash up.</li>
+        </ul>
+        </section>
+        <section id="sources">
+          <h2>Sources</h2>
+        <ul>
+          <li>Peter Smith, <a href="https://petersmith.net.nz/boat-anchors/catenary.php">Catenary &amp; Scope in Anchor Rode</a>. In a strong wind the chain is pulled almost straight, and only more of it helps.</li>
+          <li><a href="https://www.yachtingmonthly.com/sailing-skills/how-much-anchor-chain-70603">How much anchor chain?</a>, Yachting Monthly, 2019. For deep water it advises more chain than our 45 metres as soon as the wind is fresh.</li>
+          <li>How hard our anchor holds, 900 kilograms in sand, and the weight of its chain, 2 kilograms a metre under water, are our own estimates.</li>
+          <li><a href="/aboard/fishing/">Fishing</a>. The rod and the fish.</li>
+          <li><a href="/aboard/weather-on-board/">Weather on board</a> and <a href="/sound/sounds-on-board/">Sounds on board</a>. The boat, the sea and the sound around it, with their own sources.</li>
+        </ul>
+        </section>
+      </div>
+    </main>
+    <footer>
+      <p>© 2026 Aaditya Bhure</p>
+      <a href="https://github.com/AadityaBhure/Project-Labs">Source on GitHub</a>
+    </footer>
+    <script type="module" src="/src/contents.ts"></script>
+    <script type="module" src="/src/aboard-flow.ts"></script>
+    <script type="module" src="/src/theme.ts"></script>
+  </body>
+</html>

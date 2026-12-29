@@ -42,6 +42,11 @@
   font-weight: 650;
 }
 
+.aim.low {
+  top: auto;
+  bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
 /* Something to read, not to press. */
 .aim.only {
   font-weight: 400;

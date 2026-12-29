@@ -15,6 +15,8 @@ const STANDING = 1.65
 
 export interface Target {
   name: string
+  /** Written at the bottom, out of the way of what is held up. */
+  low?: boolean
   /** What a press does, or what is there to read. */
   label: string
   act?(): void
@@ -113,7 +115,9 @@ export function createThings(model: Pick<Model, 'parts' | 'boxes'>, ship: Pick<S
   const added = new Map<string, (at: Vector) => Omit<Target, 'name'> | null>()
   const knobs = new Map<string, (by: number) => void>()
   const kettle = { heat: 0, on: false }
-  const mug = { at: [...model.parts.find((p) => p.name === 'part-mug')!.at] as Vector, held: false, tea: 0 }
+  /** The coffee pot: how far it is, 0 to 1, and whether it stands on the fire. */
+  const moka = { heat: 0, on: false }
+  const mug = { at: [...model.parts.find((p) => p.name === 'part-mug')!.at] as Vector, held: false, tea: 0, what: 'tea' as 'tea' | 'coffee' }
   /** The simple boat has one lever and one needle for both engines. */
   const twin = model.parts.some((p) => p.name === 'part-throttle-2')
 
@@ -380,12 +384,12 @@ export function createThings(model: Pick<Model, 'parts' | 'boxes'>, ship: Pick<S
       const at: Vector = [eye[0] + cy * off[0] + sy * off[2], eye[1] + off[1] + 0.12 * Math.min(0, sp), eye[2] - sy * off[0] + cy * off[2]]
       ship.move('part-mug', { shift: at.map((v, i) => v - home[i]) as Vector, axis: [0, 1, 0], angle: person.yaw })
     } else ship.move('part-mug', { shift: mug.at.map((v, i) => v - home[i]) as Vector })
-    ship.paint('drink', mug.tea ? [0.2, 0.085, 0.025] : [0.74, 0.74, 0.7])
+    ship.paint('drink', !mug.tea ? [0.74, 0.74, 0.7] : mug.what === 'coffee' ? [0.032, 0.013, 0.005] : [0.2, 0.085, 0.025])
   }
 
   person.yaw = spot('start').turn
   return {
-    person, drive, going, lights, wiper, radio, kettle, open, aim, step, leave, mug, skip, added, knobs,
+    person, drive, going, lights, wiper, radio, kettle, moka, open, aim, step, leave, mug, skip, added, knobs,
     /** Sits down there at once, however far off it is. */
     sit: (name: string) => take('seat', name),
     /** Goes back to where everyone starts. */

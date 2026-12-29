@@ -329,17 +329,19 @@ boat.lathe(m + V(-0.16, 0.115, 0.03), X, [(0, 0), (0.05, 0), (0.054, 0.006), (0.
 for x in (-0.06, 0.06):
     for f in (-0.09, 0.12):
         boat.disc(m + V(x, 0.034, f), UP, 0.009, 0.008, 'chrome', 6)
-for i in range(17):  # the chain, up from the windlass to the anchor
+chain = part('part-chain', (0.05, yw + 0.12, 6.45))
+for i in range(17):  # the chain, up from the windlass to the anchor; it moves two links at a time while it runs
     t = i / 16
     c = V(0.075 - 0.045 * t, yw + 0.09 + 0.075 * (1 - t) ** 2 + 0.028 * t, 6.2 + 0.036 * i)
-    boat.ring(c, (1, 0.15, 0) if i % 2 else (0.15, 1, 0.1), 0.0165, 0.0048, 'steel', 12, 6)
+    chain.ring(c, (1, 0.15, 0) if i % 2 else (0.15, 1, 0.1), 0.0165, 0.0048, 'steel', 12, 6)
 for x in (-0.05, 0.05):  # the roller at the stem, and the anchor in it
     boat.box(x - 0.006, x + 0.006, yw + 0.02, yw + 0.125, 6.78, 7.12, 'chrome', 0.004)
 boat.lathe((-0.045, yw + 0.075, 7.07), X, [(0.034, 0), (0.024, 0.045), (0.034, 0.09)], 'black', 16)
-boat.sweep([(0.0, yw + 0.12, 6.72), (0.0, yw + 0.125, 7.0), (0.0, yw + 0.1, 7.14), (0.0, yw - 0.02, 7.2)], rounded(0.018, 0.045, 0.006, 2), 'steel')
+anchor = part('part-anchor', (0.0, yw + 0.12, 6.9))
+anchor.sweep([(0.0, yw + 0.12, 6.72), (0.0, yw + 0.125, 7.0), (0.0, yw + 0.1, 7.14), (0.0, yw - 0.02, 7.2)], rounded(0.018, 0.045, 0.006, 2), 'steel')
 for side in (-1, 1):
-    boat.add([V(0, yw - 0.02, 7.215), V(0, yw - 0.2, 7.16), V(side * 0.13, yw - 0.1, 7.10), V(side * 0.10, yw + 0.03, 7.13)], [V(side * 0.3, -0.4, 1)] * 4, [(0, 0), (0, 0.2), (0.15, 0.1), (0.1, 0)], [(0, 1, 2, 3)], 'steel')
-    boat.add([V(0, yw - 0.02, 7.205), V(0, yw - 0.2, 7.15), V(side * 0.13, yw - 0.1, 7.09), V(side * 0.10, yw + 0.03, 7.12)], [V(-side * 0.3, 0.4, -1)] * 4, [(0, 0), (0, 0.2), (0.15, 0.1), (0.1, 0)], [(0, 1, 2, 3)], 'steel')
+    anchor.add([V(0, yw - 0.02, 7.215), V(0, yw - 0.2, 7.16), V(side * 0.13, yw - 0.1, 7.10), V(side * 0.10, yw + 0.03, 7.13)], [V(side * 0.3, -0.4, 1)] * 4, [(0, 0), (0, 0.2), (0.15, 0.1), (0.1, 0)], [(0, 1, 2, 3)], 'steel')
+    anchor.add([V(0, yw - 0.02, 7.205), V(0, yw - 0.2, 7.15), V(side * 0.13, yw - 0.1, 7.09), V(side * 0.10, yw + 0.03, 7.12)], [V(-side * 0.3, 0.4, -1)] * 4, [(0, 0), (0, 0.2), (0.15, 0.1), (0.1, 0)], [(0, 1, 2, 3)], 'steel')
 solid(-0.2, 0.2, yw, yw + 0.4, 6.0, 6.42)
 
 # ---------------------------------------------------------------- cleats, fairleads, coils

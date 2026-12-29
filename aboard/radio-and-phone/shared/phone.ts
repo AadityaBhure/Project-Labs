@@ -64,7 +64,7 @@ export function createPhone({ player, receiver, hours, radio, speaker, muted, tv
   let [due, idle, asleep] = [0, 0, true]
 
   const gadget: Gadget = {
-    name: 'loose-phone', up: false, wide: false, far: UPRIGHT,
+    name: 'loose-phone', up: false, wide: false, turns: true, far: UPRIGHT,
     label: 'E to use the phone, click to put it down',
     slide(right, down) {
       // A little further than the hand, as with any mouse.
